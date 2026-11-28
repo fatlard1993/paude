@@ -1612,8 +1612,8 @@ export default class Universe extends View {
 	}
 
 	// A cabinet into the lounge or out of it, then the ship laid again with it or without
-	async watchCabinet(id, watch) {
-		const { response } = await setCabinetWatched(id, watch);
+	async watchCabinet(id, watch, remote) {
+		const { response } = await setCabinetWatched(id, watch, remote?.url);
 
 		if (!response?.ok) return new Notify({ intent: 'danger', content: 'Could not change the lounge.' });
 		if (!watch && this.dock?.key === `cabinet:${id}`) this.closeDock();
@@ -1631,7 +1631,7 @@ export default class Universe extends View {
 				label: cabinet.title,
 				detail: cabinet.running ? 'on' : 'off',
 				...(cabinet.watched && { icon: 'check' }),
-				onPress: () => this.watchCabinet(cabinet.id, !cabinet.watched),
+				onPress: () => this.watchCabinet(cabinet.id, !cabinet.watched, cabinet.remote),
 			})),
 		]);
 	}

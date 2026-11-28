@@ -85,6 +85,7 @@ describe('guestMayRequest', () => {
 
 		expect(guestMayRequest(ana, 'GET', '/api/cabinets/humanity/play')).toBe(true);
 		expect(guestMayRequest(ana, 'GET', '/api/cabinets/humanity/icon')).toBe(true);
+		expect(guestMayRequest(ana, 'POST', '/api/cabinets/humanity/frame')).toBe(true);
 		expect(guestMayRequest(ana, 'POST', '/api/cabinets/humanity/restart')).toBe(false);
 		expect(guestMayRequest(ana, 'PUT', '/api/cabinets/humanity/watch')).toBe(false);
 	});

@@ -509,15 +509,23 @@ export const attachFile = async (sessionId, file, base = sessionBase(sessionId))
 	return { response, body: response.ok ? await response.json() : await response.text() };
 };
 
+// A cabinet's routes are on the paude whose hub it's from: this one, or another (`remote`, its address) by way of this
+// one's relay to it
+
 // A mother-hub game's cabinet in the universe's lounge, watched or not
-export const setCabinetWatched = async (id, watch) =>
-	await PUT('/api/cabinets/:id/watch', { urlParameters: { id }, body: { watch } });
+export const setCabinetWatched = async (id, watch, remote) =>
+	await PUT(`${remoteBase(remote)}/api/cabinets/:id/watch`, { urlParameters: { id }, body: { watch } });
 
 // A cabinet's game turned on or off, restarted or updated on its hub (`action`: turnOn, turnOff, restart or update);
 // answered once it's begun there
-export const manageCabinet = async (id, action) =>
-	await POST('/api/cabinets/:id/:action', { urlParameters: { id, action } });
+export const manageCabinet = async (id, action, remote) =>
+	await POST(`${remoteBase(remote)}/api/cabinets/:id/:action`, { urlParameters: { id, action } });
 
 // Where a cabinet's game is played inside paude's page: { url } on the preview listener
-export const getCabinetPlay = async id =>
-	await GET('/api/cabinets/:id/play', { urlParameters: { id }, invalidateAfter: 0 });
+export const getCabinetPlay = async (id, remote) =>
+	await GET(`${remoteBase(remote)}/api/cabinets/:id/play`, { urlParameters: { id }, invalidateAfter: 0 });
+
+// Where another paude's cabinet is played in a frame on this page, or a tab from it: { url } with a ticket for one use,
+// since neither brings that paude's login cookie
+export const frameCabinet = async (id, remote) =>
+	await POST(`${remoteBase(remote)}/api/cabinets/:id/frame`, { urlParameters: { id } });

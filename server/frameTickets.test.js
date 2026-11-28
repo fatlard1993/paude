@@ -8,6 +8,7 @@ import { FRAME_TICKET, clearFrameTickets, frameGrant, issueFrameTicket, redeemFr
 import { previewFetch } from './preview';
 import sharesRoutes from './router/shares';
 import { addShare, initShares } from './shares';
+import { allCabinets, forgetCabinets } from './cabinets';
 
 // The app a share shows: it says what it was asked for, and whether any of paude's cookies or its ticket reached it
 const app = Bun.serve({
@@ -43,7 +44,10 @@ beforeEach(async () => {
 
 const askFrame = (token, name = share.name, session = SESSION) =>
 	sharesRoutes(
-		new Request(`http://paude.test/api/sessions/${session}/shares/${name}/frame`, { method: 'POST', headers: bearer(token) }),
+		new Request(`http://paude.test/api/sessions/${session}/shares/${name}/frame`, {
+			method: 'POST',
+			headers: bearer(token),
+		}),
 	);
 
 // The frame's request to the preview, at the path its address names, with whatever cookies the frame has
@@ -74,7 +78,7 @@ describe('tickets', () => {
 		expect(frameGrant('made-up')).toBeNull();
 	});
 
-	test("a grant ends with the login that asked for it", async () => {
+	test('a grant ends with the login that asked for it', async () => {
 		const login = await createLogin();
 		const request = new Request('http://x', { headers: { cookie: `paude_login=${login}` } });
 		const granted = redeemFrameTicket(issueFrameTicket('game', credentialOf(request)), 'game');
@@ -135,7 +139,7 @@ describe('a share framed on another paude', () => {
 		expect((await preview(`/s/${share.name}/`, `paude-frame-${share.name}=forged`)).status).toBe(401);
 	});
 
-	test("a frame cookie lets in only its own share", async () => {
+	test('a frame cookie lets in only its own share', async () => {
 		const other = await addShare('another-session', { kind: 'port', port: app.port });
 		const cookie = cookieOf(await preview(await ticketAddress()));
 		const renamed = cookie.replace(`paude-frame-${share.name}=`, `paude-frame-${other.name}=`);
@@ -149,5 +153,55 @@ describe('a share framed on another paude', () => {
 		expect((await preview(`/s/${share.name}/`, cookie)).status).toBe(200);
 		await revokeToken(new Request('http://x', { headers: bearer(owner) }));
 		expect((await preview(`/s/${share.name}/`, cookie)).status).toBe(401);
+	});
+});
+
+describe("a mother hub's game framed from its cabinet on another paude", () => {
+	// The hub this paude is wired to, with one game on it, listening where the app above does
+	const hub = Bun.serve({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch: () => Response.json([{ id: 'doodle', port: app.port, unit: { active: true }, health: { ok: true } }]),
+	});
+
+	afterAll(() => hub.stop(true));
+
+	const askCabinet = (token, id = 'doodle') =>
+		sharesRoutes(
+			new Request(`http://paude.test/api/cabinets/${id}/frame`, {
+				method: 'POST',
+				headers: token ? bearer(token) : {},
+			}),
+		);
+
+	const cabinetTicket = async () => {
+		forgetCabinets();
+		await allCabinets({ hub: { url: `http://127.0.0.1:${hub.port}`, token: 't' } });
+
+		const { url } = await (await askCabinet(owner)).json();
+
+		return `${new URL(url).pathname}${new URL(url).search}`;
+	};
+
+	test('is asked for by someone logged in here, for a game the hub has', async () => {
+		const address = await cabinetTicket();
+
+		expect(address).toStartWith(`/s/game-doodle/?${FRAME_TICKET}=`);
+		expect((await askCabinet(owner, 'nope')).status).toBe(404);
+		expect((await askCabinet(null)).status).toBe(401);
+	});
+
+	test('opens with its ticket, then the game and its assets by the frame cookie; without one it is turned away', async () => {
+		const address = await cabinetTicket();
+		const opened = await preview(address);
+
+		expect(opened.status).toBe(302);
+
+		const cookie = cookieOf(opened);
+
+		expect((await (await preview('/s/game-doodle/', cookie)).text()).startsWith('app:/|')).toBe(true);
+		expect((await (await preview('/chunk-abc.js', cookie)).text()).startsWith('app:/chunk-abc.js|')).toBe(true);
+		expect((await preview(address)).status).toBe(401);
+		expect((await preview('/s/game-doodle/')).status).toBe(401);
 	});
 });

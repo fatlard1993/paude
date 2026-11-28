@@ -592,6 +592,14 @@ test("another paude's sessions and projects are relayed only for this machine's 
 
 	// Not this machine's login: refused before anything is relayed
 	expect((await call(`/api/remotes/at/${there}/api/sessions/a/links`, { token: tokens.owner })).status).toBe(403);
+	// A lounge cabinet's routes there are relayed (to a server this machine isn't logged into, here), and nothing past them
+	for (const route of ['play', 'frame', 'watch', 'restart', 'icon'])
+		expect(
+			await (await call(`/api/remotes/at/${there}/api/cabinets/doodle-duel/${route}`, { token: tokens.local })).text(),
+		).toBe('Not one of your servers');
+	expect(
+		await (await call(`/api/remotes/at/${there}/api/cabinets/doodle-duel/frame/more`, { token: tokens.local })).text(),
+	).not.toBe('Not one of your servers');
 	expect((await call(`/api/remotes/at/${there}/api/projects`, { token: tokens.comment })).status).toBe(403);
 	// Dot segments, escaped or not, are resolved away before routing, leaving no relayed route; an escaped separator is
 	// refused outright

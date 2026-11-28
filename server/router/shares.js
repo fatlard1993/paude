@@ -77,6 +77,31 @@ const sharesRoutes = async request => {
 		return Response.json({ url: `${await previewOrigin(request)}/s/${encodeURIComponent(share.name)}/` });
 	}
 
+	// The same, for a frame on another paude's page, which brings none of this paude's cookies: its address with a
+	// ticket for one use, as a session's share is framed there (see frameTickets). Asked by that paude, on its login here.
+	const framingCabinet = requestMatch('POST', '/api/cabinets/:id/frame', request);
+
+	if (framingCabinet) {
+		await allCabinets();
+
+		const credential = credentialOf(request);
+		const identity = identityOf(credential);
+
+		if (!identity) return new Response('Log in first', { status: 401 });
+		if (!identity.owner && !inLounge(framingCabinet.id))
+			return new Response('That game is not in the lounge', { status: 404 });
+
+		const share = cabinetShare(`game-${framingCabinet.id}`);
+
+		if (!share) return new Response('That game has no port this paude can reach', { status: 404 });
+
+		const ticket = issueFrameTicket(share.name, credential);
+
+		return Response.json({
+			url: `${await previewOrigin(request)}/s/${encodeURIComponent(share.name)}/?${FRAME_TICKET}=${encodeURIComponent(ticket)}`,
+		});
+	}
+
 	// A share opened from another paude's page, in a frame or a tab of its own, which brings none of this paude's
 	// cookies: its address with a ticket for one use, asked for by someone who can see the session (that paude, on its
 	// login here). See frameTickets.

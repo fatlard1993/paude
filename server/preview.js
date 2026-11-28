@@ -75,12 +75,19 @@ const framedShare = request => {
 	return newest?.shareName;
 };
 
+// Who may see a mother-hub game from the lounge's cabinets: the owner, and anyone logged in while it's in the lounge
+const seesCabinet = (identity, share) => Boolean(identity?.owner || (identity && inLounge(share.cabinet)));
+
 // A framed page's grant for this share, and whether it still lets them in
 const framedIn = (request, share) => {
 	const value = cookies(request)[frameCookieName(share.name)];
 	const grant = value && frameGrant(decodeURIComponent(value));
 
-	return Boolean(grant && grant.shareName === share.name && ownsSession(identityOf(grant.credential), share.sessionId));
+	if (!grant || grant.shareName !== share.name) return false;
+
+	const identity = identityOf(grant.credential);
+
+	return share.cabinet ? seesCabinet(identity, share) : ownsSession(identity, share.sessionId);
 };
 
 // A ticket brought by a frame, traded for its cookie, and the frame sent on to the same address without it. Null when
@@ -315,8 +322,7 @@ const site = async (share, rest) => {
 const allowedTo = (request, share) => {
 	const identity = identityOf(credentialOf(request));
 
-	// A mother-hub game from the lounge's cabinets: the owner's, and anyone's logged in while it's in the lounge
-	if (share.cabinet) return Boolean(identity?.owner || (identity && inLounge(share.cabinet)));
+	if (share.cabinet) return seesCabinet(identity, share) || framedIn(request, share);
 
 	return ownsSession(identity, share.sessionId) || framedIn(request, share);
 };
@@ -327,7 +333,7 @@ export const previewFetch = async (request, server) => {
 
 	if (!share) return page(404, 'Not shared', 'Nothing is shared at this address (any more).');
 
-	const framing = !share.cabinet && redeemed(request, share);
+	const framing = redeemed(request, share);
 
 	if (framing) return framing;
 	if (!allowedTo(request, share))

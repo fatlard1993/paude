@@ -8,6 +8,7 @@ import {
 	listFolders,
 	connectRemote,
 	getProjectArtifacts,
+	frameCabinet,
 	getCabinetPlay,
 	manageCabinet,
 	getProjectLinks,
@@ -430,8 +431,18 @@ export const foldersPane = ({ onAdded, machines = [] }) => ({
 
 // A new arcade game on one of `machines` ({ name, url }, url null for this one): what it's called if that's known, the
 // idea so far if there is one, for whom, how they read, and made there from the game scaffold with Claude started in
+// Where a cabinet's game is played through a paude's preview listener: this paude's, or, for a cabinet another paude
+// told of, that paude's with a ticket the frame or tab can get in with. Null when there's no such way to it.
+const playThrough = async cabinet => {
+	const { body, response } = cabinet.remote
+		? await frameCabinet(cabinet.id, cabinet.remote.url)
+		: await getCabinetPlay(cabinet.id);
+
+	return (response?.ok && body?.url) || null;
+};
+
 // A mother-hub game from its cabinet in the lounge, to play right here: the game itself in a frame, served through
-// paude's preview listener (so over the page's own https)
+// its paude's preview listener (so over https)
 export const cabinetPane = ({ cabinet }) => ({
 	key: 'game',
 	label: cabinet.title,
@@ -451,8 +462,8 @@ export const cabinetPane = ({ cabinet }) => ({
 		elem.append(note);
 		// Through paude's own preview listener, over the page's own https, wherever the hub serves it from; straight
 		// from the hub where paude can't reach its port and the page allows it
-		getCabinetPlay(cabinet.id).then(({ body, response }) => {
-			const url = (response?.ok && body?.url) || (!blocked && cabinet.url);
+		playThrough(cabinet).then(through => {
+			const url = through || (!blocked && cabinet.url);
 
 			if (!url) {
 				note.textContent = `${cabinet.title} can't be shown here: open it in a tab.`;
@@ -473,9 +484,7 @@ export const cabinetPane = ({ cabinet }) => ({
 export const cabinetAddress = async cabinet => {
 	if (cabinet.url) return cabinet.url;
 
-	const { body, response } = await getCabinetPlay(cabinet.id);
-
-	return (response?.ok && body?.url) || null;
+	return playThrough(cabinet);
 };
 
 // A cabinet's game to hand to someone else: each address it's reached at, who can open it there, and a button to copy
@@ -499,12 +508,15 @@ export const cabinetSharePane = ({ cabinet }) => ({
 			return line;
 		};
 		const refresh = async () => {
-			const { body, response } = await getCabinetPlay(cabinet.id);
+			const { body, response } = await getCabinetPlay(cabinet.id, cabinet.remote?.url);
 			const through = response?.ok && body?.url;
 			const rows = [
 				cabinet.publicUrl && row('Public', 'anyone with the address', cabinet.publicUrl),
 				cabinet.lanUrl && row('On this network', 'anyone on the same network as the hub', cabinet.lanUrl),
-				through && row('Through this paude', 'whoever is logged in to this paude', through),
+				through &&
+					(cabinet.remote
+						? row(`Through ${cabinet.remote.name}`, `whoever is logged in to ${cabinet.remote.name}`, through)
+						: row('Through this paude', 'whoever is logged in to this paude', through)),
 			].filter(Boolean);
 
 			elem.replaceChildren(
@@ -620,7 +632,7 @@ export const cabinetManagePane = ({ current, changed }) => ({
 			note.textContent = doing;
 			refresh();
 
-			const { body, response } = await manageCabinet(current().id, action);
+			const { body, response } = await manageCabinet(current().id, action, current().remote?.url);
 
 			busy = false;
 			note.textContent = response?.ok ? '' : `The hub wouldn't: ${typeof body === 'string' ? body : response?.status}`;

@@ -101,6 +101,7 @@ const sessionGuestMayRequest = (identity, method, pathname) => {
 		(method === 'GET' && (pathname === '/api/universe' || /^\/api\/projects\/[^/]+\/icon$/.test(pathname))) ||
 		// A lounge game's icon, and where it's played; the routes check the game is in the lounge
 		(method === 'GET' && /^\/api\/cabinets\/[^/]+\/(icon|play)$/.test(pathname)) ||
+		(method === 'POST' && /^\/api\/cabinets\/[^/]+\/frame$/.test(pathname)) ||
 		(method === 'POST' && pathname === '/api/handoff') ||
 		(method === 'POST' && pathname === `${own}/replace`) ||
 		// Making, moving and deleting files; the route checks the role may edit
