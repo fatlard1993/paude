@@ -89,5 +89,7 @@ export default class KeyBar extends Bar {
 		if (!this.options.sendKey) return;
 
 		for (const key of KEYS) this.elem.append(keyButton(key, () => this.options.sendKey(key.sequence)));
+		if (this.options.attach)
+			this.elem.append(keyButton({ icon: 'paperclip', title: 'Attach a photo or file' }, this.options.attach));
 	}
 }

@@ -9,7 +9,7 @@ import attach from '../Terminal/attach';
 import { claudePointer, wheelToClaude } from '../Terminal/claudePointer';
 import claudeKeys from '../Terminal/claudeKeys';
 import { besideSelection, clickToClaude, forkButtons, forkFromMarker, touchToClaude } from '../Terminal/claudeTerminal';
-import { acceptFiles } from '../Terminal/fileDrop';
+import { acceptFiles, attachFiles, pickFiles } from '../Terminal/fileDrop';
 import { copyAsSelected, copySelection, selectedText } from '../Terminal/copySelection';
 import KeyBar from '../Terminal/KeyBar';
 import selectLinesByTap from '../Terminal/lineSelect';
@@ -215,7 +215,13 @@ export default class TerminalPanel {
 			});
 		if (canNote())
 			this.elem.append(
-				new KeyBar({ ...(canType() && { sendKey: send }), selectLines: () => this.startLineSelect() }).elem,
+				new KeyBar({
+					...(canType() && {
+						sendKey: send,
+						attach: () => pickFiles(files => attachFiles(files, session.id, text => this.paste(text), through)),
+					}),
+					selectLines: () => this.startLineSelect(),
+				}).elem,
 			);
 		if (canType()) acceptFiles(this.screen, session.id, text => this.paste(text), through);
 		this.connection = attach(session.id, {

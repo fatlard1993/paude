@@ -50,7 +50,7 @@ import {
 } from './claudeTerminal';
 import claudeKeys from './claudeKeys';
 import { claudePointer, wheelToClaude } from './claudePointer';
-import { acceptFiles } from './fileDrop';
+import { acceptFiles, attachFiles, pickFiles } from './fileDrop';
 import { linkFilePaths, linkUrls } from './linkProviders';
 import attach from './attach';
 import { GROUPS, PANELS, groupOf, panelIcon, panelTitle, sectionsOf } from './panels';
@@ -349,7 +349,10 @@ export default class TerminalView extends View {
 		if (canNote()) {
 			new KeyBar({
 				appendTo: column,
-				...(canType() && { sendKey: data => this.sendInput(data) }),
+				...(canType() && {
+					sendKey: data => this.sendInput(data),
+					attach: () => pickFiles(files => attachFiles(files, this.options.id, text => this.attachToPrompt(text))),
+				}),
 				selectLines: () => this.startLineSelect(),
 			});
 		}
