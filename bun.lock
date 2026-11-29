@@ -26,7 +26,7 @@
         "highlight.js": "^11.12.0",
         "marked": "^18.2.0",
         "puppeteer-core": "^25.17.0",
-        "web-game-mother-hub": "github:fatlard1993/web-game-mother-hub#928e4ab",
+        "web-game-mother-hub": "github:fatlard1993/web-game-mother-hub#de2dc18",
       },
       "devDependencies": {
         "@eslint/compat": "^2.1.1",
@@ -827,7 +827,7 @@
 
     "weasel-words": ["weasel-words@0.1.1", "", {}, "sha512-rWkTAGqs4TN6qreS06+irmFUMrQVx5KoFjD8CxMHUsAwmxw/upDcfleaEYOLsonUbornahg+VJ9xrWxp4udyJA=="],
 
-    "web-game-mother-hub": ["web-game-mother-hub@github:fatlard1993/web-game-mother-hub#928e4ab", { "dependencies": { "@vanilla-bean/components": "^7.0.4", "argi-cli": "^1.0.0", "lowdb": "^7.0.1", "marked": "^18.0.6" } }, "fatlard1993-web-game-mother-hub-928e4ab", "sha512-fEHQrP/g3oQbrYf6fPcQbj1y7C9+L3NZEvNSTFeifLG8E1eVFj8XQMjPxQ6U9ZXCZ4DdMYAwoYZo06H6R/87Tg=="],
+    "web-game-mother-hub": ["web-game-mother-hub@github:fatlard1993/web-game-mother-hub#de2dc18", { "dependencies": { "@vanilla-bean/components": "^7.8.1", "argi-cli": "^1.0.0", "lowdb": "^7.0.1", "marked": "^18.2.0" }, "hasInstallScript": true }, "fatlard1993-web-game-mother-hub-de2dc18", "sha512-7Iei27Fq6bHcOGCJIRs1Fd+Raz5k+/MKuI86uAcodhMfb6ubKxaz4DETKaTJoQFqa1SGGmgmk/9AGSZ+suqhyQ=="],
 
     "webdriver-bidi-protocol": ["webdriver-bidi-protocol@1.0.2", "", {}, "sha512-nghazPI+J5RrLZ+qb6vMjC6l1/tnwqr2muVEax4Ufd6eIdcjeqNnhLsAxTG9s+7Zf4umgf0DrEwDC8CoU91nAA=="],
 
