@@ -152,17 +152,20 @@ const filesText = async (files, root) => {
 	return text.slice(0, PLACE_CHARACTERS);
 };
 
-// The person's own skills: where a standing direction is often written down
+// The person's own skills and commands: where a standing direction is often written down
 const skillFiles = async () => {
-	const folder = path.join(claudeHome(), 'skills');
 	const files = [];
 
-	try {
-		for await (const file of new Bun.Glob('*/SKILL.md').scan({ cwd: folder, followSymlinks: true }))
-			files.push(path.join(folder, file));
-	} catch {
-		// No skills folder
-	}
+	for (const [folder, pattern] of [
+		[path.join(claudeHome(), 'skills'), '*/SKILL.md'],
+		[path.join(claudeHome(), 'commands'), '*.md'],
+	])
+		try {
+			for await (const file of new Bun.Glob(pattern).scan({ cwd: folder, followSymlinks: true }))
+				files.push(path.join(folder, file));
+		} catch {
+			// No such folder
+		}
 
 	return files.sort();
 };

@@ -42,6 +42,8 @@ beforeEach(async () => {
 	process.env.CLAUDE_CONFIG_DIR = path.join(dir, '.claude-home');
 	await mkdir(path.join(dir, '.claude-home', 'skills', 'commits'), { recursive: true });
 	await writeFile(path.join(dir, '.claude-home', 'skills', 'commits', 'SKILL.md'), 'Every commit says why.\n');
+	await mkdir(path.join(dir, '.claude-home', 'commands'), { recursive: true });
+	await writeFile(path.join(dir, '.claude-home', 'commands', 'review.md'), 'Detect the language first.\n');
 	git('init', '-q', '-b', 'main');
 	git('config', 'user.name', 'Ana');
 	git('config', 'user.email', 'ana@example.com');
@@ -255,6 +257,8 @@ test('the places are the commits since, the instruction files and the design doc
 	expect(places.text).toContain('- locks per user');
 	expect(places.text).toContain('Every commit says why.');
 	expect(places.names.has(path.join(dir, '.claude-home', 'skills', 'commits', 'SKILL.md'))).toBe(true);
+	// The person's commands too: a standing direction is as often written there
+	expect(places.text).toContain('Detect the language first.');
 
 	git('commit', '-q', '--allow-empty', '-m', 'later');
 	// Oldest first: what records a decision is usually made soon after it
