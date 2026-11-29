@@ -297,6 +297,8 @@ export const runTask = async (sessionId, cwd, taskId) => {
 	// working copy's newest page pairs it with an older server
 	const saves = arcadeGame && dataDir ? workingSaves(cwd) : null;
 	const page = arcadeGame && dataDir ? workingBuild(cwd) : null;
+	// And its own files beside the saves (dataPath), started from the live copy's
+	const files = arcadeGame && dataDir ? workingData(cwd) : null;
 	// Where the game's server asks for a line said aloud, the key kept here
 	const speech = arcadeGame && (await voiceSettings()) ? gameSpeechAddress(knownProject(cwd), cwd) : null;
 	const child = Bun.spawn(found.command, {
@@ -306,6 +308,7 @@ export const runTask = async (sessionId, cwd, taskId) => {
 			...(port ? { PORT: String(port) } : {}),
 			...(saves ? { GAME_DATABASE: saves } : {}),
 			...(page ? { GAME_BUILD: page } : {}),
+			...(files ? { GAME_DATA: files } : {}),
 			...(speech ? { PAUDE_SPEECH: speech } : {}),
 			PAUDE_SESSION: sessionId,
 			PAUDE_TASK: id,
@@ -445,6 +448,9 @@ export const workingSaves = cwd => path.join(dataDir, 'arcade-saves', `${working
 
 // The working copy's built page (GAME_BUILD), outside the game's folder so it's never committed or hosted
 export const workingBuild = cwd => path.join(dataDir, 'arcade-builds', workingName(cwd));
+
+// The working copy's own files (GAME_DATA: the framework's dataPath), in paude's data beside its saves
+export const workingData = cwd => path.join(dataDir, 'arcade-data', workingName(cwd));
 
 export const initTasks = async folder => {
 	dataDir = folder;
