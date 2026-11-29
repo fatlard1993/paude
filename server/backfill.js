@@ -6,6 +6,8 @@ import gitEnvironment from './utils/gitEnvironment';
 import { jsonIn } from './haiku';
 import { editedFiles } from './timeline';
 
+const DIFF_CHARACTERS = 12_000;
+
 // What a session settled that nothing wrote down, filed into the history of the commit it shaped: the history keeps
 // the why for as long as the code is there, past the transcript and past this server's memory of it. A decision goes
 // to the commit its turn made (as turnCommits.js links them), else to the one its files say. Still open, Claude rewrites
@@ -77,16 +79,20 @@ const decisionText = (decision, index) =>
 		.filter(Boolean)
 		.join('\n');
 
-export const backfillPrompt = ({ message, files, decisions }) =>
+export const backfillPrompt = ({ message, files, diff = '', decisions }) =>
 	[
 		'Below is the message of a git commit not pushed yet, the files it changes, and what was settled in the conversation that made it. Write the whole message anew: keep what it says that still holds, and add what was settled that explains this change, as plain sentences of what was chosen, what was rejected, and why.',
 		'Leave out what does not explain this change: a finding goes in only where this change rests on it, never as a fact about the code added beside a change that does not depend on it. Never guess: when one would explain it but the conversation leaves unclear which way was taken, whether it still holds, or why, ask the person one short question about it instead of writing it in. Write only what the conversation or the answer says: a reason only when one was given, never one of your own.',
+		'Read the change itself before asking anything: what it shows (what changed, what was added, whether something is in it at all) is yours to answer from it, never a question. Ask the person only what neither the change nor the conversation can tell, which is mostly why.',
 		'Keep the subject unless it is now wrong. The body is read later, from blame, by someone who was never in the conversation: say what the code does and why, not how the conversation went. No "you asked", no "then we tried", never "the user", no lists.',
 		'Reply with only a JSON object: {"message": the whole new message, or "" when it stays as it is; "says": the numbers the message holds now, whether it held them already or you added them; "ask": {number: question} for those you need the person for}. Like {"message": "", "says": [1], "ask": {"2": "…"}}.',
 		`The message now:\n${message}`,
 		`The files it changes:\n${files.join('\n')}`,
+		diff && `The change:\n${diff}`,
 		`What was settled:\n${decisions.map(decisionText).join('\n')}`,
-	].join('\n\n');
+	]
+		.filter(Boolean)
+		.join('\n\n');
 
 // Claude's reply as { message, says: Set of numbers, ask: { [number]: question } }; null for no reply at all
 export const parseBackfill = reply => {
@@ -111,11 +117,21 @@ export const openConcerns = async root =>
 		(await gitStack(root)).concerns.map(async concern => ({ ...concern, files: await concernFiles(root, concern) })),
 	);
 
+// What a concern changes: its commit's diff and each fold's, to DIFF_CHARACTERS. Each on its own, as another
+// concern's commits may sit between them.
+const concernDiff = async (root, concern) => {
+	const hashes = [concern.hash, ...(concern.folds ?? []).map(fold => fold.hash)];
+	const diff = await gitText(root, ['show', '--no-color', '--format=', ...hashes]);
+
+	return diff.length > DIFF_CHARACTERS ? `${diff.slice(0, DIFF_CHARACTERS)}\n(cut short)` : diff;
+};
+
 // One concern's decisions filed into its message, each resolving to { into, place } (its message says it, or now
 // does), { into, question } (the person is asked) or { into } (it doesn't explain this change)
 export const fileInto = async (root, concern, decisions, { ask = claudeWrites, file = fileReasoning } = {}) => {
 	const message = [concern.subject, concern.body].filter(Boolean).join('\n\n');
-	const answer = parseBackfill(await ask(backfillPrompt({ message, files: concern.files, decisions })));
+	const diff = await concernDiff(root, concern);
+	const answer = parseBackfill(await ask(backfillPrompt({ message, files: concern.files, diff, decisions })));
 
 	if (!answer) throw new Error('No answer from Claude');
 

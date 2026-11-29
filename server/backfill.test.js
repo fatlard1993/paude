@@ -369,3 +369,51 @@ test('what filing added since a commit: for each concern amended, the paragraphs
 		{ subject: 'lock accounts', added: ['A new session would reset the count, so not per session.'] },
 	]);
 });
+
+test('filing reads the change itself before asking, so what the diff shows is never a question', async () => {
+	await initDecisions(dir);
+	await concern('auth.js', 'lock accounts');
+
+	const asked = [];
+
+	await fileInto(repo, (await openConcerns(repo))[0], [{ kind: 'decision', chose: 'five tries' }], {
+		ask: async prompt => {
+			asked.push(prompt);
+
+			return '{"message": "", "says": [1]}';
+		},
+	});
+	expect(asked[0]).toContain('The change:\ndiff --git a/auth.js b/auth.js');
+	expect(asked[0]).toContain('+lock accounts');
+	expect(asked[0]).toContain('Read the change itself before asking anything');
+});
+
+test('a question left unanswered for a week lapses: no longer put to the person, nor answerable', async () => {
+	await initDecisions(dir);
+	await concern('auth.js', 'lock accounts');
+
+	const decision = { id: 't1:0', turnId: 't1', kind: 'decision', chose: 'five tries' };
+	const turns = [turn('t1', 'auth.js')];
+	const where = { cwd: repo, root: repo, sessionId: 's' };
+
+	await lookForPlaces(
+		[decision],
+		async () => ({ fingerprint: 'a', names: new Set(), text: '' }),
+		async () => '{"1": null}',
+	);
+	await fileAll(repo, await toFile([decision], turns, { concerns: await openConcerns(repo), ...where }), {
+		ask: async () => '{"message": "", "says": [], "ask": {"1": "Five tries, or three?"}}',
+	});
+
+	const now = Date.now;
+
+	Date.now = () => now() + 8 * 24 * 60 * 60 * 1000;
+	try {
+		expect(await answerDecision('t1:0', 'five')).toBe(false);
+		// Not offered to the same commit again: what it asked about stays out of the message
+		expect(await toFile([decision], turns, { concerns: await openConcerns(repo), ...where })).toEqual([]);
+	} finally {
+		Date.now = now;
+	}
+	expect(await answerDecision('t1:0', 'five')).toBe(true);
+});

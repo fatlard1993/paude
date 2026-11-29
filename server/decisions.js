@@ -39,6 +39,8 @@ const PLACES_ASKED = 3;
 const FILE_CHARACTERS = 8000;
 // A look for a decision's place that came back with nothing waits this long before it's tried again
 const RETRY_MS = 10 * 60 * 1000;
+// A question left unanswered this long lapses: no longer shown, and what it was about is left out of the commit
+const QUESTION_MS = 7 * 24 * 60 * 60 * 1000;
 const KEEP_WARM_PING = /^keep-?warm ping/i;
 // How often, and how long, a session is followed after a prompt or a turn's end
 const FOLLOW_MS = 5000;
@@ -327,6 +329,9 @@ const withoutStaleQuestions = async () => {
 	await writeJsonFile(filingFile, () => filing);
 };
 
+// A question still put to the person: asked, unanswered, and not yet lapsed
+const asking = offered => Boolean(offered?.waiting) && Date.now() - (offered.askedAt ?? 0) < QUESTION_MS;
+
 export const initDecisions = async dataDir => {
 	await found.init(dataDir);
 	placesFile = path.join(dataDir, 'decision-places.json');
@@ -337,6 +342,13 @@ export const initDecisions = async dataDir => {
 		readJsonFile(marksFile, {}),
 		readJsonFile(filingFile, {}),
 	]);
+	// Those asked before questions lapsed lapse a week from now
+	const notStamped = Object.entries(filing).filter(([, offered]) => offered.waiting && !offered.askedAt);
+
+	if (notStamped.length) {
+		for (const [id, offered] of notStamped) filing[id] = { ...offered, askedAt: Date.now() };
+		await writeJsonFile(filingFile, () => filing);
+	}
 	await withoutStaleQuestions();
 };
 
@@ -448,7 +460,7 @@ const fileAll = async (root, groups, options) => {
 
 				if (place) placed[decision.id] = { ...designOf(placed[decision.id]), place, filed: true };
 				filing[decision.id] = question
-					? { into, question, waiting: true }
+					? { into, question, waiting: true, askedAt: Date.now() }
 					: { into, question: decision.question, answer: decision.answer };
 			});
 			await Promise.all([writeJsonFile(placesFile, () => placed), writeJsonFile(filingFile, () => filing)]);
@@ -595,7 +607,7 @@ export const fileBeforePush = async (id, cwd) => {
 
 // The person's answer to what filing one asked them: it's offered to its concern again, with the answer
 export const answerDecision = async (decisionId, answer) => {
-	if (!filing[decisionId]?.waiting) return false;
+	if (!asking(filing[decisionId])) return false;
 	filing = { ...filing, [decisionId]: { ...filing[decisionId], answer, waiting: false, answered: true } };
 	await writeJsonFile(filingFile, () => filing);
 
@@ -724,7 +736,7 @@ export const sessionDecisions = async (id, cwd, { withDismissed = false, onlyRea
 				filed: Boolean(placed[decision.id]?.filed),
 				// Being filed, or answered and about to be
 				filing: filingNow.has(decision.id) || Boolean(filing[decision.id]?.answered),
-				question: filing[decision.id]?.waiting ? filing[decision.id].question : null,
+				question: asking(filing[decision.id]) ? filing[decision.id].question : null,
 				dismissed: set.has(decision.id),
 			}))
 			.filter(decision => withDismissed || !decision.dismissed)
