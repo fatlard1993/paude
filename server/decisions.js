@@ -1,4 +1,4 @@
-import { stat } from 'fs/promises';
+import { readdir, stat } from 'fs/promises';
 import path from 'path';
 
 import readJsonFile from '../shared/readJsonFile';
@@ -34,8 +34,9 @@ const REPLY = 1000;
 const PLACE_CHARACTERS = 30_000;
 // What looking for a place asks, by version: changing what it asks looks again for every one found nowhere, as the
 // places changing does. 2: whether one overrules a design document's claim, or belongs in one. 3: the design documents
-// shown by what it says, not only by where its turn changed files.
-const PLACES_ASKED = 3;
+// shown by what it says, not only by where its turn changed files. 4: whether a later one replaced it, a design document
+// saying it only of its own code, and the design documents of libraries checked out beside the project.
+const PLACES_ASKED = 4;
 const FILE_CHARACTERS = 8000;
 // A look for a decision's place that came back with nothing waits this long before it's tried again
 const RETRY_MS = 10 * 60 * 1000;
@@ -80,6 +81,7 @@ export const findPrompt = turns =>
 		"- finding: something found out about how things are that the work now rests on: a cause found, a limit or constraint discovered, how something actually behaves. Not what was done, and only what was shown (by a run, a read, a measurement), not guessed, even in a turn that only fixed something. Only what this conversation's own work found, about what it works on: not what Claude quotes or reports from elsewhere (an example, another run's output, another project), nor how Claude's own tools behaved (a permission refused, a command blocked)",
 		'The person\'s own words settle the most, so read each turn\'s Asked first: when it says how the work should behave, that is a decision of its own, settled by asking, whatever else the turn settled and even put as a fix: "X should do Y" settles that X does Y. Where they steered (stopped Claude, redirected it, turned something down, answered a question), look there next. What Claude proposed, offered or asked is settled only when the person agreed to it: read what they said next, and when they turned it down, it is what was rejected. What they said next is their following turn, shown here only for that: what it asks for belongs to that turn, not this one.',
 		'Questions, routine edits, and fixes that restore what was plainly meant (a typo, a crash) settle nothing. Nor does carrying the work out: committing, pushing, running the tests, opening a pull request are how work happens, never a direction. Leave a turn that settled nothing empty.',
+		'Keep only what will still be true and worth knowing in a month, to someone who never saw this conversation. Not the state of the moment, however it was checked: tests passing, a clean or dirty tree, what is uncommitted, pushed, published or deployed, a host answering, what another session is doing, counts read off a screen, a check that came back fine. Not a one-off action or the order of the work: pushing, publishing, deleting a copy, creating a repository, running a command, what to do first, fixing everything a review found. Not plans for things outside the work (a house, a purchase, a schedule), unless the work is about them. One item per thing settled: never the same thing again in other words.',
 		'Each as {"kind", "chose", "rejected", "because"}: chose is the decision, the direction, the work put off or what was found, in one plain sentence; rejected is what was turned down (for a finding, what it was taken for before), "" when nothing was; because is why (for a finding, what showed it: the run, the read, the measurement), in one sentence, "" when no reason was given. A finding with nothing that showed it is a guess, not a finding: leave it out. Never invent a reason. Call them "the person", never "the user".',
 		'Reply with only a JSON object from each turn number to its list, every number given one: {"1": [], "2": [{"kind": "decision", "chose": "…", "rejected": "…", "because": "…"}]}.',
 		turns.map(turnText).join('\n\n'),
@@ -195,6 +197,46 @@ export const rankedDocuments = (documents, { texts = {}, near = [], about = '' }
 	return documents.toSorted((a, b) => scores.get(b) - scores.get(a));
 };
 
+const textsOf = async files =>
+	Object.fromEntries(await Promise.all(files.map(async file => [file, await readCapped(file)])));
+
+// The design documents of the libraries the project depends on that are checked out beside it, each by its full path:
+// a library's own repository in the same folder as the project, named in its package.json as the project's
+// dependency. The copy installed in node_modules is no place to file anything.
+export const librariesBeside = async root => {
+	const project = await Bun.file(path.join(root, 'package.json'))
+		.json()
+		.catch(() => ({}));
+	const depends = new Set(
+		['dependencies', 'devDependencies', 'peerDependencies'].flatMap(field => Object.keys(project[field] ?? {})),
+	);
+
+	if (!depends.size) return [];
+
+	const parent = path.dirname(root);
+	const folders = await readdir(parent).catch(() => []);
+	const documents = await Promise.all(
+		folders.map(async folder => {
+			const library = path.join(parent, folder);
+
+			if (library === root) return [];
+
+			const { name } = await Bun.file(path.join(library, 'package.json'))
+				.json()
+				.catch(() => ({}));
+
+			if (!depends.has(name) || (await repoRoot(library)) !== library) return [];
+
+			return (await gitOut(['ls-files', '-z', '--', '*.lld.md'], library))
+				.split('\0')
+				.filter(Boolean)
+				.map(file => path.join(library, file));
+		}),
+	);
+
+	return documents.flat();
+};
+
 // The places a decision would be written down, as Haiku reads them, with the names it may answer with and a
 // fingerprint that changes when any of them does: the commits since `since`, the instruction files (the project's, and
 // the person's own CLAUDE.md and skills), the design documents. The commits oldest first: what records a decision is
@@ -206,7 +248,7 @@ export const placesFor = async (cwd, since, { near = [], about = '' } = {}) => {
 	const userInstructions = path.join(claudeHome(), 'CLAUDE.md');
 	const listed = async patterns =>
 		root ? (await gitOut(['ls-files', '-z', '--', ...patterns], root)).split('\0').filter(Boolean) : [];
-	const [head, log, instructions, designs] = await Promise.all([
+	const [head, log, instructions, designs, libraryDesigns] = await Promise.all([
 		root ? gitOut(['rev-parse', 'HEAD'], root) : '',
 		root && since ? gitOut(['log', '--reverse', `--since=${since}`, '--format=commit %h%n%B%x00'], root) : '',
 		listed(['CLAUDE.md', '*/CLAUDE.md', 'AGENTS.md', '*/AGENTS.md']),
@@ -217,10 +259,16 @@ export const placesFor = async (cwd, since, { near = [], about = '' } = {}) => {
 
 			return rankedDocuments(files, { texts, near, about });
 		}),
+		// Ranked only when they're read: for the fingerprint alone, their names do
+		root
+			? librariesBeside(root).then(async files =>
+					since ? rankedDocuments(files, { texts: await textsOf(files), about }) : files,
+				)
+			: [],
 	]);
 	const instructionFiles = [...instructions, userInstructions, ...(await skillFiles())];
 	const stamps = await Promise.all(
-		[...instructionFiles, ...designs].map(async file => {
+		[...instructionFiles, ...designs, ...libraryDesigns].map(async file => {
 			const info = await stat(path.isAbsolute(file) ? file : path.join(root, file)).catch(() => null);
 
 			return info ? `${file}:${info.size}:${info.mtimeMs}` : '';
@@ -242,37 +290,47 @@ export const placesFor = async (cwd, since, { near = [], about = '' } = {}) => {
 			...commits.map(commit => commit.split('\n')[0].replace('commit ', '')),
 			...instructionFiles,
 			...designs,
+			...libraryDesigns,
 		]),
 		text: [
 			commits.length && `Commits since:\n${commits.join('\n\n')}`,
 			`Instruction files:\n${await filesText(instructionFiles, root)}`,
 			designs.length && `Design documents:\n${await filesText(designs, root)}`,
+			libraryDesigns.length &&
+				`Design documents of libraries this project uses:\n${await filesText(libraryDesigns, root)}`,
 		]
 			.filter(Boolean)
 			.join('\n\n'),
 	};
 };
 
-export const placePrompt = (decisions, placesText) =>
+const itemText = (label, decision) =>
+	[
+		`${label}. ${decision.chose}`,
+		decision.rejected && `   Rejected: ${decision.rejected}`,
+		decision.because && `   Because: ${decision.because}`,
+	]
+		.filter(Boolean)
+		.join('\n');
+
+// `later`: what the same conversation settled after the earliest of `decisions`, oldest first, numbered L1 on
+export const placePrompt = (decisions, placesText, later = []) =>
 	[
 		'Each item below was settled in a conversation about a codebase. After them are the places its people write things down: commit messages, instruction files, design documents.',
-		'For each item, say where it is written down: a commit by its short sha, or a file by its path, as given below. Written down means that place says the same thing, not that it touches the topic. When no place says it, null.',
+		later.length &&
+			'Before looking for an item, read what the same conversation settled later (numbered L1 on). Where a later one reverses it, settles the same thing again, or, for something found out, changed the code so it no longer holds, answer {"superseded": that later one, like "L2"}, and nothing else for it.',
+		"For each item, say where it is written down: a commit by its short sha, or a file by its path, as given below. Written down means that place says the same thing, not that it touches the topic. A design document says it only when one of its claims states it about the document's own code: a fact about a project that uses that code is not written down there. When no place says it, null.",
 		'Where a design document still claims what an item overrules (it states the opposite, or what the item rejected), answer that instead, as {"overrules": its path, "claim": the claim, quoted from it}. Only a claim the item cannot hold beside: a claim on a nearby topic is not overruled.',
 		'Where no place says an item, but it is design intent for what a design document describes (the kind of thing that document claims, about the code it covers), answer {"belongs": its path}. Not a standing direction, a process or a preference: those belong elsewhere.',
-		'Reply with only a JSON object from each number to its answer, like {"1": "382a290", "2": null, "3": {"overrules": "auth/auth.lld.md", "claim": "Failed attempts are tracked per session."}, "4": {"belongs": "auth/auth.lld.md"}}.',
-		decisions
-			.map((decision, index) =>
-				[
-					`${index + 1}. ${decision.chose}`,
-					decision.rejected && `   Rejected: ${decision.rejected}`,
-					decision.because && `   Because: ${decision.because}`,
-				]
-					.filter(Boolean)
-					.join('\n'),
-			)
-			.join('\n'),
+		'A design document of a library this project uses (listed apart, by full path) takes an item only as a rule of the library itself: answer {"belongs": its path, "rule": the rule} only when the item shows something the library should do for anyone who uses it, with the rule said that way, about the library and naming no project that uses it. How this project uses the library, or anything true only of this project, never belongs there.',
+		'Reply with only a JSON object from each number to its answer, like {"1": "382a290", "2": null, "3": {"overrules": "auth/auth.lld.md", "claim": "Failed attempts are tracked per session."}, "4": {"belongs": "auth/auth.lld.md"}, "5": {"superseded": "L1"}}.',
+		decisions.map((decision, index) => itemText(index + 1, decision)).join('\n'),
+		later.length &&
+			`Settled later in the same conversation:\n${later.map((decision, index) => itemText(`L${index + 1}`, decision)).join('\n')}`,
 		placesText,
-	].join('\n\n');
+	]
+		.filter(Boolean)
+		.join('\n\n');
 
 // A design document named as one of those given
 const designDocument = (file, names) => typeof file === 'string' && file.endsWith('.lld.md') && names.has(file);
@@ -283,21 +341,37 @@ const overruled = (answer, names) =>
 		? { file: answer.overrules, claim: answer.claim.trim() }
 		: null;
 
-// Haiku's reply as { [number]: place | { overrules: { file, claim } } | { belongs: file } | null }, a place only when
-// it is one of those given; null for no reply at all
-export const parsePlaces = (reply, names) => {
+// A library's design document is named by its full path; a project's own, from the top of the project
+const libraryDocument = file => path.isAbsolute(file);
+
+// Haiku's reply as { [number]: place | { overrules: { file, claim } } | { belongs: file, rule? } | { superseded: index
+// into later } | null }, a place only when it is one of those given, and a library's document only for a rule of the
+// library; null for no reply at all
+export const parsePlaces = (reply, names, laterCount = 0) => {
 	const json = jsonIn(reply);
 
 	if (!json) return null;
 
 	return Object.fromEntries(
 		Object.entries(json).map(([number, answer]) => {
+			const later = /^L(\d+)$/i.exec(String(answer?.superseded ?? ''))?.[1];
+
+			if (later && Number(later) >= 1 && Number(later) <= laterCount)
+				return [number, { superseded: Number(later) - 1 }];
+
 			const overrules = overruled(answer, names);
 
-			if (overrules) return [number, { overrules }];
-			if (designDocument(answer?.belongs, names)) return [number, { belongs: answer.belongs }];
+			if (overrules && !libraryDocument(overrules.file)) return [number, { overrules }];
+			if (designDocument(answer?.belongs, names)) {
+				const rule = plain(answer.rule);
 
-			return [number, typeof answer === 'string' && names.has(answer) ? answer : null];
+				if (!libraryDocument(answer.belongs)) return [number, { belongs: answer.belongs }];
+				if (rule) return [number, { belongs: answer.belongs, rule }];
+
+				return [number, null];
+			}
+
+			return [number, typeof answer === 'string' && names.has(answer) && !libraryDocument(answer) ? answer : null];
 		}),
 	);
 };
@@ -352,41 +426,74 @@ export const initDecisions = async dataDir => {
 	await withoutStaleQuestions();
 };
 
-// Those still to look for: never looked for, or found nowhere since the places last changed
-const toLookFor = (decisions, fingerprint) =>
-	decisions.filter(
-		decision =>
+// What the conversation settled after a decision: those of later turns, and those after it in its own turn
+const settledAfter = (decision, all) => {
+	const [turn, index] = [decision.id.slice(0, decision.id.lastIndexOf(':')), Number(decision.id.split(':').at(-1))];
+
+	return all.filter(other => {
+		const [otherTurn, otherIndex] = [other.id.slice(0, other.id.lastIndexOf(':')), Number(other.id.split(':').at(-1))];
+
+		return otherTurn === turn ? otherIndex > index : String(other.at) > String(decision.at);
+	});
+};
+
+// Those still to look for: never looked for, or found nowhere since the places last changed or the conversation
+// settled more after it (`all`: everything it settled, which a later one may replace). One a later one replaced stays
+// replaced.
+const toLookFor = (decisions, fingerprint, all = []) =>
+	decisions.filter(decision => {
+		const was = placed[decision.id];
+
+		return (
 			!looking.has(decision.id) &&
 			Date.now() - (failedAt.get(decision.id) ?? 0) > RETRY_MS &&
-			(!placed[decision.id] || (placed[decision.id].place === null && placed[decision.id].fingerprint !== fingerprint)),
-	);
+			(!was ||
+				(was.place === null &&
+					!was.superseded &&
+					(was.fingerprint !== fingerprint || (was.later ?? 0) !== settledAfter(decision, all).length)))
+		);
+	});
 
-// Each batch against the places since its earliest: `placesSince(since, batch)` gives them
-const lookFor = async (decisions, placesSince, ask = text => askHaiku(text, 'filing decisions')) => {
+// Each batch against the places since its earliest: `placesSince(since, batch)` gives them. `all`: everything the
+// conversation settled, so one a later one replaced is known for that.
+const lookFor = async (decisions, placesSince, ask = text => askHaiku(text, 'filing decisions'), all = []) => {
 	const sorted = decisions.toSorted((a, b) => String(a.at).localeCompare(String(b.at)));
 
 	for (const decision of decisions) looking.add(decision.id);
 	try {
 		for (let at = 0; at < sorted.length; at += JUDGED_AT_ONCE) {
 			const batch = sorted.slice(at, at + JUDGED_AT_ONCE);
+			const later = all
+				.filter(other => batch.some(decision => settledAfter(decision, [other]).length))
+				.toSorted((a, b) => String(a.at).localeCompare(String(b.at)));
 			const places = await placesSince(batch[0].at, batch);
-			const answer = parsePlaces(await ask(placePrompt(batch, places.text)), places.names);
+			const answer = parsePlaces(await ask(placePrompt(batch, places.text, later)), places.names, later.length);
 
 			if (!answer) {
 				for (const decision of sorted.slice(at)) failedAt.set(decision.id, Date.now());
 				break;
 			}
 			batch.forEach((decision, index) => {
-				const said = answer[String(index + 1)] ?? null;
+				const answered = answer[String(index + 1)] ?? null;
+				const replacing = answered?.superseded === undefined ? null : later[answered.superseded];
+				// Only by one settled after it: Haiku may name the item itself, or one before it
+				const superseded = replacing && settledAfter(decision, [replacing]).length ? replacing : null;
+				const was = placed[decision.id];
+				// A look that found it nowhere leaves a design document it was to go into as it was: the look is
+				// Haiku's again each time the places change, and an empty answer once lost what checking it had found
+				const kept = answered === null && (was?.belongs || was?.overrules) ? designOf(was) : answered;
+				const said = kept?.superseded === undefined ? kept : null;
 				// What was found out is how the code is, not intent: never a design document's claim
 				const design = decision.kind !== 'finding' && said;
-				const was = placed[decision.id];
 				const target = design?.overrules?.file ?? design?.belongs;
 
 				placed[decision.id] = {
 					place: typeof said === 'string' ? said : null,
+					...(superseded && { superseded: superseded.chose }),
+					later: settledAfter(decision, all).length,
 					...(design?.overrules && { overrules: design.overrules }),
 					...(design?.belongs && { belongs: design.belongs }),
+					...(design?.rule && { rule: design.rule }),
 					// Checked against the same document: kept, until it or its code changes
 					...(target &&
 						target === (was?.overrules?.file ?? was?.belongs) && {
@@ -415,6 +522,7 @@ export const toFile = async (decisions, turns, { concerns, links = {}, sessionId
 			decision.kind === 'deferred' ||
 			looking.has(decision.id) ||
 			placed[decision.id]?.place !== null ||
+			placed[decision.id]?.superseded ||
 			failedAt.has(`file:${decision.id}`)
 		)
 			continue;
@@ -472,10 +580,20 @@ const fileAll = async (root, groups, options) => {
 };
 
 // Where a decision goes in a design document, and what checking it there found: kept when it's filed into a commit
-const designOf = (found = {}) => {
-	const { belongs, overrules, refuted, unchecked, checked } = found;
+function designOf(found = {}) {
+	const { belongs, overrules, rule, refuted, unchecked, checked } = found;
 
-	return belongs || overrules ? { belongs, overrules, refuted, unchecked, checked } : {};
+	return belongs || overrules ? { belongs, overrules, rule, refuted, unchecked, checked } : {};
+}
+
+// The repository a design document is filed in, and its path there: a library's (named by its full path) in the
+// library's own checkout
+const documentIn = async (root, file) => {
+	if (!libraryDocument(file)) return [root, file];
+
+	const library = (await repoRoot(path.dirname(file))) ?? path.dirname(file);
+
+	return [library, path.relative(library, file)];
 };
 
 // Those with a design document to go into, each filed there once the code is shown to hold it (designFiling.js). One
@@ -498,7 +616,7 @@ const designsToFile = async (root, decisions) => {
 
 			return (
 				!(found.refuted || found.unchecked) ||
-				found.checked !== (await designStamp(root, found.overrules?.file ?? found.belongs))
+				found.checked !== (await designStamp(...(await documentIn(root, found.overrules?.file ?? found.belongs))))
 			);
 		}),
 	);
@@ -512,18 +630,28 @@ const fileDesigns = async (root, decisions, { ask = claudeWrites, run, file } = 
 	try {
 		for (const decision of decisions) {
 			const { refuted, unchecked, ...found } = placed[decision.id];
-			const checked = await designStamp(root, found.overrules?.file ?? found.belongs);
+			const [documentRoot, document] = await documentIn(root, found.overrules?.file ?? found.belongs);
+			const checked = await designStamp(documentRoot, document);
+			// A library's document is filed in the library's checkout, as one of its own
+			const inDocument = {
+				...found,
+				...(found.overrules && { overrules: { ...found.overrules, file: document } }),
+				...(found.belongs && { belongs: document }),
+			};
 			let outcome;
 
+			filingIn.add(documentRoot);
 			try {
-				outcome = await fileDesign(root, { ...decision, ...found }, { ask, run, file });
+				outcome = await fileDesign(documentRoot, { ...decision, ...inDocument }, { ask, run, file });
 			} catch {
 				// No answer, the document being changed, or HEAD moving under it: tried again later
 				failedAt.set(`design:${decision.id}`, Date.now());
 				continue;
+			} finally {
+				if (documentRoot !== root) filingIn.delete(documentRoot);
 			}
 			placed[decision.id] = outcome?.place
-				? { place: outcome.place, filed: true }
+				? { place: found.overrules?.file ?? found.belongs, filed: true }
 				: { ...found, ...(outcome?.refuted ? { refuted: true } : { unchecked: true }), checked };
 			await Promise.all([writeJsonFile(placesFile, () => placed), withoutStaleQuestions()]);
 		}
@@ -629,15 +757,13 @@ export const othersWorkIn = (root, sessionId) =>
 		));
 
 // Whether it was held back for another session at work, to file once that one stops
-const backfill = async (sessionId, decisions, turns, cwd) => {
+const backfill = async (sessionId, decisions, turns, cwd, root) => {
 	const unsettled = decision =>
-		placed[decision.id]?.place === null || placed[decision.id]?.belongs || placed[decision.id]?.overrules;
+		!placed[decision.id]?.superseded &&
+		(placed[decision.id]?.place === null || placed[decision.id]?.belongs || placed[decision.id]?.overrules);
 
 	if (!decisions.some(decision => decision.kind !== 'deferred' && unsettled(decision))) return false;
-
-	const root = await repoRoot(cwd);
-
-	if (!root || filingIn.has(root)) return false;
+	if (filingIn.has(root)) return false;
 	if (othersWorkIn(root, sessionId)) return true;
 	for (const [key, at] of failedAt) if (/^(file|design):/.test(key) && Date.now() - at > RETRY_MS) failedAt.delete(key);
 
@@ -657,6 +783,47 @@ const backfill = async (sessionId, decisions, turns, cwd) => {
 	if (groups.length && !filingIn.has(root)) fileAll(root, groups).catch(() => {});
 
 	return false;
+};
+
+// Each folder's repository, as found within the last minute: a session is read every few seconds while followed
+const folderRoots = new Map();
+const ROOT_MS = 60 * 1000;
+const rootOf = folder => {
+	const known = folderRoots.get(folder);
+
+	if (known && Date.now() - known.at < ROOT_MS) return known.root;
+
+	const root = repoRoot(folder).catch(() => null);
+
+	folderRoots.set(folder, { at: Date.now(), root });
+
+	return root;
+};
+
+// The repository each turn's work was in: { [turn id]: root }. The one most of its changed files are in; for a turn
+// that changed none, the last one before it that did, and before any, the session's own. A session started in one
+// repository often works in another, and what it settles there is that one's to record.
+export const repositoriesOf = async (turns, cwd) => {
+	const repositories = new Map();
+	let last = await rootOf(cwd);
+
+	for (const turn of turns) {
+		const files = [...new Set(turn.steps.flatMap(editedFiles))].map(file => path.resolve(cwd, file));
+		const counted = new Map();
+
+		for (const file of files) {
+			const root = await rootOf(path.dirname(file));
+
+			if (root) counted.set(root, (counted.get(root) ?? 0) + 1);
+		}
+
+		const [most] = [...counted].toSorted((a, b) => b[1] - a[1]);
+
+		if (most) [last] = most;
+		repositories.set(turn.id, last);
+	}
+
+	return repositories;
 };
 
 // The session's turns worth reading, each with what the person said next (which settles what Claude proposed): not a
@@ -701,25 +868,39 @@ export const sessionDecisions = async (id, cwd, { withDismissed = false, onlyRea
 	const open = decisions.filter(decision => !set.has(decision.id));
 	let held = false;
 
+	const repositories = await repositoriesOf(turns, cwd);
+	const repositoryOf = decision => repositories.get(decision.turnId) ?? null;
+
 	if (open.length && placesFile && !onlyRead) {
-		// Without a since, no commits: only the fingerprint is wanted here
-		const { fingerprint } = await placesFor(cwd);
-		const unplaced = toLookFor(open, fingerprint);
+		const byRepository = Map.groupBy(open, repositoryOf);
+		const toLook = [];
 
-		if (unplaced.length)
-			lookFor(unplaced, async (since, batch) => {
-				const root = await repoRoot(cwd);
-				const near = root ? batch.flatMap(decision => changedFiles(turns, decision.turnId, { cwd, root })) : [];
+		for (const [root, inIt] of byRepository) {
+			// Without a since, no commits: only the fingerprint is wanted here
+			const { fingerprint } = await placesFor(root ?? cwd);
+			const unplaced = toLookFor(inIt, fingerprint, open);
 
-				const about = batch
-					.map(decision => [decision.chose, decision.rejected, decision.because].filter(Boolean).join(' '))
-					.join('\n');
+			if (unplaced.length) toLook.push([root, unplaced]);
+		}
+		for (const [root, unplaced] of toLook)
+			lookFor(
+				unplaced,
+				async (since, batch) => {
+					const near = root ? batch.flatMap(decision => changedFiles(turns, decision.turnId, { cwd, root })) : [];
+					const about = batch
+						.map(decision => [decision.chose, decision.rejected, decision.because].filter(Boolean).join(' '))
+						.join('\n');
 
-				return placesFor(cwd, since, { near, about });
-			});
-		// Not mid-turn: Claude's own commits move HEAD, and a filing would race them
-		else if (pushing.has(id) || !['working', 'waiting'].includes(statusOf(id)))
-			held = await backfill(id, open, turns, cwd).catch(() => false);
+					return placesFor(root ?? cwd, since, { near, about });
+				},
+				undefined,
+				open,
+			);
+		// Not mid-turn: Claude's own commits move HEAD, and a filing would race them. Nothing is filed while any is
+		// still being looked for, as one may yet turn out replaced by another.
+		if (!toLook.length && (pushing.has(id) || !['working', 'waiting'].includes(statusOf(id))))
+			for (const [root, inIt] of byRepository)
+				if (root) held = (await backfill(id, inIt, turns, cwd, root).catch(() => false)) || held;
 	}
 
 	return {
@@ -728,7 +909,9 @@ export const sessionDecisions = async (id, cwd, { withDismissed = false, onlyRea
 		decisions: decisions
 			.map(decision => ({
 				...decision,
+				repository: repositoryOf(decision),
 				place: placed[decision.id]?.place ?? null,
+				superseded: placed[decision.id]?.superseded ?? null,
 				overrules: placed[decision.id]?.overrules ?? null,
 				belongs: placed[decision.id]?.belongs ?? null,
 				refuted: Boolean(placed[decision.id]?.refuted),
@@ -739,7 +922,8 @@ export const sessionDecisions = async (id, cwd, { withDismissed = false, onlyRea
 				question: asking(filing[decision.id]) ? filing[decision.id].question : null,
 				dismissed: set.has(decision.id),
 			}))
-			.filter(decision => withDismissed || !decision.dismissed)
+			// One a later one replaced is that one's history, shown only with those set aside
+			.filter(decision => withDismissed || !(decision.dismissed || decision.superseded))
 			.reverse(),
 	};
 };

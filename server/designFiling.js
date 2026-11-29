@@ -38,7 +38,9 @@ export const designPrompt = ({ file, document, source, decision, subjects = [] }
 		`The document:\n${document}`,
 		source && `The code it describes:\n${source}`,
 		[
-			`Settled: ${decision.chose}`,
+			`Settled: ${decision.rule ?? decision.chose}`,
+			// Settled in a project that uses this code: what that project said, behind the rule for anyone using it
+			decision.rule && `Shown in a project that uses this code, whose name stays out of the claim: ${decision.chose}`,
 			decision.rejected && `Rejected: ${decision.rejected}`,
 			decision.because && `Because: ${decision.because}`,
 		]

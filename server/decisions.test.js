@@ -11,8 +11,11 @@ import {
 	lookForPlaces,
 	othersWorkIn,
 	parseFound,
+	librariesBeside,
 	parsePlaces,
+	placePrompt,
 	placesFor,
+	repositoriesOf,
 	rankedDocuments,
 	pushEnded,
 	pushStarted,
@@ -133,6 +136,11 @@ test('what Haiku found keeps only the four kinds, each with what was chosen or f
 	expect(findPrompt([])).toContain('- finding: something found out about how things are');
 	expect(findPrompt([])).toContain('not what Claude quotes or reports from elsewhere');
 	expect(findPrompt([])).toContain("nor how Claude's own tools behaved");
+	// The state of the moment and one-off actions are left out, as is the same thing said twice
+	expect(findPrompt([])).toContain('Not the state of the moment, however it was checked: tests passing');
+	expect(findPrompt([])).toContain('Not a one-off action or the order of the work');
+	expect(findPrompt([])).toContain('Not plans for things outside the work');
+	expect(findPrompt([])).toContain('never the same thing again in other words');
 });
 
 test('the design documents most about what the decisions say come first, then those nearest what they changed', () => {
@@ -452,4 +460,181 @@ test("one being looked for again isn't filed until the look settles where it goe
 	answer('{"1": {"belongs": "a.lld.md"}}');
 	await lookingAgain;
 	expect(await designsToFile(dir, decisions)).toHaveLength(1);
+});
+
+test('a later item replaces one only when it is in range and settled after it', () => {
+	const names = new Set(['382a290']);
+
+	expect(
+		parsePlaces('{"1": {"superseded": "L2"}, "2": {"superseded": "L9"}, "3": {"superseded": 1}}', names, 2),
+	).toEqual({ 1: { superseded: 1 }, 2: null, 3: null });
+	expect(placePrompt([{ chose: 'per session' }], '', [{ chose: 'per user' }])).toContain(
+		'Settled later in the same conversation:\nL1. per user',
+	);
+	expect(placePrompt([{ chose: 'per session' }], '')).not.toContain('Settled later');
+});
+
+test("a library's design document takes only a rule of the library, never a project's fact or a found place", () => {
+	const library = '/projects/lib/components/Button/Button.lld.md';
+	const names = new Set(['382a290', library]);
+	const reply = JSON.stringify({
+		1: { belongs: library, rule: ' A success-green button is its success intent. ' },
+		2: { belongs: library },
+		3: library,
+		4: { overrules: library, claim: 'Buttons carry a background.' },
+	});
+
+	expect(parsePlaces(reply, names)).toEqual({
+		1: { belongs: library, rule: 'A success-green button is its success intent.' },
+		2: null,
+		3: null,
+		4: null,
+	});
+});
+
+test('one a later item replaced is never looked for again nor filed; a later item settled before it replaces nothing', async () => {
+	await initDecisions(dir);
+
+	const all = [
+		{ id: 't1:0', at: '2026-10-01T00:00:00.000Z', kind: 'decision', chose: 'lines go to the reactor' },
+		{ id: 't2:0', at: '2026-10-02T00:00:00.000Z', kind: 'decision', chose: 'lines tap the conduit' },
+	];
+	const places = { fingerprint: 'a', names: new Set(), text: '' };
+	const asked = [];
+
+	await lookForPlaces(
+		all,
+		async () => places,
+		async prompt => {
+			asked.push(prompt);
+
+			// Haiku names t2 as replaced by itself: ignored
+			return '{"1": {"superseded": "L1"}, "2": {"superseded": "L1"}}';
+		},
+		all,
+	);
+	expect(asked[0]).toContain('L1. lines tap the conduit');
+	expect(toLookFor(all, 'b', all).map(decision => decision.id)).toEqual(['t2:0']);
+	expect(await designsToFile(dir, all)).toEqual([]);
+});
+
+test('one found nowhere is looked for again once the conversation settles more after it', async () => {
+	await initDecisions(dir);
+
+	const first = { id: 't1:0', at: '2026-10-01T00:00:00.000Z', kind: 'decision', chose: 'per session' };
+	const later = { id: 't2:0', at: '2026-10-02T00:00:00.000Z', kind: 'decision', chose: 'per user' };
+
+	await lookForPlaces(
+		[first],
+		async () => ({ fingerprint: 'a', names: new Set(), text: '' }),
+		async () => '{"1": null}',
+		[first],
+	);
+	expect(toLookFor([first], 'a', [first])).toEqual([]);
+	expect(toLookFor([first], 'a', [first, later]).map(decision => decision.id)).toEqual(['t1:0']);
+});
+
+test('a design document one belongs in survives a look that comes back empty', async () => {
+	await initDecisions(dir);
+	await writeFile(path.join(dir, 'a.lld.md'), '# A\n- one\n');
+
+	const decisions = [{ id: 't9:0', kind: 'decision', chose: 'two' }];
+	const places = fingerprint => async () => ({ fingerprint, names: new Set(['a.lld.md']), text: '# A' });
+
+	await lookForPlaces(decisions, places('a'), async () => '{"1": {"belongs": "a.lld.md"}}');
+	await lookForPlaces(decisions, places('b'), async () => '{"1": null}');
+	expect((await designsToFile(dir, decisions)).map(decision => decision.id)).toEqual(['t9:0']);
+});
+
+test("each turn's work is in the repository most of its changed files are in, else the last one before it", async () => {
+	const other = path.join(dir, 'other');
+
+	await mkdir(other);
+	Bun.spawnSync(['git', 'init', '-q', other], { env });
+
+	const turn = (id, ...files) => ({ id, steps: files.map(file => ({ tool: 'Edit', edits: true, file })) });
+	const repositories = await repositoriesOf(
+		[
+			turn('t1'),
+			turn('t2', path.join(other, 'a.js'), path.join(other, 'b.js'), 'here.js'),
+			turn('t3'),
+			turn('t4', 'here.js'),
+		],
+		dir,
+	);
+	const real = async folder => (await Bun.$`realpath ${folder}`.text()).trim();
+
+	expect(repositories.get('t1')).toBe(await real(dir));
+	expect(repositories.get('t2')).toBe(await real(other));
+	expect(repositories.get('t3')).toBe(await real(other));
+	expect(repositories.get('t4')).toBe(await real(dir));
+});
+
+test("a library checked out beside the project offers its design documents; its installed copy doesn't", async () => {
+	const app = path.join(dir, 'app');
+	const library = path.join(dir, 'lib');
+	const unrelated = path.join(dir, 'unrelated');
+
+	for (const [folder, pkg] of [
+		[app, { name: 'app', dependencies: { '@x/lib': '1' } }],
+		[library, { name: '@x/lib' }],
+		[unrelated, { name: 'unrelated' }],
+	]) {
+		await mkdir(folder);
+		Bun.spawnSync(['git', 'init', '-q', folder], { env });
+		await writeFile(path.join(folder, 'package.json'), JSON.stringify(pkg));
+		await writeFile(path.join(folder, 'thing.lld.md'), '# Thing\n');
+		Bun.spawnSync(['git', 'add', '-A'], { cwd: folder, env });
+	}
+	await mkdir(path.join(app, 'node_modules', '@x', 'lib'), { recursive: true });
+	await writeFile(path.join(app, 'node_modules', '@x', 'lib', 'thing.lld.md'), '# Installed\n');
+
+	expect(await librariesBeside(app)).toEqual([path.join(library, 'thing.lld.md')]);
+});
+
+test("a rule for a library's design document is filed in the library's own checkout", async () => {
+	await initDecisions(dir);
+
+	const library = path.join(dir, 'lib');
+
+	await mkdir(library);
+	Bun.spawnSync(['git', 'init', '-q', library], { env });
+	await writeFile(path.join(library, 'button.lld.md'), '# Button\n- one\n');
+
+	const document = path.join(library, 'button.lld.md');
+	const decisions = [{ id: 't10:0', kind: 'decision', chose: "land-ledger's green buttons use intent success" }];
+
+	await lookForPlaces(
+		decisions,
+		async () => ({ fingerprint: 'a', names: new Set([document]), text: '' }),
+		async () => JSON.stringify({ 1: { belongs: document, rule: 'A success-green button is its success intent.' } }),
+	);
+
+	const asked = [];
+	const ran = [];
+	const filed = [];
+	const outcome = passed => ({ passed, failed: 0, pending: 0, indirect: 0, shallow: 0 });
+
+	await fileDesigns(dir, await designsToFile(dir, decisions), {
+		ask: async prompt => {
+			asked.push(prompt);
+
+			return JSON.stringify({ document: '# Button\n- one\n- success intent\n', message: 'button: success' });
+		},
+		run: async (root, file) => {
+			ran.push([root, file]);
+
+			return [outcome(1), outcome(2)];
+		},
+		file: async (root, file) => filed.push([root, file]),
+	});
+	expect(asked[0]).toContain('Settled: A success-green button is its success intent.');
+	expect(asked[0]).toContain(
+		"Shown in a project that uses this code, whose name stays out of the claim: land-ledger's",
+	);
+	const realLibrary = (await Bun.$`realpath ${library}`.text()).trim();
+
+	expect(ran).toEqual([[realLibrary, 'button.lld.md']]);
+	expect(filed).toEqual([[realLibrary, 'button.lld.md']]);
+	expect(await designsToFile(dir, decisions)).toEqual([]);
 });
