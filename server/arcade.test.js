@@ -485,7 +485,10 @@ describe("paude's files in a game it made", () => {
 		expect(sh(game, 'git ls-files')).toContain('.paude-arcade.json');
 		expect(sh(game, 'git status --porcelain')).toBe('');
 		expect(sh(game, 'git log -1 --format=%s')).toBe("paude's session files stay out of the repo");
-		expect(await readFile(join(game, '.gitignore'), 'utf8')).toContain('.claude/\nCLAUDE.local.md\n.paude-arcade.md\n');
+		expect(await readFile(join(game, '.gitignore'), 'utf8')).toBe('node_modules\n');
+		expect(await readFile(join(game, '.git/info/exclude'), 'utf8')).toContain(
+			'/.claude/\n/CLAUDE.local.md\n/.paude-arcade.md\n/.paude-speech\n',
+		);
 
 		await refreshArcade(game);
 		expect(sh(game, 'git rev-list --count HEAD')).toBe('2');

@@ -695,32 +695,26 @@ const writeSpeechAddress = async cwd => {
 	else await rm(join(cwd, SPEECH_FILE), { force: true });
 };
 
-// paude's files in a game it made: ignored, and taken out of the repository where an older scaffold committed them
-// (they're rewritten each sitting, so every turn's snapshot would carry them), in a commit of their own
+// paude's files in a game it made: kept out by the repository's local exclude file (the game's .gitignore is the
+// game's, and the scaffold knows nothing of paude), and taken out of the repository where an older scaffold committed
+// them (they're rewritten each sitting, so every turn's snapshot would carry them), in a commit of their own
 const IGNORED = ['.claude/', 'CLAUDE.local.md', RULES, SPEECH_FILE];
 
 const untrackOurs = async cwd => {
 	if (!(await exists(join(cwd, '.git')))) return;
 
-	const ignoreFile = join(cwd, '.gitignore');
-	const ignore = await readFile(ignoreFile, 'utf8').catch(() => '');
-	const missing = IGNORED.filter(line => !ignore.split('\n').includes(line));
+	await excludeOurs(cwd, IGNORED);
+
 	const tracked = (await gitOut(cwd, ['ls-files', '--', '.claude/settings.json', 'CLAUDE.local.md', RULES])).out
 		.split('\n')
 		.filter(Boolean);
 
-	if (!missing.length && !tracked.length) return;
+	if (!tracked.length) return;
 	// Something else staged already is someone's work in progress: this waits for a sitting when it isn't
 	if (!(await git(cwd, ['diff', '--cached', '--quiet']))) return;
-	if (missing.length)
-		await writeFile(
-			ignoreFile,
-			`${ignore}${ignore && !ignore.endsWith('\n') ? '\n' : ''}\n# paude's files, written again each time Claude starts here\n${missing.join('\n')}\n`,
-		);
-	if (tracked.length) await git(cwd, ['rm', '-q', '--cached', '--', ...tracked]);
-	await git(cwd, ['add', '--', '.gitignore']);
+	await git(cwd, ['rm', '-q', '--cached', '--', ...tracked]);
 
-	// What's staged is only this: the files let go and the ignore file
+	// What's staged is only this: the files let go
 	const message = "paude's session files stay out of the repo";
 
 	await git(cwd, [...(await committer(cwd)), 'commit', '-q', '-m', message]);
@@ -787,14 +781,14 @@ export const refreshArcade = async cwd => {
 // exclude file (never its .gitignore, which is the project's)
 const PAUDE_FILES = [MARKER, RULES, 'CLAUDE.local.md'];
 
-const excludeOurs = async cwd => {
+const excludeOurs = async (cwd, names = PAUDE_FILES) => {
 	const where = await gitOut(cwd, ['rev-parse', '--git-path', 'info/exclude']);
 
 	if (!where.ok) return;
 
 	const file = resolve(cwd, where.out);
 	const current = await readFile(file, 'utf8').catch(() => '');
-	const missing = PAUDE_FILES.filter(name => !current.split('\n').includes(`/${name}`));
+	const missing = names.filter(name => !current.split('\n').includes(`/${name}`));
 
 	if (!missing.length) return;
 	await mkdir(join(file, '..'), { recursive: true });
