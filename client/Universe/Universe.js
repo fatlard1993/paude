@@ -76,6 +76,9 @@ const FRAME = { large: 'tl-clip tr-2-clip-x br-clip bl-2-clip-y border', small: 
 const POLL_MS = 2000;
 const HOLD_MS = 550;
 const REMOTES_MS = 60_000;
+// How long another paude's crew stays aboard as last seen once it stops answering: through a restart or a blip, not
+// a paude that's gone
+const REMOTE_GRACE_MS = 3 * REMOTES_MS;
 // How soon to ask again when the list of other paudes didn't come back
 const REMOTES_RETRY_MS = 5000;
 // A frame after a long pause (a hidden tab) moves things on by this much at most
@@ -358,6 +361,8 @@ export default class Universe extends View {
 		);
 		// An engine whose universe didn't answer isn't asked again for a while
 		this.sealed = new Map();
+		// What each engine last answered, and when, by its address
+		this.heard = new Map();
 		this.calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 		this.watchSize();
@@ -2715,13 +2720,19 @@ export default class Universe extends View {
 					const asked = elsewhere[index];
 					const answered = asked?.response?.ok ? asked.body : null;
 
-					if (answered) this.sealed.delete(remote.url);
-					else if (asked) this.sealed.set(remote.url, Date.now() + REMOTES_MS);
+					if (answered) {
+						this.sealed.delete(remote.url);
+						this.heard.set(remote.url, { body: answered, at: Date.now() });
+					} else if (asked) this.sealed.set(remote.url, Date.now() + REMOTES_MS);
+
+					const heard = this.heard.get(remote.url);
+					const kept = !answered && heard && Date.now() - heard.at < REMOTE_GRACE_MS ? heard.body : null;
+
 					// Its sessions' panels and actions reach it through this paude
 					for (const { id } of answered?.sessions ?? []) sessionElsewhere(id, remote.url);
 
 					return {
-						...(answered ?? (remote.error ? {} : olderPaude(remote))),
+						...(answered ?? kept ?? (remote.error ? {} : olderPaude(remote))),
 						// After what it answered, so no answer can claim to be another paude (this one, say)
 						key: remote.url,
 						name: remote.name,
