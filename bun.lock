@@ -12,8 +12,8 @@
         "@codemirror/search": "^6.7.2",
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.43.15",
-        "@fatlard1993/web-game-framework": "github:fatlard1993/web-game-framework#b640ec9",
         "@vanilla-bean/components": "^7.11.0",
+        "@vanilla-bean/web-game-framework": "^0.2.1",
         "@xterm/addon-fit": "^0.11.0",
         "@xterm/addon-serialize": "^0.14.0",
         "@xterm/addon-unicode-graphemes": "0.4.0",
@@ -26,7 +26,7 @@
         "highlight.js": "^11.12.0",
         "marked": "^18.2.0",
         "puppeteer-core": "^25.17.0",
-        "web-game-mother-hub": "github:fatlard1993/web-game-mother-hub#de2dc18",
+        "web-game-mother-hub": "github:fatlard1993/web-game-mother-hub#19820b0",
       },
       "devDependencies": {
         "@eslint/compat": "^2.1.1",
@@ -115,8 +115,6 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.7.3", "", { "dependencies": { "@eslint/core": "^1.2.1", "levn": "^0.4.1" } }, "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q=="],
 
-    "@fatlard1993/web-game-framework": ["@fatlard1993/web-game-framework@github:fatlard1993/web-game-framework#b640ec9", { "dependencies": { "lowdb": "^7.0.1", "nanoid": "^6.0.2", "qrcode": "^1.5.4" }, "peerDependencies": { "@vanilla-bean/components": "^7.0.0" }, "hasInstallScript": true, "bin": { "new-game": "./bin/new-game.js" } }, "fatlard1993-web-game-framework-b640ec9", "sha512-59W17UMfb884n2Pi8kC3y/aKIwIFSPngLpVtWLJR43B2m8wjq7HmtJJRSDyZK/wVlsmzCnRU5E630srbNdl4Sg=="],
-
     "@fontsource-variable/kode-mono": ["@fontsource-variable/kode-mono@5.3.0", "", {}, "sha512-U5nNDAkv9c5jgMnom649alsS3CxlSsPM5SKSfpnWuUNDV65keYVCIZWnxf9/mFJZg6SWussoHQ6D4t//l9grQw=="],
 
     "@fortawesome/fontawesome-free": ["@fortawesome/fontawesome-free@7.3.1", "", {}, "sha512-wmglKKPDIkgV3aWlZzWECCPoGIkYCulzBwxG9+w7rc5BGapZ6cPMpoPOT8k36J0Ni7PPX6c/rsoMWfS4d1MUMg=="],
@@ -192,6 +190,8 @@
     "@vanilla-bean/hypertether": ["@vanilla-bean/hypertether@1.2.2", "", {}, "sha512-hg7k4jsR77f8SKY25M00ZtqL9lUQ6XPrlmh9NnaWLbLpYTczpfrHr81hg8Wfnkeuw9dLku7lQdzuTBzP66sNrg=="],
 
     "@vanilla-bean/oxject": ["@vanilla-bean/oxject@1.0.0", "", {}, "sha512-/VusT7+8r61Q8Q6cN0HWGhkpdTr1q0hYu/i9U8glU3nw2fp9CCb071f46nlI/DOsq/BAI1gXEdD8JvS49HS+mg=="],
+
+    "@vanilla-bean/web-game-framework": ["@vanilla-bean/web-game-framework@0.2.1", "", { "dependencies": { "lowdb": "^7.0.1", "nanoid": "^6.0.2", "qrcode": "^1.5.4" }, "peerDependencies": { "@vanilla-bean/components": "^7.10.0" }, "bin": { "new-game": "bin/new-game.js", "rename-game": "bin/rename-game.js", "upgrade-game": "bin/upgrade-game.js" } }, "sha512-sBA3+RtN049EpvxVm3XTt+UtFvgfh769OiOr2qAD6tGoDmPvvSariwOV6KHR93u+3XzWYpOyT7/Dt8rYNNELwQ=="],
 
     "@xterm/addon-fit": ["@xterm/addon-fit@0.11.0", "", {}, "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g=="],
 
@@ -827,7 +827,7 @@
 
     "weasel-words": ["weasel-words@0.1.1", "", {}, "sha512-rWkTAGqs4TN6qreS06+irmFUMrQVx5KoFjD8CxMHUsAwmxw/upDcfleaEYOLsonUbornahg+VJ9xrWxp4udyJA=="],
 
-    "web-game-mother-hub": ["web-game-mother-hub@github:fatlard1993/web-game-mother-hub#de2dc18", { "dependencies": { "@vanilla-bean/components": "^7.8.1", "argi-cli": "^1.0.0", "lowdb": "^7.0.1", "marked": "^18.2.0" }, "hasInstallScript": true }, "fatlard1993-web-game-mother-hub-de2dc18", "sha512-7Iei27Fq6bHcOGCJIRs1Fd+Raz5k+/MKuI86uAcodhMfb6ubKxaz4DETKaTJoQFqa1SGGmgmk/9AGSZ+suqhyQ=="],
+    "web-game-mother-hub": ["web-game-mother-hub@github:fatlard1993/web-game-mother-hub#19820b0", { "dependencies": { "@vanilla-bean/components": "^7.8.1", "@vanilla-bean/web-game-framework": "^0.2.1", "argi-cli": "^1.0.0", "lowdb": "^7.0.1", "marked": "^18.2.0" }, "hasInstallScript": true }, "fatlard1993-web-game-mother-hub-19820b0", "sha512-nDPrr4/cJZoubX8iyDpzC9awSfA0rwK8bxsseV1wRWxOrWwYG7kPD3jNzP3+TBMh/nRkiKYrQVvvN5rsAvbeHQ=="],
 
     "webdriver-bidi-protocol": ["webdriver-bidi-protocol@1.0.2", "", {}, "sha512-nghazPI+J5RrLZ+qb6vMjC6l1/tnwqr2muVEax4Ufd6eIdcjeqNnhLsAxTG9s+7Zf4umgf0DrEwDC8CoU91nAA=="],
 
