@@ -4,7 +4,7 @@ import { join } from 'path';
 
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
-import { charactersLeft, gameSpeechToken, initGameSpeech, lineRequest, speakForGame } from './gameSpeech';
+import { charactersLeft, gameSpeechToken, initGameSpeech, lineRequest, lineSeconds, speakForGame } from './gameSpeech';
 
 let dir;
 const hadKey = process.env.ELEVENLABS_API_KEY;
@@ -26,6 +26,12 @@ test('a line is words, with a voice and model named by their ids when named at a
 	expect(() => lineRequest({ text: '' })).toThrow('"text"');
 	expect(() => lineRequest({ text: 'x'.repeat(1001) })).toThrow('1000');
 	expect(() => lineRequest({ text: 'yo', voice: '../key' })).toThrow('voice');
+});
+
+test("a line's length is told from its size, ElevenLabs' MP3 being 128 kilobits a second", () => {
+	expect(lineSeconds(new Uint8Array(16_000))).toBe(1);
+	expect(lineSeconds(new Uint8Array(24_000))).toBe(1.5);
+	expect(lineSeconds(new Uint8Array(0))).toBe(0);
 });
 
 test('a game is named by its folder, and each folder has its own token', () => {

@@ -2,7 +2,7 @@ import { requestMatch } from '@vanilla-bean/components/app';
 
 import { arcadeOf } from '../arcade';
 import { SpeechError } from '../speech';
-import { gameSpeechToken, speakForGame } from '../gameSpeech';
+import { gameSpeechToken, lineSeconds, speakForGame } from '../gameSpeech';
 import { hookSecret } from '../hookSettings';
 import { projectPath } from '../projects';
 
@@ -22,7 +22,12 @@ const gameSpeechRoutes = async request => {
 		const { audio, cached, left } = await speakForGame(cwd, await request.json().catch(() => ({})));
 
 		return new Response(audio, {
-			headers: { 'content-type': 'audio/mpeg', 'x-cached': String(cached), 'x-characters-left': String(left) },
+			headers: {
+				'content-type': 'audio/mpeg',
+				'x-cached': String(cached),
+				'x-characters-left': String(left),
+				'x-seconds': String(lineSeconds(audio)),
+			},
 		});
 	} catch (error) {
 		if (error instanceof SpeechError) return new Response(error.message, { status: error.status });

@@ -10,6 +10,8 @@ import { SpeechError, voiceSettings } from './speech';
 // since they're paid by the character.
 const API = 'https://api.elevenlabs.io/v1/text-to-speech';
 const OUTPUT = 'mp3_44100_128';
+// That output's bits a second: constant, so a line's length is its size
+const BITS_PER_SECOND = 128_000;
 const MAX_CHARACTERS = 1000;
 const DAILY_CHARACTERS = 20_000;
 const TIMEOUT_MS = 30_000;
@@ -51,6 +53,9 @@ export const lineRequest = ({ text, voice, model } = {}) => {
 
 	return { text: said, voice, model };
 };
+
+// How long a line said in OUTPUT plays, in seconds, so a game can time what follows it without reading the MP3
+export const lineSeconds = audio => Math.round((audio.length * 8 * 1000) / BITS_PER_SECOND) / 1000;
 
 // The line said, as MP3 bytes: { audio, cached, left }. `fetcher` is fetch, but in tests.
 export const speakForGame = async (cwd, asked = {}, { fetcher = fetch } = {}) => {
