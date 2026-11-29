@@ -12,6 +12,7 @@ import { forget, nameServer, normalizeUrl, resolveServer, saveToken } from '../s
 import { allServers, api, ensureLocalServer, stopLocalServer } from '../cli/servers';
 import doctor from '../cli/doctor';
 import tailscale from '../cli/tailscale';
+import update from '../cli/update';
 import pickSession from '../cli/picker';
 import startWatchAlerts from '../cli/watchAlerts';
 import { loadPrefs, savePrefs } from '../cli/prefs';
@@ -48,6 +49,7 @@ paude name <url> <name>  show a server you're logged into by a name of your own
 paude logout [url]       sign this machine out of a server and forget the login
 paude --url <url>        pick from that server only
 paude --url <url> -s <id>  attach straight to a session there
+paude update [server...]  bring this machine's paude and every server you're logged into (or those named) up to date
 paude stop               stop this machine's background paude (after an update, say)
 paude doctor             what works on this machine, and what to install for the rest
 paude tailscale [off]    put this machine's paude on your tailnet with HTTPS, as https://<machine>.<tailnet>.ts.net; --preview-port <port> for shares when 8444 isn't allowed
@@ -330,7 +332,8 @@ try {
 		else console.log(`Not logged in to ${normalizeUrl(target)}.`);
 	} else if (command === 'stop') {
 		console.log((await stopLocalServer()) ? "Stopped this machine's paude." : "This machine's paude isn't running.");
-	} else if (command === 'doctor') await doctor();
+	} else if (command === 'update') await update(process.argv.slice(3));
+	else if (command === 'doctor') await doctor();
 	else if (command === 'tailscale') await tailscale(process.argv.slice(3));
 	else if (command === 'add') await add(process.argv.slice(3));
 	else if (command === 'remove') await remove(process.argv.slice(3));
