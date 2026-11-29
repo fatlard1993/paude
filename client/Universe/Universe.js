@@ -2707,6 +2707,8 @@ export default class Universe extends View {
 				),
 			]);
 
+			// This paude mid-restart, or failing: what's aboard stays as last seen until it answers, not emptied
+			if (!local.response?.ok) return;
 			this.answers = [
 				{ key: LOCAL, ...local.body, name: localName(), hue: hueOf(localName()) },
 				...remotes.map((remote, index) => {
