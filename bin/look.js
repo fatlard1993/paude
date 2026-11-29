@@ -24,7 +24,9 @@ const CHROMES = [
 	'/usr/bin/chromium-browser',
 	'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ];
-const SIZES = ['390x844', '1300x800'];
+// A phone held up, the same phone on its side, a small phone, and a computer: the first games each had their phone on
+// its side and their small phones fixed after the fact
+const SIZES = ['390x844', '844x390', '360x640', '1300x800'];
 const STEP_MS = 600;
 const SHOWN_WORDS = 600;
 
