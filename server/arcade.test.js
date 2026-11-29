@@ -68,16 +68,18 @@ describe('refreshArcade', () => {
 		expect(await readFile(join(game, 'CLAUDE.local.md'), 'utf8')).toMatch(/^@\.\/\.paude-arcade\.md\n/);
 	});
 
-	test('moves a game whose server hot-swaps its code onto one that starts over on each save, and leaves other dev scripts be', async () => {
-		const dev = script => JSON.stringify({ scripts: { dev: script } }, null, '\t');
+	test("brings a game from an older scaffold up to the framework's ways, its server starting over on each save, and leaves other dev scripts be", async () => {
+		const scripts = async () => JSON.parse(await readFile(join(game, 'package.json'), 'utf8'));
 
 		await writeFile(join(game, 'package.json'), dev('NODE_ENV=development bun --hot server.js'));
 		await refreshArcade(game);
-		expect(await readFile(join(game, 'package.json'), 'utf8')).toBe(dev('NODE_ENV=development bun --watch server.js'));
+		expect((await scripts()).scripts.dev).toBe('NODE_ENV=development bun --watch server.js');
+		expect((await scripts()).webGame).toMatchObject({ title: 'moon', portVia: 'env' });
+		expect(await readFile(join(game, 'CLAUDE.md'), 'utf8')).toContain('@vanilla-bean/web-game-framework/GAME_RULES.md');
 
 		await writeFile(join(game, 'package.json'), dev('vite --port 5000'));
 		await refreshArcade(game);
-		expect(await readFile(join(game, 'package.json'), 'utf8')).toBe(dev('vite --port 5000'));
+		expect((await scripts()).scripts.dev).toBe('vite --port 5000');
 	});
 
 	test("replaces a CLAUDE.local.md paude wrote whole, keeps a person's own words under the import, and leaves one that imports already", async () => {

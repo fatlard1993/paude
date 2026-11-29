@@ -89,11 +89,17 @@ export const folderName = name =>
 const framework = () => {
 	const checkout = process.env.PAUDE_GAME_FRAMEWORK;
 
-	if (checkout) return { module: join(checkout, 'bin/new-game.js'), spec: `file:${checkout}` };
+	if (checkout)
+		return {
+			module: join(checkout, 'bin/new-game.js'),
+			upgrade: join(checkout, 'bin/upgrade-game.js'),
+			spec: `file:${checkout}`,
+		};
 
 	return {
-		module: '@fatlard1993/web-game-framework/new-game',
-		spec: pkg.dependencies['@fatlard1993/web-game-framework'],
+		module: '@vanilla-bean/web-game-framework/new-game',
+		upgrade: '@vanilla-bean/web-game-framework/upgrade-game',
+		spec: pkg.dependencies['@vanilla-bean/web-game-framework'],
 	};
 };
 
@@ -673,17 +679,29 @@ export const arcadeOf = async cwd => {
 	return marker && typeof marker === 'object' && marker.reading in READING ? marker : null;
 };
 
-// A game from the scaffold before its server started over on each save: `bun --hot` swaps the code under games already
-// running, so a change to their rules never reaches them and the server looks stuck on the old game. Its dev script is
-// moved to `bun --watch`, which takes effect the next time the game's server starts.
-const HOT = 'bun --hot server.js';
+// A game made from an older scaffold is brought up to how a new one is made, by the framework's own upgrade-game (its
+// name, its GAME_RULES import, its dev server restarting on each save, what the hub needs to run it), each step only
+// when it's missing; when its dependencies changed, they're installed, so its server starts on them. What changed is
+// the game's next turn's to carry, as any other change to its files.
+const upgradeToFramework = async cwd => {
+	if (!(await exists(join(cwd, 'package.json')))) return;
 
-const restartOnSave = async cwd => {
-	const file = join(cwd, 'package.json');
-	const text = await readFile(file, 'utf8').catch(() => null);
+	const dependencies = async () =>
+		JSON.stringify((await readJsonFile(join(cwd, 'package.json'), {}).catch(() => ({}))).dependencies ?? {});
+	const before = await dependencies();
+	const { upgradeGame } = await import(framework().upgrade);
+	const done = await upgradeGame(cwd);
 
-	if (text?.includes(`"dev": "NODE_ENV=development ${HOT}"`))
-		await writeFile(file, text.replace(HOT, 'bun --watch server.js'));
+	if (done.length && (await dependencies()) !== before) {
+		const install = Bun.spawn(['bun', 'install', '--silent'], {
+			cwd,
+			stdin: 'ignore',
+			stdout: 'ignore',
+			stderr: 'pipe',
+		});
+
+		if ((await install.exited) !== 0) console.warn(`The upgraded game's dependencies didn't install in ${cwd}`);
+	}
 };
 
 // Where the game's own server asks for lines said aloud, for a copy run without paude's environment (the house's,
@@ -763,7 +781,7 @@ export const refreshArcade = async cwd => {
 	await mkdir(join(cwd, '.claude'), { recursive: true });
 	await writeFile(join(cwd, '.claude', 'settings.json'), `${JSON.stringify(claudeSettings, null, '\t')}\n`);
 	await writeSpeechAddress(cwd);
-	await restartOnSave(cwd);
+	await upgradeToFramework(cwd).catch(error => console.warn(`${cwd} could not be upgraded: ${error.message}`));
 	await untrackOurs(cwd).catch(error =>
 		console.warn(`paude's files could not be untracked in ${cwd}: ${error.message}`),
 	);
