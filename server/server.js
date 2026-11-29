@@ -1,5 +1,6 @@
 import { serve } from '@vanilla-bean/components/app';
 
+import { keepPublicHostsCurrent, publicHosts } from './publicHosts';
 import router from './router/router';
 import attachSocket from './sessions/attachSocket';
 import remoteAttach from './sessions/remoteAttach';
@@ -11,11 +12,14 @@ import sideShell from './sessions/sideShell';
 export const RELOAD_QUIET_MS = 3000;
 
 export default {
-	init: ({ host, port }) =>
-		serve({
+	init: async ({ host, port }) => {
+		await keepPublicHostsCurrent();
+
+		return serve({
 			watch: { debounce: RELOAD_QUIET_MS },
 			hostname: host,
 			port,
+			hosts: publicHosts,
 			// Nothing paude accepts comes close; the limits keep one client from tying up memory
 			maxRequestBodySize: 1024 * 1024,
 			router,
@@ -37,5 +41,6 @@ export default {
 					else if (socket.data.route === 'shell') sideShell.close(socket);
 				},
 			},
-		}),
+		});
+	},
 };
