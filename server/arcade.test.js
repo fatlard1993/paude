@@ -71,13 +71,17 @@ describe('refreshArcade', () => {
 	test("brings a game from an older scaffold up to the framework's ways, its server starting over on each save, and leaves other dev scripts be", async () => {
 		const scripts = async () => JSON.parse(await readFile(join(game, 'package.json'), 'utf8'));
 
-		await writeFile(join(game, 'package.json'), dev('NODE_ENV=development bun --hot server.js'));
+		await writeFile(
+			join(game, 'package.json'),
+			JSON.stringify({ name: 'moon', scripts: { dev: 'NODE_ENV=development bun --hot server.js' } }),
+		);
+		await writeFile(join(game, 'CLAUDE.md'), '# Moon\n');
 		await refreshArcade(game);
 		expect((await scripts()).scripts.dev).toBe('NODE_ENV=development bun --watch server.js');
 		expect((await scripts()).webGame).toMatchObject({ title: 'moon', portVia: 'env' });
 		expect(await readFile(join(game, 'CLAUDE.md'), 'utf8')).toContain('@vanilla-bean/web-game-framework/GAME_RULES.md');
 
-		await writeFile(join(game, 'package.json'), dev('vite --port 5000'));
+		await writeFile(join(game, 'package.json'), JSON.stringify({ scripts: { dev: 'vite --port 5000' } }));
 		await refreshArcade(game);
 		expect((await scripts()).scripts.dev).toBe('vite --port 5000');
 	});
@@ -237,7 +241,7 @@ describe('arcadeInstructions', () => {
 		expect(text).toContain('first paragraph of `README.md`');
 		expect(text).toContain('"description" in `client/manifest.json`');
 		expect(arcadeInstructions({ title: 'x', named: false, player: '', reading: 'reading' })).toContain(
-			'"name" and "short_name" in `client/manifest.json`',
+			'bunx rename-game',
 		);
 	});
 
@@ -557,6 +561,10 @@ describe('icons', () => {
 			'<head><link rel="icon" type="image/svg+xml" href="./favicon.svg" /></head>',
 		);
 		expect(await iconState(folder)).toEqual({ icon: true, page: 'client/index.html' });
+
+		// The scaffold's stand-in, the game's letter on its color, isn't an icon yet
+		await Bun.write(join(folder, 'client/favicon.svg'), '<svg><rect /><text>M</text></svg>');
+		expect(await iconState(folder)).toEqual({ icon: false, page: 'client/index.html' });
 	});
 
 	test('a game with no icon is told to draw one, and how; one with an icon to keep it matching; no page, nothing', () => {

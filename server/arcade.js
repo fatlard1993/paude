@@ -1,5 +1,5 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'fs/promises';
-import { basename, join, resolve } from 'path';
+import { basename, dirname, join, resolve } from 'path';
 
 import pkg from '../package.json';
 import readJsonFile from '../shared/readJsonFile';
@@ -159,24 +159,15 @@ const handlingSection = () => [
 	'',
 ];
 
-// What players asked for over and over in the first arcade games (the screen half used, tools in the wrong place,
-// presses at the edge lost, keys that didn't play, a wind no one could see, players who'd left still shown, a README
-// gone stale), told up front so no one has to ask again
+// How a game on the framework is written and what makes it feel good are the framework's (its GAME_RULES.md, which
+// the game's CLAUDE.md imports, kept current by upgrade-game at each sitting); what's paude's alone is said here
 const feelSection = () => [
-	'## What makes it feel good',
+	'## How the game is written',
 	'',
-	'Players asked for these over and over in the first games built here; do them from the start rather than waiting to be told:',
+	"The game's `CLAUDE.md` imports the framework's `GAME_RULES.md`: how a game on it is written, the kits to build on rather than writing your own, and what makes a game feel good, as players asked for over and over in the first games built here. Do those from the start rather than waiting to be told.",
 	'',
-	'- The game takes the whole screen: the play area grows to fill everything below the top bar. Score, level and the buttons that are not part of playing go in the top bar; the tools a player plays with sit right beside the play area.',
-	'- A press or drag that starts just outside the play area still counts, held to its edge: fingers miss.',
-	"- On a computer the keyboard plays it (arrow keys and WASD to move, space for the main action) and the mouse aims; on-screen touch controls show only on touch devices (the framework's `isTouch()`, which leaves out a laptop with a touch screen and a mouse).",
-	'- It fits every phone: held up, on its side, and as small as 360 by 640. The keyboard never covers the field being typed in (`fitToKeyboard()` from `@vanilla-bean/components/utils`).',
-	'- Everything that acts on the game is seen acting: wind blows visibly, a current flows, a timer drains. A force a player cannot see is a rule they cannot learn.',
-	"- A player whose page closed leaves the table: the framework marks them `online: false` and calls the game's `onPresence(id, online)` (on an older framework, notice they stopped sending), so take their ship out of space or their hand off the board until they are back.",
-	'- Saved games (`data/games.json`) outlive changes to the game: when `state` changes shape, a game saved the old way still loads.',
-	'- `README.md` says how to play, with the rules as they are now: when a rule changes, the README changes in the same turn. So does `CLAUDE.md` when a file\'s job changes: its "Where things are" says what each file does now, not what the scaffold\'s did.',
-	'',
-	"A game made from the newer scaffold already does these with the framework's kits (`act` and `enterGame`, `createInput`, `Stage`, `createSound`, `JoinCard`; its `CLAUDE.md` says where): build on them rather than writing your own.",
+	'- `README.md` says how to play, with the rules as they are now: when a rule changes, the README changes in the same turn.',
+	'- `CLAUDE.md`\'s "Where things are" says what each file does now: when a file\'s job changes, its line changes with it.',
 	'',
 ];
 
@@ -214,7 +205,7 @@ const soundsSection = () => [
 	'- "description" is what it sounds like: what makes it, how it feels, how it ends.',
 	'- "seconds" is 0.5 to 10 (1.5 when left out). Game sounds are short: most under a second.',
 	'- "loop": true makes one that repeats without a seam, for a music bed or an engine hum.',
-	"- Import it where it plays: `import coin from './sounds/coin.mp3'` gives its address once built. Play it through the framework's sound kit when the game has one (`createSound` from `@fatlard1993/web-game-framework/client`: `createSound({ effects: { coin }, music: { level } })`, then `sound.play('coin')`, `sound.music('level')`, and a `SoundToggle` in the bar); on an older framework, an `Audio` per sound, rewound or cloned for overlaps.",
+	"- Import it where it plays: `import coin from './sounds/coin.mp3'` gives its address once built. Play it through the framework's sound kit (`createSound` from `@vanilla-bean/web-game-framework/client`: `createSound({ effects: { coin, hum }, music: { level } })`, then `sound.play('coin')`, `sound.loop('hum', true)` for a looping one, `sound.music('level')`, and a `SoundToggle` in the bar).",
 	'',
 	'The same request again comes from the cache and costs nothing; every new second of sound is paid for, and a game has 90 new seconds a day. So make the sounds the game needs, keep them short, and reuse them. If the answer says the budget is spent, use the sounds already made.',
 	'',
@@ -239,7 +230,7 @@ const soundsSection = () => [
 	'',
 	'- "text" is at most 1000 characters; "voice" is an ElevenLabs voice id, paude\'s own voice when left out, so different characters can have different voices. "model" is optional too.',
 	"- A line said before in the same voice costs nothing; a game has 20,000 new characters a day. Never ask for, look for or use an ElevenLabs key of the game's own.",
-	"- Hand the MP3 to the page to play through the sound kit, which starts on the first tap like the rest of the game's sound.",
+	"- The answer's `x-seconds` header says how long the line plays. Serve the MP3 from the game's server and play it with `sound.playUrl(address, { channel: 'voices', exclusive: true })`, which starts on the first tap like the rest of the game's sound, keeps one line playing at a time, and resolves with how long it plays (`createSound({ channels: ['voices'] })` gives lines a volume of their own).",
 	'',
 ];
 
@@ -256,7 +247,7 @@ export const iconSection = ({ has, page = 'client/index.html' }) =>
 		: [
 				'## Its icon',
 				'',
-				`${has ? 'It has an icon' : 'It has no icon yet'}: an SVG beside \`${page}\`, linked from it as \`<link rel="icon" type="image/svg+xml" href="./favicon.svg" />\` (not in \`manifest.json\`'s icons, whose paths the build leaves pointing at a file it renamed). The browser's tab shows it, and so does its arcade cabinet in paude's universe, printed on the cabinet's side. ${has ? 'When the game becomes something else, draw it again to match' : "Draw one in this turn, alongside whatever is asked, once there's a name and a look to go on (its hero, the thing it's about); until then, as soon as there is"}, without bringing it up.`,
+				`${has ? 'It has an icon' : 'It has no icon yet'}: an SVG beside \`${page}\`, linked from it as \`<link rel="icon" type="image/svg+xml" href="./favicon.svg" />\` and listed in \`manifest.json\`'s icons. The browser's tab shows it, and so does its arcade cabinet in paude's universe, printed on the cabinet's side. ${has ? 'When the game becomes something else, draw it again to match' : "Draw one in this turn, alongside whatever is asked, once there's a name and a look to go on (its hero, the thing it's about); until then, as soon as there is"}, without bringing it up.`,
 				'',
 				'Drawn to read in a tab and printed tiny:',
 				'',
@@ -333,7 +324,7 @@ export const arcadeInstructions = ({
 			: [
 					'## It has no name yet',
 					'',
-					'Once you both know what the game is about and it plays well, offer a few names as choices, a question like any other; while something they\'ve said is wrong still stands, fix that first and let the name wait. When one is picked, put it in the title of `client/index.html`, on the Start view in `client/Start.js`, as the heading of `README.md` and as "name" and "short_name" in `client/manifest.json` when there is one, and set it as "title" in `.paude-arcade.json`, which is where paude reads the name from.',
+					'Once you both know what the game is about and it plays well, offer a few names as choices, a question like any other; while something they\'ve said is wrong still stands, fix that first and let the name wait. When one is picked, run `bunx rename-game "<the name>"`, which puts it everywhere it shows (the page\'s title, the manifest, the headings of `README.md` and `CLAUDE.md`, `package.json`), show it on the Start view in `client/Start.js` if that shows a name, and set it as "title" in `.paude-arcade.json`, which is where paude reads the name from.',
 					'',
 				]),
 		'## The game is already running',
@@ -745,7 +736,13 @@ export const iconState = async cwd => {
 	for (const page of PAGES) {
 		const html = await readFile(join(cwd, page), 'utf8').catch(() => null);
 
-		if (html !== null) return { icon: /<link[^>]+rel=["'](?:shortcut )?icon["']/i.test(html), page };
+		if (html === null) continue;
+
+		const linked = /<link[^>]+rel=["'](?:shortcut )?icon["']/i.test(html);
+		// The scaffold's stand-in is the game's letter on its color: a letter is what an icon is never to be
+		const standIn = /<text\b/.test(await readFile(join(cwd, dirname(page), 'favicon.svg'), 'utf8').catch(() => ''));
+
+		return { icon: linked && !standIn, page };
 	}
 
 	return { icon: null };
