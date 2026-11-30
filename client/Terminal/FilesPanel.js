@@ -1169,12 +1169,18 @@ export default class FilesPanel extends Panel {
 	// Where the open comments on the diff's files are on each side of it: { [path]: { [comment id]: { new, old } } }
 	async loadDiffComments() {
 		const set = this.diffSet;
+		// Read in another of the session's repositories, its texts are that one's
+		const repo = this.diffSource?.repo;
 		const files = [...new Map((set?.files ?? []).map(file => [file.path, file])).values()].filter(
 			file => (file.blobs?.old || file.blobs?.new) && this.options.commentsOn?.(file.path, { inDiff: true }).length,
 		);
 		const found = await Promise.all(
 			files.map(async ({ path, blobs }) => {
-				const { body, response } = await getGit(this.options.place, 'anchors', { path, ...blobs });
+				const { body, response } = await getGit(this.options.place, 'anchors', {
+					path,
+					...blobs,
+					...(repo && { repo }),
+				});
 
 				return [path, response?.ok ? body : {}];
 			}),

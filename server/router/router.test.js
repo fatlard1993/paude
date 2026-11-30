@@ -186,6 +186,85 @@ test("git: reading takes the files role, changing takes the typing role, and a g
 	expect((await call(`/api/sessions/${other.id}/git/status`, { token: tokens.comment })).status).toBe(403);
 	expect((await call(`/api/sessions/${session.id}/git/stage`, { token: tokens.comment, ...stage })).status).toBe(403);
 	expect((await call(`/api/sessions/${session.id}/git/stage`, { token: tokens.owner, ...stage })).status).toBe(404);
+
+	// Which repositories it worked in is told all the same, and none is opened that it didn't
+	const repos = await call(`/api/sessions/${session.id}/git/repos`, { token: tokens.comment });
+
+	expect(repos.status).toBe(200);
+	expect(await repos.json()).toEqual([]);
+
+	const elsewhere = await call(`${status}?repo=${encodeURIComponent(base)}`, { token: tokens.owner });
+
+	expect(elsewhere.status).toBe(404);
+	expect(await elsewhere.text()).toBe('Not a repository this session worked in');
+	const diff = await call(`/api/sessions/${session.id}/diffs?source=commit&ref=HEAD&repo=${encodeURIComponent(base)}`, {
+		token: tokens.owner,
+	});
+
+	expect(await diff.text()).toBe('Not a repository this session worked in');
+});
+
+test("a repository nested in the session's folder has its files named from the folder, in the Git panel and its diffs", async () => {
+	const app = path.join(base, 'projects', 'app');
+	const mod = path.join(app, 'mods', 'a');
+	const transcripts = path.join(base, 'claude', 'projects', app.replace(/[^a-zA-Z0-9]/g, '-'));
+	const transcript = path.join(transcripts, `${session.id}.jsonl`);
+	const git = (...args) =>
+		Bun.spawnSync(['git', '-c', 'user.name=T', '-c', 'user.email=t@e.x', ...args], {
+			cwd: mod,
+			env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' },
+		});
+	const read = async route => (await call(`/api/sessions/${session.id}${route}`, { token: tokens.owner })).json();
+
+	try {
+		await mkdir(path.join(mod, 'src'), { recursive: true });
+		git('init', '-q', '-b', 'main');
+		await writeFile(path.join(mod, 'src', 'A.java'), 'class A {}\n');
+		git('add', '.');
+		git('commit', '-q', '-m', 'first');
+		await writeFile(path.join(mod, 'src', 'A.java'), 'class A { int b; }\n');
+		await mkdir(transcripts, { recursive: true });
+		await writeFile(
+			transcript,
+			[
+				{ type: 'user', uuid: 'p0', timestamp: '2026-11-29T12:00:00.000Z', message: { content: 'add b' } },
+				{
+					type: 'assistant',
+					timestamp: '2026-11-29T12:00:01.000Z',
+					message: {
+						content: [
+							{ type: 'tool_use', id: 'e1', name: 'Edit', input: { file_path: path.join(mod, 'src', 'A.java') } },
+						],
+					},
+				},
+				{
+					type: 'user',
+					timestamp: '2026-11-29T12:00:02.000Z',
+					message: { content: [{ type: 'tool_result', tool_use_id: 'e1', content: 'ok' }] },
+				},
+			]
+				.map(line => `${JSON.stringify(line)}\n`)
+				.join(''),
+		);
+
+		const [found] = await read('/git/repos');
+
+		expect(found).toMatchObject({ name: path.join('mods', 'a'), own: false, inside: true });
+
+		const repo = `repo=${encodeURIComponent(found.root)}`;
+		const named = path.join('mods', 'a', 'src', 'A.java');
+
+		expect((await read(`/git/status?${repo}`)).unstaged).toMatchObject([{ path: 'src/A.java', here: named }]);
+		expect((await read(`/diffs?source=changes&path=${encodeURIComponent(named)}&${repo}`)).files).toMatchObject([
+			{ path: named, status: 'modified' },
+		]);
+		expect((await read(`/diffs?source=commit&ref=HEAD&${repo}`)).files.map(file => file.path)).toEqual([named]);
+		// A file of it opened from the folder has its history read there, no repository named
+		expect(await read(`/git/log?path=${encodeURIComponent(named)}`)).toMatchObject([{ subject: 'first' }]);
+	} finally {
+		await rm(path.join(app, 'mods'), { recursive: true, force: true });
+		await rm(transcript, { force: true });
+	}
 });
 
 test('a dropped file is saved outside the project for Claude to read, by whoever may type', async () => {

@@ -157,13 +157,14 @@ export const listFiles = async place => await GET(...placed(place, '/files', { i
 export const getChanges = async place => await GET(...placed(place, '/changes', { invalidateAfter: 0 }));
 
 // `source` is { source: 'changes', path }, { source: 'turn', turn }, { source: 'files', a, b } or { source: 'proposal' }
-// The Git panel: `what` is status, log, commit, branches, stashes or blame
+// The Git panel: `what` is status, log, commit, branches, stashes, blame or repos
 export const getGit = async (place, what, search = {}) =>
 	await GET(...placed(place, '/git/:what', { urlParameters: { what }, searchParameters: search, invalidateAfter: 0 }));
 
-// Resolves to { ok, output }: git's own words, for the panel to show
-export const runGit = async (place, action, body = {}) =>
-	await POST(...placed(place, '/git/:action', { urlParameters: { action }, body }));
+// Resolves to { ok, output }: git's own words, for the panel to show. Either may name another repository the session
+// worked in, by its top, as { repo } in `search`.
+export const runGit = async (place, action, body = {}, search = undefined) =>
+	await POST(...placed(place, '/git/:action', { urlParameters: { action }, body, searchParameters: search }));
 
 // A machine's paude against what it would pull ({ kind, running, last, head, behind, incoming }), asked of its remote
 // again when `fresh`; and updating it, which the installer does there

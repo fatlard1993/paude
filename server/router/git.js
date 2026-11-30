@@ -16,7 +16,6 @@ import {
 	keepFile,
 	linesInDiff,
 	linesNow,
-	pathsFromFolder,
 	repoRoot,
 } from '../git';
 import { draftCommitMessage } from '../commitMessage';
@@ -29,11 +28,12 @@ import { getNotes, markPosted, mergeGithubThread } from '../notes';
 import { may } from '../permissions';
 import { postReview, pullRequestThreads, reviewPlan, threadAnchor } from '../prReviews';
 import { runningSession } from '../sessions/running';
+import { fileFolder, namesIn, repoFolder, reposFor } from '../repos';
 import { markReviewed, reviewState } from '../reviews';
 import { placeFolder, placeMatch, placeMissing } from './place';
 
-// The files panel names a path from the session's folder; git, from the top of the repository
-const fromRoot = (root, cwd, wanted) => wanted && path.relative(root, path.resolve(cwd, wanted));
+// The panels name a path from the session's folder; git, from the top of the repository
+const fromRoot = (root, folder, wanted) => wanted && path.relative(root, path.resolve(folder, wanted));
 
 // The comments on a file's lines the anchors route places: the open ones, or the one asked for by id, resolved or not.
 // Out of a diff, only those on lines after a change.
@@ -45,62 +45,70 @@ export const anchoredOn = (comments, { path: file, inDiff, comment: one }) =>
 			(inDiff || comment.anchor.side === 'new'),
 	);
 
+// Each read is given the repository's top and the request, and the place it's asked in: { folder, cwd, identity, names }:
+// the folder git works from (the session's, or the top of another of its repositories), the session's own, who asks,
+// and how the session names the repository's files (namesIn)
 const READS = {
 	// Each file also named from the session's folder (`here`), which opening it takes; acting on it takes git's name
-	status: async (root, query, cwd) => {
+	status: async (root, query, { names }) => {
 		const status = await gitStatus(root);
-		const local = await pathsFromFolder(cwd);
-		const named = files => files.map(file => ({ ...file, here: local(file.path) }));
+		const named = files => files.map(file => ({ ...file, here: names.here(file.path) }));
 
 		return {
 			...status,
 			...Object.fromEntries(['staged', 'unstaged', 'untracked', 'conflicted'].map(list => [list, named(status[list])])),
 		};
 	},
-	log: (root, query, cwd) => gitLog(root, { ...query, path: fromRoot(root, cwd, query.path) }),
+	log: (root, query, { folder, names }) =>
+		gitLog(root, { ...query, path: fromRoot(root, folder, query.path && names.toFolder(query.path)) }),
 	commit: (root, { ref }) => gitCommit(root, ref),
 	branches: root => gitBranches(root),
 	stashes: root => gitStashes(root),
 	stack: root => gitStack(root),
-	blame: (root, query, cwd) => gitBlame(root, fromRoot(root, cwd, query.path)),
+	blame: (root, query, { folder, names }) =>
+		gitBlame(root, fromRoot(root, folder, query.path && names.toFolder(query.path))),
 	compare: (root, { base }) => gitCompare(root, { base }),
 	pr: root => pullRequest(root),
 	// What to know before proposing the branch: the work not committed (a pull request leaves it out), the comments
 	// still open here, and whether what changed was tested since
-	ready: async (root, { id }, cwd) => {
-		const [status, notes, checked, local] = await Promise.all([
+	ready: async (root, { id }, { cwd, names }) => {
+		const [status, notes, checked] = await Promise.all([
 			gitStatus(root),
 			id ? getNotes(id) : { comments: [] },
 			id ? verification(id, cwd) : null,
-			pathsFromFolder(cwd),
 		]);
 		const lists = ['staged', 'unstaged', 'untracked', 'conflicted'];
 
 		return {
-			uncommitted: [...new Set(lists.flatMap(list => status[list].map(file => local(file.path))))],
+			uncommitted: [...new Set(lists.flatMap(list => status[list].map(file => names.here(file.path))))],
 			comments: notes.comments.filter(comment => !comment.resolved).length,
 			tests: checked && { state: checked.state, said: checked.said },
 		};
 	},
-	reviewed: (root, query, cwd, identity) => reviewState(identity, root),
+	reviewed: (root, query, { identity }) => reviewState(identity, root),
 	// Where the open comments on a file's lines are: in it now ({ [comment id]: { from, to } | null }), or, given the
 	// two texts a diff of it is between (old and new, blobs), on each side of that diff ({ [comment id]: { new, old } }).
-	// Given a `comment` (its id), only that one, resolved or not.
-	anchors: async (root, { id, path: file, old, new: after, comment: one }, cwd) => {
+	// Given a `comment` (its id), only that one, resolved or not. Comments name files from the session's folder.
+	anchors: async (root, { id, path: file, old, new: after, comment: one }, { folder, names }) => {
 		const inDiff = old !== undefined || after !== undefined;
 		const open = anchoredOn((await getNotes(id)).comments, { path: file, inDiff, comment: one });
 		// The diff's text after the change may be the file on disk, which git keeps only once a comment needs it
 		const newer =
-			open.length && after && !(await hasObject(cwd, after)) ? ((await keepFile(cwd, file, after)) ?? after) : after;
-		const where = comment =>
-			inDiff ? linesInDiff(cwd, comment.anchor, { old, new: newer }) : linesNow(cwd, comment.anchor);
+			open.length && after && !(await hasObject(folder, after))
+				? ((await keepFile(folder, names.toFolder(file), after)) ?? after)
+				: after;
+		const where = ({ anchor }) => {
+			const here = { ...anchor, path: names.toFolder(anchor.path) };
+
+			return inDiff ? linesInDiff(folder, here, { old, new: newer }) : linesNow(folder, here);
+		};
 
 		return Object.fromEntries(await Promise.all(open.map(async comment => [comment.id, await where(comment)])));
 	},
-	'pr-review': async (root, { id }, cwd, identity) => {
+	'pr-review': async (root, { id }, { folder, identity }) => {
 		if (!identity.owner) throw new GitError('Only the owner posts to GitHub, as their own login');
 
-		return reviewPlan(root, cwd, (await getNotes(id)).comments);
+		return reviewPlan(root, folder, (await getNotes(id)).comments);
 	},
 };
 
@@ -137,9 +145,9 @@ const postToPullRequest = async (sessionId, root, cwd, choice) => {
 
 // What a pull request's description can draw on besides its commits: a walk-through of what it would hold (told once,
 // so one already taken is reused), and whether what changed was tested
-const draftNotes = async (sessionId, cwd) => {
+const draftNotes = async (sessionId, folder, cwd) => {
 	const [tour, checked] = await Promise.all([
-		diffSet(sessionId, cwd, { source: 'compare', committed: true })
+		diffSet(sessionId, folder, { source: 'compare', committed: true })
 			.then(set => (set.files.length ? diffTour(set) : null))
 			.catch(() => null),
 		sessionId ? verification(sessionId, cwd).catch(() => null) : null,
@@ -148,6 +156,8 @@ const draftNotes = async (sessionId, cwd) => {
 	return { tour, tested: checked?.said ?? null };
 };
 
+// The reads about one file, which it names from the session's folder
+const FILE_READS = new Set(['log', 'blame', 'anchors']);
 // Reading it is all a reviewer needs to do, so marking how far they've read takes no more than reading
 const READING_ACTIONS = new Set(['reviewed']);
 // What goes through a session's comments, which a project's page has none of
@@ -174,8 +184,18 @@ const gitRoutes = async request => {
 	const cwd = await placeFolder(match);
 
 	if (!cwd) return placeMissing(match);
+	if (reading && match.what === 'repos') return Response.json(await reposFor(identity, match.id, cwd));
 
-	const root = await repoRoot(cwd);
+	// Where git works from: the session's folder, the top of another of its repositories asked for, or, for a read about
+	// one file of a repository nested in the folder, that repository's
+	const folder =
+		!match.repo && reading && FILE_READS.has(match.what) && typeof match.path === 'string'
+			? await fileFolder(cwd, match.path)
+			: await repoFolder(identity, match, cwd);
+
+	if (!folder) return new Response('Not a repository this session worked in', { status: 404 });
+
+	const root = await repoRoot(folder);
 
 	if (!root) return new Response('Not a git repository', { status: 404 });
 
@@ -183,15 +203,17 @@ const gitRoutes = async request => {
 		if (reading) {
 			if (!Object.hasOwn(READS, match.what)) return new Response('Not Found', { status: 404 });
 
-			return Response.json(await READS[match.what](root, match, cwd, identity));
+			const names = await namesIn(cwd, folder);
+
+			return Response.json(await READS[match.what](root, match, { folder, cwd, identity, names }));
 		}
 
 		if (match.what === 'reviewed') return Response.json({ ok: await markReviewed(identity, root) });
-		if (match.what === 'pr-threads') return Response.json(await bringInThreads(match.id, root, cwd));
+		if (match.what === 'pr-threads') return Response.json(await bringInThreads(match.id, root, folder));
 		if (match.what === 'pr-review') {
 			if (!identity.owner) return new Response('Only the owner posts to GitHub, as their own login', { status: 403 });
 
-			return Response.json(await postToPullRequest(match.id, root, cwd, await request.json()));
+			return Response.json(await postToPullRequest(match.id, root, folder, await request.json()));
 		}
 		if (match.what === 'message') {
 			const { amend, into } = await request.json().catch(() => ({}));
@@ -207,7 +229,7 @@ const gitRoutes = async request => {
 			});
 		}
 		if (match.what === 'pr-draft')
-			return Response.json({ ok: true, ...(await draftPullRequest(root, await draftNotes(match.id, cwd))) });
+			return Response.json({ ok: true, ...(await draftPullRequest(root, await draftNotes(match.id, folder, cwd))) });
 		if (match.what === 'pr') return Response.json({ ok: true, ...(await openPullRequest(root, await request.json())) });
 
 		return Response.json(await gitAction(root, match.what, await request.json().catch(() => ({}))));

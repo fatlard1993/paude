@@ -38,6 +38,9 @@ export default class GitPanel extends Panel {
 		this.tab = 'changes';
 		this.history = [];
 		this.status = null;
+		// The repository shown, by its top: undefined for the one the session's folder is in
+		this.repo = undefined;
+		this.repos = [];
 
 		this.bar = element('div', 'bar');
 		this.output = element('div', 'output');
@@ -67,8 +70,34 @@ export default class GitPanel extends Panel {
 		});
 	}
 
+	// git asked of the repository shown
+	read(what, search = {}) {
+		return getGit(this.options.place, what, { ...search, ...(this.repo && { repo: this.repo }) });
+	}
+
+	run(action, body = {}) {
+		return runGit(this.options.place, action, body, this.repo && { repo: this.repo });
+	}
+
+	openDiff(source) {
+		this.options.openDiff({ ...source, ...(this.repo && { repo: this.repo }) });
+	}
+
+	// Each repository the session worked in, its folder's first: one gone from the list falls back to the first there
+	async loadRepos() {
+		const { body, response } = await getGit(this.options.place, 'repos');
+
+		this.repos = response?.ok && Array.isArray(body) ? body : [];
+
+		const shown = this.repos.find(repo => (this.repo ? repo.root === this.repo : repo.own)) ?? this.repos[0];
+
+		this.repo = shown && !shown.own ? shown.root : undefined;
+	}
+
 	async refresh() {
-		const { body, response } = await getGit(this.options.place, 'status');
+		await this.loadRepos();
+
+		const { body, response } = await this.read('status');
 
 		if (!response?.ok) {
 			this.status = null;
@@ -78,7 +107,13 @@ export default class GitPanel extends Panel {
 			);
 			this.tabs.style.display = 'none';
 			this.body.replaceChildren(
-				element('div', 'empty', typeof body === 'string' && body ? body : 'Could not read git here.'),
+				element(
+					'div',
+					'empty',
+					this.repos.length
+						? (typeof body === 'string' && body) || 'Could not read git here.'
+						: 'No git repository here, nor any this session has edited in yet.',
+				),
 			);
 
 			return;
@@ -111,7 +146,7 @@ export default class GitPanel extends Panel {
 			: [];
 
 		this.bar.replaceChildren(
-			element('span', 'repository', repository),
+			this.repoPicker(repository),
 			where,
 			tracking,
 			element('span', 'spacer'),
@@ -129,6 +164,30 @@ export default class GitPanel extends Panel {
 					button('Abort', () => this.act('abort', {}, { done: 'Given up' }), { className: 'danger' }),
 				);
 		}
+	}
+
+	// The repository's name, or, where the session worked in more than one, a choice among them
+	repoPicker(repository) {
+		if (this.repos.length < 2) return element('span', 'repository', repository);
+
+		const select = element('select', 'repository');
+
+		select.title = 'The repositories this session worked in';
+		for (const { root, name, own } of this.repos) {
+			const option = element('option', '', name);
+
+			option.value = own ? '' : root;
+			option.title = root;
+			select.append(option);
+		}
+		select.value = this.repo ?? '';
+		select.addEventListener('change', () => {
+			this.repo = select.value || undefined;
+			this.history = [];
+			this.refresh();
+		});
+
+		return select;
 	}
 
 	changeCount() {
@@ -163,7 +222,7 @@ export default class GitPanel extends Panel {
 	async act(action, body = {}, { done, onSuccess } = {}) {
 		this.elem.classList.add('busy');
 
-		const { body: result, response } = await runGit(this.options.place, action, body);
+		const { body: result, response } = await this.run(action, body);
 
 		this.elem.classList.remove('busy');
 
@@ -186,7 +245,7 @@ export default class GitPanel extends Panel {
 		const name = element('button', 'path variant-flat', file.from ? `${file.from} → ${file.path}` : file.path);
 
 		name.title = 'Show the change';
-		name.addEventListener('click', () => this.options.openDiff({ source: 'changes', path: file.here ?? file.path }));
+		name.addEventListener('click', () => this.openDiff({ source: 'changes', path: file.here ?? file.path }));
 		row.append(element('span', `status ${file.status}`, STATUS_LETTERS[file.status] ?? ''), name, ...controls);
 
 		return row;
@@ -203,7 +262,7 @@ export default class GitPanel extends Panel {
 	}
 
 	async renderChanges() {
-		const { body: stack } = await getGit(this.options.place, 'stack');
+		const { body: stack } = await this.read('stack');
 
 		if (this.tab !== 'changes') return;
 
@@ -294,7 +353,7 @@ export default class GitPanel extends Panel {
 							.join(' · '),
 					),
 				);
-				row.addEventListener('click', () => this.options.openDiff({ source: 'commit', ref: concern.hash }));
+				row.addEventListener('click', () => this.openDiff({ source: 'commit', ref: concern.hash }));
 
 				return row;
 			}),
@@ -360,7 +419,7 @@ export default class GitPanel extends Panel {
 				write.disabled = true;
 				write.textContent = 'Writing…';
 
-				const { body } = await runGit(this.options.place, 'message', {
+				const { body } = await this.run('message', {
 					amend: amending.checked,
 					into: intoConcern()?.hash,
 				});
@@ -387,7 +446,7 @@ export default class GitPanel extends Panel {
 	}
 
 	async renderHistory({ more = false } = {}) {
-		const { body } = await getGit(this.options.place, 'log', { skip: more ? this.history.length : 0 });
+		const { body } = await this.read('log', { skip: more ? this.history.length : 0 });
 
 		this.history = more ? [...this.history, ...(body ?? [])] : (body ?? []);
 		if (this.tab !== 'history') return;
@@ -403,7 +462,7 @@ export default class GitPanel extends Panel {
 				element('div', 'meta', `${commit.short} · ${commit.author} · ${relativeTime(Date.parse(commit.date))}`),
 				refs,
 			);
-			row.addEventListener('click', () => this.options.openDiff({ source: 'commit', ref: commit.hash }));
+			row.addEventListener('click', () => this.openDiff({ source: 'commit', ref: commit.hash }));
 
 			return row;
 		});
@@ -417,16 +476,16 @@ export default class GitPanel extends Panel {
 	// What this branch adds to the main line, and its pull request: opened here, its checks watched here
 	async renderReview() {
 		const [compare, pr, reviewed, checked, ready] = await Promise.all([
-			getGit(this.options.place, 'compare'),
-			getGit(this.options.place, 'pr'),
-			getGit(this.options.place, 'reviewed'),
+			this.read('compare'),
+			this.read('pr'),
+			this.read('reviewed'),
 			sessionOf(this.options.place) ? getVerification(this.options.place) : { response: null },
-			getGit(this.options.place, 'ready'),
+			this.read('ready'),
 		]);
 		const uncommitted = ready.response?.ok ? ready.body.uncommitted.length : 0;
 
 		// The comments' way to the pull request shows once one is found, made here or since they were opened
-		if (pr.body?.number) this.options.pullRequestFound?.(pr.body);
+		if (pr.body?.number && !this.repo) this.options.pullRequestFound?.(pr.body);
 		if (this.tab !== 'review') return;
 
 		const nodes = [
@@ -446,7 +505,7 @@ export default class GitPanel extends Panel {
 
 			// The work not committed reads with the rest, as what the branch would propose once it is
 			if (commits.length || uncommitted)
-				head.append(button('Show the changes', () => this.options.openDiff({ source: 'compare' })));
+				head.append(button('Show the changes', () => this.openDiff({ source: 'compare' })));
 			nodes.push(
 				head,
 				...commits.map(commit => element('div', 'meta review-commit', `${commit.short} ${commit.subject}`)),
@@ -470,12 +529,12 @@ export default class GitPanel extends Panel {
 		const mark = button(`Reviewed up to ${short(state.head)}`, async () => {
 			mark.disabled = true;
 
-			const { body } = await runGit(this.options.place, 'reviewed');
+			const { body } = await this.run('reviewed');
 
 			if (!body?.ok) return this.say('Could not mark it.', { error: true });
 			this.renderReview();
 		});
-		const since = label => button(label, () => this.options.openDiff({ source: 'since', ref: state.commit }));
+		const since = label => button(label, () => this.openDiff({ source: 'since', ref: state.commit }));
 		const when = state.at && `${short(state.commit)}, ${relativeTime(state.at)}`;
 		let line;
 
@@ -601,7 +660,7 @@ export default class GitPanel extends Panel {
 			write.disabled = true;
 			write.textContent = 'Writing…';
 
-			const { body: written } = await runGit(this.options.place, 'pr-draft');
+			const { body: written } = await this.run('pr-draft');
 
 			write.disabled = false;
 			write.textContent = 'Claude, write it';
@@ -614,7 +673,7 @@ export default class GitPanel extends Panel {
 			async () => {
 				open.disabled = true;
 
-				const { body: opened } = await runGit(this.options.place, 'pr', {
+				const { body: opened } = await this.run('pr', {
 					title: title.value,
 					body: body.value,
 					draft: drafting.checked,
@@ -640,7 +699,7 @@ export default class GitPanel extends Panel {
 	}
 
 	async renderBranches() {
-		const { body } = await getGit(this.options.place, 'branches');
+		const { body } = await this.read('branches');
 
 		if (this.tab !== 'branches' || !body) return;
 
@@ -722,7 +781,7 @@ export default class GitPanel extends Panel {
 	}
 
 	async renderStashes() {
-		const { body } = await getGit(this.options.place, 'stashes');
+		const { body } = await this.read('stashes');
 
 		if (this.tab !== 'stashes') return;
 

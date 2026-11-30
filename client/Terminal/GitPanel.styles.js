@@ -75,10 +75,20 @@ const Panel = styled(
 			text-overflow: ellipsis;
 		}
 
-		/* Which repository: the session's folder's, which may not be the one Claude is working in */
+		/* Which repository: the session's folder's, or a choice of each the session worked in */
 		.repository {
 			color: ${colors.muted};
 			white-space: nowrap;
+		}
+
+		select.repository {
+			min-width: 0;
+			max-width: 12em;
+			text-overflow: ellipsis;
+			background: transparent;
+			border: none;
+			font: inherit;
+			cursor: pointer;
 		}
 
 		.tracking, .meta {

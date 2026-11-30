@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 
 import { expect, test } from 'bun:test';
 
-import { reposWithin } from './repos';
+import { repoFolder, reposFor, reposWithin, touchedRepos } from './repos';
 
 const git = (cwd, ...args) =>
 	Bun.spawnSync(['git', ...args], { cwd, env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } });
@@ -46,6 +46,67 @@ test('a project that keeps a repository for each of its many parts has every one
 
 		expect((await reposWithin(dir)).length).toBe(parts.length);
 	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("a session's repositories are its folder's and each its edits landed in, last edited first; a guest's only within", async () => {
+	const dir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'paude-touched-')));
+	const was = process.env.CLAUDE_CONFIG_DIR;
+	const id = 't0000000-0000-4000-8000-000000000000';
+	const suite = path.join(dir, 'minecraft');
+	const [first, second, elsewhere] = [path.join(suite, 'mod-a'), path.join(suite, 'mod-b'), path.join(dir, 'lib')];
+	const edit = (n, file) => ({
+		type: 'assistant',
+		timestamp: `2026-11-29T12:00:0${n}.000Z`,
+		message: { content: [{ type: 'tool_use', id: `e${n}`, name: 'Edit', input: { file_path: file } }] },
+	});
+	const done = n => ({
+		type: 'user',
+		timestamp: `2026-11-29T12:00:0${n}.500Z`,
+		message: { content: [{ type: 'tool_result', tool_use_id: `e${n}`, content: 'ok' }] },
+	});
+	const lines = [
+		{ type: 'user', uuid: 'p0', timestamp: '2026-11-29T12:00:00.000Z', message: { content: 'tidy the mods' } },
+		edit(1, path.join(first, 'src', 'A.java')),
+		done(1),
+		edit(2, path.join(elsewhere, 'gone', 'deleted.js')),
+		done(2),
+		edit(3, path.join(second, 'B.java')),
+		done(3),
+		edit(4, path.join(suite, 'notes.txt')),
+		done(4),
+	];
+
+	process.env.CLAUDE_CONFIG_DIR = path.join(dir, 'claude');
+	try {
+		for (const repo of [first, second, elsewhere]) {
+			await mkdir(repo, { recursive: true });
+			git(repo, 'init', '-q', '-b', 'main');
+		}
+		const transcripts = path.join(dir, 'claude', 'projects', suite.replace(/[^a-zA-Z0-9]/g, '-'));
+
+		await mkdir(transcripts, { recursive: true });
+		await writeFile(path.join(transcripts, `${id}.jsonl`), lines.map(line => `${JSON.stringify(line)}\n`).join(''));
+
+		expect(await touchedRepos(id, suite)).toEqual([
+			{ root: second, name: 'mod-b', own: false, inside: true },
+			{ root: elsewhere, name: elsewhere, own: false, inside: false },
+			{ root: first, name: 'mod-a', own: false, inside: true },
+		]);
+		expect((await reposFor({ owner: false }, id, suite)).map(repo => repo.root)).toEqual([second, first]);
+
+		expect(await repoFolder({ owner: true }, { id }, suite)).toBe(suite);
+		expect(await repoFolder({ owner: true }, { id, repo: elsewhere }, suite)).toBe(elsewhere);
+		expect(await repoFolder({ owner: false }, { id, repo: elsewhere }, suite)).toBeNull();
+		expect(await repoFolder({ owner: true }, { id, repo: dir }, suite)).toBeNull();
+
+		// A session in a repository has it first, by its own name, whatever it edited last
+		git(suite, 'init', '-q', '-b', 'main');
+		expect((await touchedRepos(id, suite)).map(repo => repo.name)).toEqual(['minecraft', 'mod-b', elsewhere, 'mod-a']);
+	} finally {
+		if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+		else process.env.CLAUDE_CONFIG_DIR = was;
 		await rm(dir, { recursive: true, force: true });
 	}
 });

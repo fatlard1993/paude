@@ -425,6 +425,19 @@ export const diffSet = async (id, cwd, which) => {
 	return { ...set, files, ...(await readingHints(cwd, files)) };
 };
 
+// A diff set read in a folder other than the one its reader names files from, its files named as the reader does
+export const renamedSet = (set, rename) => {
+	const renamedKeys = (map, value = found => found) =>
+		map && Object.fromEntries(Object.entries(map).map(([key, found]) => [rename(key), value(found)]));
+
+	return {
+		...set,
+		files: set.files.map(file => ({ ...file, path: rename(file.path), ...(file.from && { from: rename(file.from) }) })),
+		...(set.imports && { imports: renamedKeys(set.imports, paths => paths.map(rename)) }),
+		...(set.outlines && { outlines: renamedKeys(set.outlines) }),
+	};
+};
+
 // A changed file and its diff, named from the session's folder: among the folder's changes, or for one outside it
 // (the Git panel lists the whole repository's), among the repository's
 const changedFile = async (cwd, path) => {

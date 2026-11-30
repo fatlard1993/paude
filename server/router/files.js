@@ -9,7 +9,7 @@ import { credentialOf, identityOf } from '../auth';
 import { MAX_ATTACHMENT, saveAttachment } from '../attachments';
 import { sessionArtifacts } from '../artifacts';
 import { listChanges } from '../changes';
-import { DiffError, diffSet, turnsWithChanges } from '../diffs';
+import { DiffError, diffSet, renamedSet, turnsWithChanges } from '../diffs';
 import { markLink, sessionLinks } from '../links';
 import { answerDecision, dismissDecision, sessionDecisions, writeDownPrompt } from '../decisions';
 import { lookedBack } from '../lookBack';
@@ -47,6 +47,7 @@ import { projectOf, projectPath } from '../projects';
 import { readingFeed } from '../sessions/attachSocket';
 import { openSession } from '../sessions/running';
 import { sessionRecord } from '../sessions/record';
+import { namesIn, repoFolder } from '../repos';
 import { placeFolder, placeMatch, placeMissing } from './place';
 
 const REFUSED = {
@@ -342,7 +343,10 @@ const tour = async (request, match) => {
 	} else if (diff && typeof diff === 'object') {
 		if (!match.id && SESSION_DIFFS.has(diff.source)) return new Response('Only in a session', { status: 404 });
 		try {
-			told = await diffTour(await diffSet(match.id, cwd, diff));
+			const set = await diffIn(request, match.id, diff, cwd);
+
+			if (!set) return new Response(NOT_ITS_REPOSITORY, { status: 404 });
+			told = await diffTour(set);
 		} catch (error) {
 			if (error instanceof DiffError) return new Response(error.message, { status: 404 });
 			throw error;
@@ -377,6 +381,25 @@ const SESSION_READS = ['/turn-changes', '/timeline', '/verification', '/feed', '
 const PLACE_READS = ['/changes', '/diffs', '/symbols', '/files', '/file', '/search', '/raw'];
 // A turn's changes and the change Claude proposes are a session's
 const SESSION_DIFFS = new Set(['turn', 'proposal']);
+const REPO_DIFFS = new Set(['changes', 'commit', 'compare', 'since']);
+const NOT_ITS_REPOSITORY = 'Not a repository this session worked in';
+
+// A diff, named from the session's folder: a repository's own changes and commits may be read in another of the
+// session's repositories (`repo`, its top), and its files named back from there. Null when it isn't one this person
+// may open.
+const diffIn = async (request, sessionId, which, cwd) => {
+	const folder = REPO_DIFFS.has(which.source)
+		? await repoFolder(identityOf(credentialOf(request)), { id: sessionId, repo: which.repo }, cwd)
+		: cwd;
+
+	if (!folder) return null;
+	if (folder === cwd) return diffSet(sessionId, cwd, which);
+
+	const names = await namesIn(cwd, folder);
+	const set = await diffSet(sessionId, folder, { ...which, path: which.path && names.toFolder(which.path) });
+
+	return renamedSet(set, names.here);
+};
 
 const filesRoutes = async request => {
 	const saving = placeMatch('PUT', '/file', request);
@@ -525,7 +548,9 @@ const filesRoutes = async request => {
 	if (pathname.endsWith('/diffs')) {
 		if (!match.id && SESSION_DIFFS.has(match.source)) return new Response('Only in a session', { status: 404 });
 		try {
-			return Response.json(await diffSet(match.id, cwd, match));
+			const set = await diffIn(request, match.id, match, cwd);
+
+			return set ? Response.json(set) : new Response(NOT_ITS_REPOSITORY, { status: 404 });
 		} catch (error) {
 			if (error instanceof DiffError) return new Response(error.message, { status: 404 });
 			throw error;
