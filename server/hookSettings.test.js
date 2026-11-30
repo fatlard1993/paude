@@ -52,6 +52,8 @@ test('the settings post every event to a per-session address, and never fail the
 	// Compacting keeps paude's answer too: Claude Code takes it as notes for the summary
 	expect(hooks.PreCompact[0].hooks[0].command).not.toMatch(/[^2]>\/dev\/null/);
 	expect(hooks.PreCompact[0].hooks[0].command).toEndWith('|| true');
+	// paude is told how long the hook waits, so it knows how long it may read first
+	expect(hooks.PreCompact[0].hooks[0].command).toContain('/$PAUDE_SESSION?waits=30"');
 
 	const { command } = hooks.Stop[0].hooks[0];
 

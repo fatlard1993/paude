@@ -45,14 +45,23 @@ test('the summary is asked to keep what a summary loses first, and what the sess
 });
 
 test("the summary keeps what the whole session settled, not only lately's, questions and put-off work first, in whole lines", async () => {
-	const turns = Array.from({ length: 8 }, (_, n) => ({ id: `t${n}`, prompt: `ask ${n}`, asked: `ask ${n}`, steps: [] }));
+	const turns = Array.from({ length: 8 }, (_, n) => ({
+		id: `t${n}`,
+		prompt: `ask ${n}`,
+		asked: `ask ${n}`,
+		steps: [],
+	}));
 	const early = { turnId: 't0', kind: 'decision', chose: 'per-user counts', rejected: 'per-session counts' };
 	const notes = await summaryNotes('anyone', going(fakeSession(), turns, [early]));
 
 	// Settled seven prompts back, before the last few
 	expect(notes).toContain('- Decided: per-user counts Rejected: per-session counts');
 
-	const many = Array.from({ length: 60 }, (_, n) => ({ turnId: 't7', kind: 'decision', chose: `${'x'.repeat(250)} ${n}` }));
+	const many = Array.from({ length: 60 }, (_, n) => ({
+		turnId: 't7',
+		kind: 'decision',
+		chose: `${'x'.repeat(250)} ${n}`,
+	}));
 	const late = [
 		...many,
 		{ turnId: 't0', kind: 'deferred', chose: 'the README section' },
@@ -66,6 +75,27 @@ test("the summary keeps what the whole session settled, not only lately's, quest
 	expect(full.indexOf('Which port?')).toBeLessThan(full.indexOf('x'.repeat(250)));
 	// Cut between lines, never inside one
 	expect(full.split('\n').at(-1)).toMatch(/^- Decided: x+ \d+$/);
+});
+
+test("the turns not read yet are read before the notes are written, for as long as the hook's wait allows", async () => {
+	const calls = [];
+	const deps = {
+		...going(fakeSession()),
+		readFirst: async (id, cwd, within) => calls.push(['read', cwd, within]),
+		decisionsOf: async () => {
+			calls.push(['decisions']);
+
+			return { decisions: [{ turnId: 't1', kind: 'decision', chose: 'per-user counts' }] };
+		},
+	};
+
+	expect(await summaryNotes('anyone', { ...deps, within: 26_000 })).toContain('- Decided: per-user counts');
+	expect(calls).toEqual([['read', '/work', 26_000], ['decisions']]);
+
+	calls.length = 0;
+	await summaryNotes('anyone', deps);
+	// No wait to spend: what's kept is all there is
+	expect(calls).toEqual([['decisions']]);
 });
 
 test('as Claude compacts, a fabled monitor that has looked writes a handover, taken once, and its record left as it was', async () => {

@@ -19,6 +19,7 @@ import {
 	rankedDocuments,
 	pushEnded,
 	pushStarted,
+	readBeforeCompacting,
 	toLookFor,
 	turnsToRead,
 	turnText,
@@ -641,4 +642,34 @@ test("a rule for a library's design document is filed in the library's own check
 	expect(ran).toEqual([[realLibrary, 'button.lld.md']]);
 	expect(filed).toEqual([[realLibrary, 'button.lld.md']]);
 	expect(await designsToFile(dir, decisions)).toEqual([]);
+});
+
+test('as Claude compacts, the turns not read yet are read, the latest too, and waited on only as long as there is', async () => {
+	const turns = [
+		{ id: 't1', prompt: 'fix the build', asked: 'fix the build', at: '1' },
+		{ id: 't2', prompt: 'use per-user counts', asked: 'use per-user counts', at: '2' },
+	];
+	const reading = new Set();
+	const asked = [];
+	const reader = {
+		describe: items => {
+			asked.push(...items.map(turn => turn.id));
+			items.forEach(turn => reading.add(turn.id));
+			setTimeout(() => reading.clear(), 30);
+		},
+		describingOf: key => reading.has(key),
+	};
+	const start = Date.now();
+
+	await readBeforeCompacting('s', '/work', { within: 5000, every: 5, turnsOf: async () => turns, reader });
+	// The latest turn, which a running session's reading keeps back for the person's answer, is read too
+	expect(asked).toEqual(['t1', 't2']);
+	expect(Date.now() - start).toBeLessThan(1000);
+
+	const stuck = { describe: () => {}, describingOf: () => true };
+	const stuckStart = Date.now();
+
+	await readBeforeCompacting('s', '/work', { within: 60, every: 5, turnsOf: async () => turns, reader: stuck });
+	expect(Date.now() - stuckStart).toBeGreaterThanOrEqual(60);
+	expect(Date.now() - stuckStart).toBeLessThan(1000);
 });

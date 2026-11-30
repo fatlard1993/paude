@@ -1,5 +1,5 @@
 import { HANDOVER_TURNS, askMonitor as askFabledMonitor, handoverFor, repoStateOf, usageWords } from './fabled';
-import { sessionDecisions } from './decisions';
+import { readBeforeCompacting, sessionDecisions } from './decisions';
 import { settledIn, settledSoFar } from './keepGoing';
 import { fabledOn, monitorOf } from './keepWarm';
 import { runningSession } from './sessions/running';
@@ -12,6 +12,7 @@ const sessionDeps = {
 	sessionOf: runningSession,
 	turnsOf: (sessionId, cwd) => sessionTurns(sessionId, cwd),
 	decisionsOf: (sessionId, cwd) => sessionDecisions(sessionId, cwd, { onlyRead: true }),
+	readFirst: (sessionId, cwd, within) => readBeforeCompacting(sessionId, cwd, { within }),
 };
 
 // Claude Code takes what a PreCompact hook prints as instructions for its summary, cut at this
@@ -19,13 +20,22 @@ const NOTES_CHARACTERS = 10_000;
 
 // What the summary is asked to keep: what a summary loses first, and what this session settled as paude recorded it
 // (decisions with what they rejected, work put off, questions waiting on the person), read from what paude already
-// holds, since Claude waits on it to compact. The whole session's, not only lately's: the summary is all Claude keeps of
+// holds once the turns not read yet are read, for as long as `within` (ms) allows, since Claude waits on it to compact. The whole session's, not only lately's: the summary is all Claude keeps of
 // what came before, and Claude Code, summarizing the conversation, can tell work put off from work done since. Questions
 // and work put off first, then the rest newest first, as many whole lines as fit. '' for a session paude isn't running.
-export const summaryNotes = async (id, { sessionOf, decisionsOf } = sessionDeps) => {
+export const summaryNotes = async (
+	id,
+	{
+		within = 0,
+		sessionOf = sessionDeps.sessionOf,
+		decisionsOf = sessionDeps.decisionsOf,
+		readFirst = sessionDeps.readFirst,
+	} = {},
+) => {
 	const session = sessionOf(id);
 
 	if (!session) return '';
+	if (within > 0) await readFirst(id, session.cwd, within).catch(() => {});
 
 	const { decisions } = await decisionsOf(id, session.cwd).catch(() => ({ decisions: [] }));
 	const first = line => /^(Waiting on the person|Put off):/.test(line);

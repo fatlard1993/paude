@@ -101,6 +101,11 @@ export const endsWithQuestion = async (id, payload, { arcade = isArcadeSession }
 	return Response.json({ decision: 'block', reason: ASK_BEFORE_STOPPING });
 };
 
+// How long compacting's notes may read the turns not read yet: the hook's wait (10s for one from before it said) less
+// what reading what's kept and answering take
+const NOTES_SPARE_MS = 4000;
+const readingWithin = waits => Math.max(0, (Number(waits) || 10) * 1000 - NOTES_SPARE_MS);
+
 // Where the hooks in hookSettings report; authenticated by the secret in the address rather than a login
 const BACKGROUND_READS_MS = [0, 1500];
 
@@ -134,7 +139,7 @@ const hooksRoutes = async request => {
 	if (payload.hook_event_name === 'PreCompact') {
 		await beginHandover(id, payload).catch(error => console.error('Beginning a handover failed:', error));
 
-		const notes = await summaryNotes(id).catch(() => '');
+		const notes = await summaryNotes(id, { within: readingWithin(match.waits) }).catch(() => '');
 
 		return notes ? new Response(notes) : new Response(null, { status: 204 });
 	}

@@ -15,8 +15,9 @@ let serverUrl = null;
 const PUSH_WAIT_SECONDS = 240;
 // How long Claude, carrying on from a compaction, waits on the handover a fabled session's monitor is writing, at most
 export const HANDOVER_WAIT_SECONDS = 120;
-// How long compacting waits on paude's notes for the summary, read from what it already holds
-const NOTES_WAIT_SECONDS = 10;
+// How long compacting waits on paude's notes for the summary, the turns not read yet read first; told to paude in the
+// hook's address, since a session started before keeps the wait it started with
+const NOTES_WAIT_SECONDS = 30;
 
 // A session held through a restart keeps the hooks it started with, so the secret outlives any one server: kept in
 // the data folder, readable only by this user
@@ -89,7 +90,7 @@ export const hookSettings = (extra = null) => {
 	// Compacting, paude answers with notes for the summary, which Claude Code takes as instructions for it
 	const beforeCompact = {
 		type: 'command',
-		command: `${post.replace('curl -fsS', `curl -fsS --max-time ${NOTES_WAIT_SECONDS}`)} 2>/dev/null || true`,
+		command: `${post.replace('curl -fsS', `curl -fsS --max-time ${NOTES_WAIT_SECONDS}`).replace('/$PAUDE_SESSION"', `/$PAUDE_SESSION?waits=${NOTES_WAIT_SECONDS}"`)} 2>/dev/null || true`,
 		timeout: NOTES_WAIT_SECONDS + 5,
 	};
 	// Carrying on from a compaction, paude may answer with a handover for Claude to read beside the summary

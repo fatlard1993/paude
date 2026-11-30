@@ -848,6 +848,22 @@ export const turnsToRead = (turns, { running }) => {
 	return settled.filter(turn => !isNudge(turn.prompt));
 };
 
+// The session's turns not read yet, read now, the latest first, waited on until they are or `within` runs out: as Claude
+// Code compacts, what they settled goes into the notes for the summary rather than being missed. The latest turn too,
+// which turnsToRead keeps back for the person's answer: the summary comes next, and a turn going on from one is read
+// with no answer, so read now it is read as it would be later.
+export const readBeforeCompacting = async (
+	id,
+	cwd,
+	{ within, every = 250, turnsOf = sessionTurns, reader = found },
+) => {
+	const until = Date.now() + within;
+	const turns = turnsToRead(await turnsOf(id, cwd), { running: false });
+
+	reader.describe(turns);
+	while (turns.some(turn => reader.describingOf(keyOf(turn))) && Date.now() < until) await Bun.sleep(every);
+};
+
 // What the session settled, newest first: [{ id, turnId, at, asked, kind, chose, rejected, because, place, looking,
 // dismissed }], whether Haiku is still reading turns or looking for places, how many it hasn't read, and whether filing
 // waits on another session.
