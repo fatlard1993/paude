@@ -63,7 +63,9 @@ import { hubLink } from '../motherHub';
 import { SpeechError, hear, readAloud } from '../speech';
 import { askingAsWritten } from '../sessions/askedQuestion';
 import { runTask } from '../tasks';
-import { tidyBrief, tidyShipBrief } from '../tidy';
+import { LISTED, SHIP_LISTED, tidyBrief, tidyShipBrief } from '../tidy';
+import { anyOpen, openCounts, openWorkOf } from '../openWork';
+import { noteTidy } from '../sessionSignals';
 import { pinName, pinnedName } from '../names';
 import { may, ownsSession } from '../permissions';
 import {
@@ -248,6 +250,46 @@ const creatingSession = (create, text, how) => {
 		{ headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-cache' } },
 	);
 };
+
+// What each listed session left open, for a tidy brief, a few read at once: { [id]: openWorkOf's }
+const OPEN_AT_ONCE = 6;
+const openWorkFor = async sessions => {
+	const open = {};
+	const queue = sessions.filter(session => session.lastModified || session.live);
+
+	await Promise.all(
+		Array.from({ length: OPEN_AT_ONCE }, async () => {
+			for (let session = queue.shift(); session; session = queue.shift()) {
+				const cwd = (await sessionRecord(session.id))?.cwd;
+
+				open[session.id] = cwd ? await openWorkOf(session.id, cwd).catch(() => null) : null;
+			}
+		}),
+	);
+
+	return open;
+};
+
+// What a tidy-up was handed, kept beside the signals of what it deleted
+const tidyRun = (id, projects, sessions, open) => ({
+	id,
+	projects,
+	sessions: sessions.length,
+	read: Object.keys(open).length,
+	withOpen: Object.values(open).filter(work => work && anyOpen(work)).length,
+	open: Object.values(open)
+		.filter(Boolean)
+		.map(openCounts)
+		.reduce(
+			(sum, counts) => ({
+				questions: sum.questions + counts.questions,
+				unrecorded: sum.unrecorded + counts.unrecorded,
+				deferred: sum.deferred + counts.deferred,
+				unpushed: sum.unpushed + (counts.git?.unpushed ?? 0),
+			}),
+			{ questions: 0, unrecorded: 0, deferred: 0, unpushed: 0 },
+		),
+});
 
 const sessionsRoutes = async (request, server) => {
 	let match;
@@ -1043,14 +1085,20 @@ const sessionsRoutes = async (request, server) => {
 
 		if (!(await isFolder(cwd))) return new Response('Unknown project', { status: 404 });
 
+		const sessions = await listProjectSessions(cwd, identity);
+		const open = await openWorkFor(sessions.slice(0, LISTED));
 		const brief = tidyBrief({
 			project: match.project,
 			cwd,
-			sessions: await listProjectSessions(cwd, identity),
+			sessions,
 			checkouts: await checkoutsOf(cwd, runningFolders()),
+			open,
 		});
+		const id = await startWith(cwd, brief, { mode: 'brief', identity, project: match.project });
 
-		return Response.json({ id: await startWith(cwd, brief, { mode: 'brief', identity, project: match.project }) });
+		await noteTidy(tidyRun(id, [match.project], sessions, open)).catch(() => {});
+
+		return Response.json({ id });
 	}
 
 	// The same over every project on this machine at once, in a session of the machine's own: in its home folder, in no
@@ -1075,9 +1123,21 @@ const sessionsRoutes = async (request, server) => {
 				}),
 			)
 		).filter(Boolean);
-		const brief = tidyShipBrief({ machine: await serverName(), projects });
+		const listed = projects.flatMap(project => project.sessions.slice(0, SHIP_LISTED));
+		const open = await openWorkFor(listed);
+		const brief = tidyShipBrief({ machine: await serverName(), projects, open });
+		const id = await startWith(os.homedir(), brief, { mode: 'brief', identity, project: null });
 
-		return Response.json({ id: await startWith(os.homedir(), brief, { mode: 'brief', identity, project: null }) });
+		await noteTidy(
+			tidyRun(
+				id,
+				projects.map(({ project }) => project),
+				projects.flatMap(project => project.sessions),
+				open,
+			),
+		).catch(() => {});
+
+		return Response.json({ id });
 	}
 
 	// `checkout` is { join: name } for a worktree in the project, { create: name } for a new one (with `from`, on

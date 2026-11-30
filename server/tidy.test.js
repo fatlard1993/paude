@@ -41,6 +41,37 @@ describe('tidyBrief', () => {
 		expect(brief).toContain('`paude delete <id>...`');
 	});
 
+	test("puts what each session left open under it, and offers a way across fitted to what's left", () => {
+		const brief = tidyBrief({
+			project: 'shop',
+			cwd: '/p/shop',
+			sessions: [session('a'), session('b')],
+			checkouts: null,
+			open: {
+				a: {
+					questions: [{ question: 'Per user or per session?', about: 'the lock' }],
+					deferred: [{ chose: 'add a retry' }],
+					unrecorded: [],
+					unread: 0,
+					git: { unpushed: 2, uncommitted: 0, stashes: 0 },
+				},
+				b: { questions: [], deferred: [], unrecorded: [], unread: 0, git: null },
+			},
+			lookBack: ['Past tidy-ups deleted 3 sessions with open items: 2 put off, 1 unpushed.'],
+		});
+		const [, afterA] = brief.split('- a "session a"');
+
+		expect(afterA.split('- b "session b"')[0]).toContain(
+			'    · asks you: Per user or per session? (about: the lock)\n    · put off: add a retry\n    · git: 2 of its commits unpushed',
+		);
+		expect(brief.split('- b "session b"')[1].split('\n')[1]).toBe('');
+		expect(brief).toContain('Past tidy-ups deleted 3 sessions with open items');
+		for (const group of ['- Done:', '- Close:', '- Bigger:', '- Stays:']) expect(brief).toContain(group);
+		expect(brief).toContain('`paude ask <id> -- "<what to do>"`');
+		expect(brief).toContain('`paude start`');
+		expect(brief).toContain('never pass --force');
+	});
+
 	test('lists the newest sessions only, and says how many more there are', () => {
 		const many = Array.from({ length: LISTED + 3 }, (_, at) => session(`s${at}`));
 		const brief = tidyBrief({ project: 'shop', cwd: '/p/shop', sessions: many, checkouts: null });
