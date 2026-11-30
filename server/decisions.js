@@ -961,3 +961,21 @@ export const writeDownPrompt = decision =>
 		.join('\n');
 
 export { designsToFile, fileAll, fileDesigns, lookFor as lookForPlaces, toLookFor };
+
+// A session being deleted: what was read of its turns, where each thing it settled was looked for, what filing asked
+// about them, and what was set aside. Read from its transcript, so before that goes.
+export const forgetDecisionsOf = async (id, cwd) => {
+	const keys = (await sessionTurns(id, cwd)).map(keyOf);
+	const ofSession = decisionId => keys.some(key => decisionId.startsWith(`${key}:`));
+
+	await found.forget(keys);
+	if (!placesFile) return;
+	placed = Object.fromEntries(Object.entries(placed).filter(([decisionId]) => !ofSession(decisionId)));
+	filing = Object.fromEntries(Object.entries(filing).filter(([decisionId]) => !ofSession(decisionId)));
+	dismissed = Object.fromEntries(Object.entries(dismissed).filter(([sessionId]) => sessionId !== id));
+	await Promise.all([
+		writeJsonFile(placesFile, () => placed),
+		writeJsonFile(filingFile, () => filing),
+		writeJsonFile(marksFile, () => dismissed),
+	]);
+};

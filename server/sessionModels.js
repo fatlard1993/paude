@@ -23,3 +23,5 @@ export const setModel = async (id, model) => {
 	else return;
 	if (file) await writeJsonFile(file, () => models);
 };
+
+export const forgetModel = async id => setModel(id, null);

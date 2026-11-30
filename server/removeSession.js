@@ -1,6 +1,15 @@
 import { deleteSession, listSessions } from '@anthropic-ai/claude-agent-sdk';
 
 import { forgetActivity, statusOf } from './activity';
+import { forgetArcadeMode } from './arcadeMode';
+import { keepSession } from './briefSessions';
+import { forgetInbox } from './claudeInbox';
+import { forgetDecisionsOf } from './decisions';
+import { stopKeepingWarm } from './keepWarm';
+import { forgetLifetime } from './lifetime';
+import { forgetLinkMarks } from './links';
+import { forgetLookedBack } from './lookBack';
+import { forgetModel } from './sessionModels';
 import { forgetBackground } from './backgroundWork';
 import { forgetCommandEdits } from './commandEdits';
 import { isArchived, setArchived } from './archive';
@@ -62,6 +71,8 @@ const removeSession = async (id, { force = false, by = 'person' } = {}) => {
 		from: startedFrom(id)?.from ?? null,
 		open: open && openCounts(open),
 	}).catch(error => console.error(`Keeping ${id}'s signals failed:`, error));
+	// What paude made of its turns is found through them: forgotten while the transcript is still there to say which
+	await forgetDecisionsOf(id, cwd).catch(error => console.error(`Forgetting ${id}'s decisions failed:`, error));
 	// A session that never got a prompt has no transcript to delete
 	await deleteSession(id, { dir: cwd }).catch(error => {
 		if (!/not found/i.test(error.message)) throw error;
@@ -76,6 +87,16 @@ const removeSession = async (id, { force = false, by = 'person' } = {}) => {
 	await forgetCommandEdits(id);
 	await setArchived([id], false);
 	await forgetStart(id);
+	await Promise.all([
+		forgetModel(id),
+		keepSession(id),
+		forgetLifetime(id),
+		stopKeepingWarm(id),
+		forgetLinkMarks(id),
+		forgetArcadeMode(id),
+		forgetInbox(id),
+		forgetLookedBack(id),
+	]);
 
 	const projectDir = projectPath(projectOf(cwd));
 	const remaining = projectDir

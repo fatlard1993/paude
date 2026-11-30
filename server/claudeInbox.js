@@ -178,3 +178,13 @@ export const turnEnded = async id => {
 		deliver(id);
 	}
 };
+
+// A deleted session's messages, never to be typed in
+export const forgetInbox = async id => {
+	const inbox = inboxes.get(id);
+
+	if (!inbox) return;
+	clearTimeout(inbox.timer);
+	inboxes.delete(id);
+	await save();
+};

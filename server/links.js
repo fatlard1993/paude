@@ -440,3 +440,9 @@ export const projectLinks = async (project, { withHidden = false } = {}) => {
 };
 
 export const markProjectLink = (project, url, change) => markLink(`project:${project}`, url, change);
+
+export const forgetLinkMarks = async sessionId => {
+	if (!(sessionId in marks)) return;
+	marks = Object.fromEntries(Object.entries(marks).filter(([id]) => id !== sessionId));
+	await writeJsonFile(marksFile, () => marks);
+};

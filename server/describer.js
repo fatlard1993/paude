@@ -70,6 +70,15 @@ const describer = ({
 			descriptions = await readJsonFile(file, {});
 		},
 		descriptionOf: key => descriptions[key],
+		// Those of something gone, never to be asked for again
+		forget: async keys => {
+			const gone = keys.filter(key => key in descriptions);
+
+			for (const key of keys) queue.delete(key);
+			if (!gone.length || !file) return;
+			for (const key of gone) delete descriptions[key];
+			await writeJsonFile(file, () => descriptions);
+		},
 		describingOf: key => queue.has(key),
 		// Those not described yet, asked for in the background
 		describe: items => {

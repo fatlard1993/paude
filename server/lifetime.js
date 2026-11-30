@@ -68,3 +68,10 @@ export const switchLifetime = async (id, lifetime, now = Date.now()) => {
 
 	return setLifetime(id, lifetime);
 };
+
+// A deleted session's switch, with nothing left to walk back
+export const forgetLifetime = async id => {
+	if (!(id in switched)) return;
+	delete switched[id];
+	await save();
+};

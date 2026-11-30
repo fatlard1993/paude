@@ -16,6 +16,9 @@ import { allRunning, setClaudePath, startSession, stopSession } from '../session
 import { forgetStoredSessions } from '../sessions/stored';
 import { setPublicUrl, setServerName } from '../serverSettings';
 import { initShares, shareNamed } from '../shares';
+import { modelOf, setModel } from '../sessionModels';
+import { arcadeModeOf, setArcadeMode } from '../arcadeMode';
+import { MODEL_NAMES } from '../../shared/models';
 import { initSessionStarts, originPrompt, startToken } from '../sessionStarts';
 import { readAnswers } from '../../cli/sessionStart';
 import { saveToken } from '../../shared/credentials';
@@ -886,6 +889,16 @@ test('a session in use is only deleted when forced', async () => {
 	expect(
 		(await call(`/api/sessions/${busy.id}?force=1`, { token: tokens.owner, method: 'DELETE' })).status,
 	).toBe(204);
+});
+
+test('a deleted session leaves nothing keyed by it behind', async () => {
+	const fresh = startSession(session.cwd);
+
+	await setModel(fresh.id, MODEL_NAMES[0]);
+	await setArcadeMode(fresh.id, { on: true });
+	expect((await call(`/api/sessions/${fresh.id}`, { token: tokens.owner, method: 'DELETE' })).status).toBe(204);
+	expect(modelOf(fresh.id)).toBeUndefined();
+	expect(arcadeModeOf(fresh.id)).toBeNull();
 });
 
 test("a deleted session's shares go with it", async () => {

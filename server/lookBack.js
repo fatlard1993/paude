@@ -78,3 +78,12 @@ export const lookedBack = async (sessionId, cwd) => {
 
 	return { lookingBack: under.get(root) ?? null, earlier: earlier.flat() };
 };
+
+// A deleted session, no longer one to look back on, in whichever repository it was
+export const forgetLookedBack = async sessionId => {
+	const roots = Object.keys(read).filter(root => sessionId in read[root]);
+
+	if (!roots.length || !readFile) return;
+	for (const root of roots) delete read[root][sessionId];
+	await writeJsonFile(readFile, () => read);
+};
