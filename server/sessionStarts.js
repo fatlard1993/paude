@@ -7,7 +7,7 @@ import { setStatus } from './activity';
 
 // A session starting another: Claude in one session asks (`paude start`, at the address in its environment), the
 // people in that session are asked as Claude's own questions are, and on a yes paude starts the new one as the
-// owner's. Which session started which is kept, so each can find the other afterwards and the new one is told where
+// owner's. Sending a prompt to one that already is (`paude ask`) is asked the same way. Which session started which is kept, so each can find the other afterwards and the new one is told where
 // it came from.
 
 // A session's own token for asking: only paude, holding the secret, can make it, and it names that one session
@@ -51,16 +51,34 @@ export const originPrompt = id => {
 
 	return [
 		`This session was started from another paude session, at that session's request: "${started.fromTitle || 'untitled'}" (${started.from}, in ${started.fromProject}), on ${started.by}'s yes there.`,
-		'`paude lineage` shows that session and any this one starts: their status, their transcripts to read, and their pages. paude passes no messages between sessions: what the other needs to know goes in the work itself (a commit, a file, the reply here), where it can be read.',
+		'`paude lineage` shows that session and any this one starts: their status, their transcripts to read, and their pages. What the other needs to know goes in the work itself (a commit, a file, the reply here), where it can be read; `paude ask <id>` sends one a prompt, on a yes from the people here.',
 	].join(' ');
 };
+
+// What a session sent another is typed into it as, saying where it came from
+export const sentPrompt = ({ fromTitle, from, by, prompt }) =>
+	`From the paude session "${fromTitle || 'untitled'}" (${from}), sent on ${by}'s yes there:\n\n${prompt}`;
 
 export const ANSWERS = { yes: '1', no: '2' };
 
 // One request at a time per session: { asking, request, settle }
 const pending = new Map();
 
-const askingOf = ({ project, prompt, worktree, model }) => ({
+const askingOf = request => (request.ask ? askingToSend(request) : askingToStart(request));
+
+// Sending a prompt to a session that already is: its words shown, and which session they go to
+const askingToSend = ({ ask, title, prompt }) => ({
+	paude: 'ask',
+	title: 'paude',
+	details: [`To "${title || 'untitled'}" (${ask}):`, ...prompt.split('\n').slice(0, 12)],
+	question: `Send this to "${title || 'untitled'}", as this session asks?`,
+	options: [
+		{ key: ANSWERS.yes, label: 'Yes, send it', detail: '' },
+		{ key: ANSWERS.no, label: "No, don't", detail: '' },
+	],
+});
+
+const askingToStart = ({ project, prompt, worktree, model }) => ({
 	paude: 'start',
 	title: 'paude',
 	details: [

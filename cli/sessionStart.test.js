@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { parseStart, readAnswers } from './sessionStart';
+import { parseAsk, parseStart, readAnswers } from './sessionStart';
 
 test("paude start's words are the prompt, its options where and how, and -- ends the options", () => {
 	expect(parseStart(['write', 'the', 'notes'])).toEqual({ prompt: 'write the notes' });
@@ -27,4 +27,11 @@ test('the answers stream back as lines of JSON, however the chunks fall', async 
 
 	for await (const answer of readAnswers(body)) read.push(answer);
 	expect(read).toEqual([{ asked: true }, { waiting: true }, { started: { id: 'a' }, by: 'chase' }]);
+});
+
+test('paude ask names the session first, then the words, or none for stdin', () => {
+	expect(parseAsk(['abc', 'push', 'it'])).toEqual({ to: 'abc', prompt: 'push it' });
+	expect(parseAsk(['abc', '--', '--force', 'it'])).toEqual({ to: 'abc', prompt: '--force it' });
+	expect(parseAsk(['abc'])).toEqual({ to: 'abc', prompt: null });
+	expect(parseAsk([]).error).toBeDefined();
 });

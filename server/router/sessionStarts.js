@@ -6,9 +6,10 @@ import { statusOf } from '../activity';
 import { hookSecret, serverAddress } from '../hookSettings';
 import { projectOf, projectPath } from '../projects';
 import { serverSettings } from '../serverSettings';
-import { askToStart, recordStart, startToken, startedBy, startedFrom, withdrawStart } from '../sessionStarts';
+import { askClaude } from '../claudeInbox';
+import { askToStart, recordStart, sentPrompt, startToken, startedBy, startedFrom, withdrawStart } from '../sessionStarts';
 import { sessionRecord } from '../sessions/record';
-import { runningSession } from '../sessions/running';
+import { openSession, runningSession } from '../sessions/running';
 import { transcriptFile } from '../sessions/transcript';
 import { WorktreeError, createWorktree, validWorktreeName } from '../worktrees';
 import { MODEL_NAMES } from '../../shared/models';
@@ -38,10 +39,26 @@ const described = async id => {
 	};
 };
 
+// What a session asking to send another a prompt sends: { ask: its id, prompt }. Any session paude has but the asking
+// one, running or not: one stopped is opened to take it, one working takes it when its turn ends.
+const sendRequestOf = async (body, parent, prompt) => {
+	if (typeof body.ask !== 'string' || !body.ask.trim()) return { refused: 'Say which session to send it to' };
+	if (body.ask === parent.id) return { refused: 'That is this session' };
+
+	const target = await sessionRecord(body.ask);
+
+	if (!target) return { refused: `No session here is ${body.ask}` };
+
+	return { ask: body.ask, title: target.title, prompt };
+};
+
 // What a session asking to start another sends: { prompt, project (its own by default), worktree (a new one's name),
-// model }; the reason it can't be, or the request
+// model }, or to send one a prompt, { ask, prompt }; the reason it can't be, or the request
 const requestOf = async (body, parent) => {
 	const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, MAX_PROMPT) : '';
+
+	if (body.ask !== undefined)
+		return prompt ? sendRequestOf(body, parent, prompt) : { refused: 'Say what to send the session' };
 	const project = typeof body.project === 'string' && body.project.trim() ? body.project.trim() : projectOf(parent.cwd);
 
 	if (!prompt) return { refused: 'Say what the new session should do' };
@@ -87,9 +104,16 @@ const asked = (parent, request) => {
 				const answer = await askToStart(parent.id, request);
 
 				clearInterval(heartbeat);
-				if (answer.busy) send({ error: 'This session is already asking to start one; wait for that answer first' });
+				if (answer.busy) send({ error: 'This session is already asking something of paude; wait for that answer first' });
 				else if (answer.declined) send({ declined: true, by: answer.by });
-				else if (!answer.withdrawn) {
+				else if (!answer.withdrawn && request.ask) {
+					if (await openSession(request.ask)) {
+						await askClaude(request.ask, {
+							prompt: sentPrompt({ fromTitle: parent.title, from: parent.id, by: answer.by, prompt: request.prompt }),
+						});
+						send({ sent: await described(request.ask), by: answer.by });
+					} else send({ error: `${request.ask} could not be opened to take it.` });
+				} else if (!answer.withdrawn) {
 					try {
 						const folder = request.worktree
 							? await createWorktree(projectPath(request.project), request.project, request.worktree, {
@@ -154,7 +178,7 @@ const sessionStartsRoutes = async request => {
 
 	// Asked of the people in it, so only while it runs: a session that isn't running has no one to ask
 	if (!runningSession(match.session))
-		return new Response('Only a running session can ask to start another', { status: 409 });
+		return new Response('Only a running session can ask to start or send to another', { status: 409 });
 
 	const parent = await sessionRecord(match.session);
 	const wanted = await requestOf(await request.json().catch(() => ({})), parent);

@@ -20,7 +20,7 @@ import openLocally from '../cli/openLocally';
 import { readHidden } from '../cli/screen';
 import { certificatesFile, needsRestartForCertificates } from '../shared/certificates';
 import { serverName, setServerName } from '../server/serverSettings';
-import { START_USAGE, lineage, startFromSession } from '../cli/sessionStart';
+import { START_USAGE, askFromSession, lineage, startFromSession } from '../cli/sessionStart';
 
 // Started again with the certificates in its environment, so every connection to a server trusts them; the terminal
 // is the new process's, so Ctrl+C reaches it and this one just waits
@@ -351,6 +351,7 @@ try {
 	else if (command === 'serve') await serve(process.argv.slice(3));
 	else if (command === 'web') await web(target);
 	else if (command === 'start') await startFromSession(process.argv.slice(3));
+	else if (command === 'ask') await askFromSession(process.argv.slice(3));
 	else if (command === 'lineage') await lineage();
 	else if (command === 'logout') await logout(target);
 	else if (command === 'help' || command === '--help') console.log(USAGE);

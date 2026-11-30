@@ -6,6 +6,10 @@ export const START_USAGE = `paude start [--project <name>] [--worktree <name>] [
   From inside a paude session: start a new session with that prompt, in this session's project or the one named,
   once someone in this session says yes on paude's page. Waits for the answer (up to as long as it takes; give the
   command a long timeout). With no prompt words, the prompt is read from stdin.
+paude ask <session-id> [--] <prompt...>
+  From inside a paude session: send that prompt to another session paude has (opened if it's stopped, typed in when its
+  turn ends if it's working), once someone in this session says yes on paude's page. It is told which session sent it.
+  Waits for the answer, as paude start does. With no prompt words, the prompt is read from stdin.
 paude lineage
   From inside a paude session: the session it was started from and the sessions it started, with each one's status,
   transcript and page.`;
@@ -36,7 +40,7 @@ export const parseStart = args => {
 
 const outside = () =>
 	new Error(
-		'paude start and paude lineage work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
+		'paude start, paude ask and paude lineage work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
 	);
 
 const address = () => {
@@ -126,4 +130,52 @@ export const lineage = async () => {
 			? `\nStarted from here:\n${started.map(session => (session.gone ? `${session.id}, deleted since` : shown(session))).join('\n')}`
 			: '\nStarted from here: none yet.',
 	);
+};
+
+// { to, prompt } (prompt null when it's to be read from stdin), or { error }
+export const parseAsk = args => {
+	const [to, ...rest] = args;
+
+	if (!to || to.startsWith('--')) return { error: 'Say which session to send it to' };
+
+	const words = rest[0] === '--' ? rest.slice(1) : rest;
+
+	return { to, prompt: words.length ? words.join(' ') : null };
+};
+
+export const askFromSession = async args => {
+	const parsed = parseAsk(args);
+
+	if (parsed.error) throw new Error(`${parsed.error}\n\n${START_USAGE}`);
+
+	const at = address();
+	const prompt = parsed.prompt ?? (process.stdin.isTTY ? '' : (await Bun.stdin.text()).trim());
+
+	if (!prompt) throw new Error(`Say what to send the session.\n\n${START_USAGE}`);
+
+	const response = await fetch(at, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ ask: parsed.to, prompt }),
+	});
+
+	if (!response.ok) throw await failed(response);
+
+	for await (const answer of readAnswers(response.body)) {
+		if (answer.asked)
+			console.error("Asked in this session: waiting for someone here to say yes or no on paude's page.");
+		else if (answer.error) throw new Error(answer.error);
+		else if (answer.declined) {
+			console.log(`${answer.by} said no: nothing was sent.`);
+			process.exitCode = 1;
+
+			return;
+		} else if (answer.sent) {
+			console.log(`Sent, on ${answer.by}'s yes:\n${shown(answer.sent)}`);
+
+			return;
+		}
+	}
+
+	throw new Error('paude stopped answering before saying yes or no.');
 };

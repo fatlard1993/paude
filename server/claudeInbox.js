@@ -98,6 +98,9 @@ export const answersGo = answer => (sendAnswer = answer);
 // Someone's message waits to be typed into Claude
 export const waitingToAsk = id => Boolean(inboxes.get(id)?.queue.length);
 
+// What waits to be typed in, the next first: [{ id, prompt }]
+export const waitingMessages = id => (inboxes.get(id)?.queue ?? []).map(({ id: messageId, prompt }) => ({ id: messageId, prompt }));
+
 // Resolves to the message's id once it's saved, if it's still waiting to be typed in (null once it's typed in)
 export const askClaude = async (id, { prompt, to, hold = false }) => {
 	const message = { id: randomUUID(), prompt, ...(to && { to }), ...(hold && { hold: true }) };

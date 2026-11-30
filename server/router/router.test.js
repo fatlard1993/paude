@@ -4,6 +4,7 @@ import path from 'path';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import { initActivity, setStatus, statusOf } from '../activity';
+import { cancelAsk, initClaudeInbox, waitingMessages, waitingToAsk } from '../claudeInbox';
 import { initAttachments } from '../attachments';
 import { initTrash } from '../fileOperations';
 import { initArchive, isArchived } from '../archive';
@@ -598,6 +599,54 @@ test('a session asks to start another at its own address, its people are asked, 
 	await Bun.sleep(200);
 	expect((await asking())?.paude).toBeUndefined();
 	await stopSession(started.id);
+});
+
+test("a session asks to send another a prompt, its people are asked, and a yes types it in there, saying who sent it", async () => {
+	const at = `/api/session-starts/${session.id}/${startToken(hookSecret, session.id)}`;
+	const ask = body =>
+		fetch(`${server.url}${at.slice(1)}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(body),
+		});
+	// The inbox as the server has it, whatever another test file left it with
+	await initClaudeInbox(path.join(base, 'data'));
+	// It names a session paude has, not itself, and says something
+	expect((await ask({ ask: other.id, prompt: '' })).status).toBe(400);
+	expect((await ask({ ask: session.id, prompt: 'push it' })).status).toBe(400);
+	expect((await ask({ ask: 'nowhere', prompt: 'push it' })).status).toBe(400);
+
+	const answers = readAnswers((await ask({ ask: other.id, prompt: 'push what you left unpushed' })).body);
+
+	expect((await answers.next()).value).toEqual({ asked: true });
+	await Bun.sleep(50);
+
+	const { asking } = await (await call(`/api/sessions/${session.id}/asking`, { token: tokens.owner })).json();
+
+	expect(asking).toMatchObject({ paude: 'ask', details: expect.arrayContaining(['push what you left unpushed']) });
+	expect(
+		(
+			await call(`/api/sessions/${session.id}/answer`, {
+				token: tokens.owner,
+				method: 'POST',
+				body: { question: asking.question, key: '1' },
+			})
+		).status,
+	).toBe(204);
+
+	let last;
+
+	for await (const line of answers) last = line;
+	expect(last.sent).toMatchObject({ id: other.id });
+
+	// Waiting in its inbox to be typed in once its prompt box is free (the stand-in Claude draws none)
+	expect(waitingToAsk(other.id)).toBe(true);
+	const [sent] = waitingMessages(other.id);
+
+	expect(sent.prompt).toStartWith(`From the paude session "`);
+	expect(sent.prompt).toContain(`(${session.id}), sent on`);
+	expect(sent.prompt).toEndWith('\n\npush what you left unpushed');
+	await cancelAsk(other.id, waitingMessages(other.id)[0].id);
 });
 
 test('moving, deleting, restoring and uploading take the typing role; a download is the file to save', async () => {
