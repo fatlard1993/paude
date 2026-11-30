@@ -313,7 +313,9 @@ export const getTurns = async sessionId =>
 export const forkSession = async (sessionId, upToMessageId) =>
 	await POST('/api/sessions/:id/fork', { urlParameters: { id: sessionId }, body: { upToMessageId } });
 
-export const deleteSession = async sessionId => await DELETE('/api/sessions/:id', { urlParameters: { id: sessionId } });
+// Asked of a person, who confirmed it: in use or not, it goes
+export const deleteSession = async sessionId =>
+	await DELETE('/api/sessions/:id', { urlParameters: { id: sessionId }, searchParameters: { force: 1 } });
 
 // Out of the lists, or back in: several at once
 export const archiveSessions = async (ids, archived) =>

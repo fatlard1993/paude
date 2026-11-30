@@ -647,7 +647,7 @@ const browse = ({ servers, scope }) =>
 
 				if (sure !== 'delete') return;
 				await perServer(rows, ({ server, session }) =>
-					api(server, `/api/sessions/${session.id}`, { method: 'DELETE' }),
+					api(server, `/api/sessions/${session.id}?force=1`, { method: 'DELETE' }),
 				);
 				state.message = `Deleted ${counted(rows.length, 'session')}`;
 				state.undo = null;

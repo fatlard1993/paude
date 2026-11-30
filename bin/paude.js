@@ -40,7 +40,8 @@ const KEY_HINTS = 3;
 const USAGE = `paude                    pick a session from this machine and every server you're logged into
 paude add [folder...]    make folders (default: this one) projects on this machine's paude; ~/mods/* adds each
 paude remove <name...>   take projects off the list (nothing on disk changes)
-paude delete <id...>     end sessions on this machine's paude and delete them for good
+paude delete <id...>     end sessions on this machine's paude and delete them for good (not one working, asking or attached
+                         to, unless --force)
 paude web [url]          open a paude in the browser, already logged in (default: this machine's)
 paude login <url>        log in to a paude server (e.g. https://paude.example.com); --name <name> shows it by that name
 paude login <invite>     join with an invite link someone sent you
@@ -250,8 +251,11 @@ const remove = async names => {
 
 // For good: Claude ended, its transcript, notes and shares gone, and a worktree paude made for it with them, once
 // clean and no other session uses it. Never the session it's run from, which would end mid-turn.
-const deleteSessions = async ids => {
-	if (!ids.length) return console.log('Which session? paude delete <id>...');
+const deleteSessions = async args => {
+	const force = args.includes('--force');
+	const ids = args.filter(arg => arg !== '--force');
+
+	if (!ids.length) return console.log('Which session? paude delete [--force] <id>...');
 
 	const server = await ensureLocalServer();
 
@@ -261,12 +265,14 @@ const deleteSessions = async ids => {
 			continue;
 		}
 
-		const response = await fetch(`${server.url}/api/sessions/${encodeURIComponent(id)}`, {
+		const response = await fetch(`${server.url}/api/sessions/${encodeURIComponent(id)}${force ? '?force=1' : ''}`, {
 			method: 'DELETE',
 			headers: { authorization: `Bearer ${server.token}` },
 		});
 
 		if (response.status === 404) console.log(`${id} isn't a session here.`);
+		else if (response.status === 409)
+			console.log(`${id} isn't deleted: ${(await response.text()).replace(/^In use: /, '')}. --force deletes it anyway.`);
 		else if (!response.ok) throw new Error(`This machine's paude answered ${response.status}.`);
 		else {
 			const released = response.status === 204 ? null : await response.json();

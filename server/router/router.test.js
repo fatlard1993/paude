@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 
-import { initActivity, statusOf } from '../activity';
+import { initActivity, setStatus, statusOf } from '../activity';
 import { initAttachments } from '../attachments';
 import { initTrash } from '../fileOperations';
 import { initArchive, isArchived } from '../archive';
@@ -875,6 +875,17 @@ test('a session that never got a prompt still deletes cleanly', async () => {
 	const fresh = startSession(session.cwd);
 
 	expect((await call(`/api/sessions/${fresh.id}`, { token: tokens.owner, method: 'DELETE' })).status).toBe(204);
+});
+
+test('a session in use is only deleted when forced', async () => {
+	const busy = startSession(session.cwd);
+
+	await setStatus(busy.id, 'working');
+	expect((await call(`/api/sessions/${busy.id}`, { token: tokens.owner, method: 'DELETE' })).status).toBe(409);
+	expect(allRunning().some(running => running.id === busy.id)).toBe(true);
+	expect(
+		(await call(`/api/sessions/${busy.id}?force=1`, { token: tokens.owner, method: 'DELETE' })).status,
+	).toBe(204);
 });
 
 test("a deleted session's shares go with it", async () => {

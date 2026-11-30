@@ -1301,11 +1301,14 @@ const sessionsRoutes = async (request, server) => {
 		return Response.json({ id: sessionId });
 	}
 
+	// One in use (working, asking, someone attached) only with ?force=1: deleting it ends what's going on in it
 	match = requestMatch('DELETE', '/api/sessions/:id', request);
 	if (match) {
-		const removed = await removeSession(match.id);
+		const force = new URL(request.url).searchParams.get('force') === '1';
+		const removed = await removeSession(match.id, { force });
 
 		if (removed === null) return new Response('Session not found', { status: 404 });
+		if (removed.inUse) return new Response(`In use: ${removed.inUse}`, { status: 409 });
 
 		return removed.released ? Response.json(removed.released) : new Response(null, { status: 204 });
 	}

@@ -1,6 +1,6 @@
 import { deleteSession, listSessions } from '@anthropic-ai/claude-agent-sdk';
 
-import { forgetActivity } from './activity';
+import { forgetActivity, statusOf } from './activity';
 import { forgetBackground } from './backgroundWork';
 import { forgetCommandEdits } from './commandEdits';
 import { setArchived } from './archive';
@@ -10,20 +10,37 @@ import { deleteNotes } from './notes';
 import { noteProjectActivity, projectOf, projectPath } from './projects';
 import { keepSignals } from './sessionSignals';
 import { sessionRecord } from './sessions/record';
-import { allRunning, stopSession } from './sessions/running';
+import { allRunning, runningSession, stopSession } from './sessions/running';
 import { forgetStoredSessions } from './sessions/stored';
 import { forgetSessionShares } from './shares';
 import { stopTasksOf } from './tasks';
 import { releaseWorktree } from './worktrees';
 import { forgetStart } from './sessionStarts';
 
+// Why a session is in use and isn't to be deleted out from under it, or null: working, asking someone something, or
+// with someone attached. Only a running session can be any of these.
+export const inUse = id => {
+	const running = runningSession(id);
+
+	if (!running) return null;
+	if (running.asking?.()) return 'it is asking a question';
+	if (statusOf(id) === 'working') return 'it is working';
+	if (running.clients?.size) return `${running.clients.size} attached`;
+
+	return null;
+};
+
 // A session gone for good: Claude ended, the tasks it was running stopped, its transcript, chat and comments deleted,
 // its invites revoked, its shares stopped, and its worktree let go once no other session uses it. { released } (the worktree's fate, if it had one);
-// null for no such session.
-const removeSession = async id => {
+// { inUse: why } for one in use, left as it is unless `force`; null for no such session.
+const removeSession = async (id, { force = false } = {}) => {
 	const record = await sessionRecord(id);
 
 	if (!record) return null;
+
+	const busy = !force && inUse(id);
+
+	if (busy) return { inUse: busy };
 
 	const { cwd, stored } = record;
 
