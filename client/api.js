@@ -122,6 +122,9 @@ export const createSession = async (project, text, checkout, mode, model, arcade
 // Every project on this machine gone over at once: { id }
 export const tidyMachine = async () => await POST('/api/tidy', { invalidates: [['sessions']] });
 
+// What deleted sessions' signals say, read together, with what tidy-ups and the sweep did
+export const getSignals = async () => await GET('/api/signals', { invalidateAfter: 0 });
+
 // A tidy-up on another server, of `project` there or of all of them: { id } there
 export const tidyRemote = async (url, project) => await POST('/api/remotes/tidy', { body: { url, project } });
 

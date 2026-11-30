@@ -123,6 +123,11 @@ export default class Home extends View {
 			title: 'Universe: each paude a planet, each running session an alien at work on it',
 			onPress: () => (window.location.hash = '#/universe'),
 		});
+		ghostButton(bar, {
+			icon: 'chart-simple',
+			title: 'Signals: how deleted sessions ended, what went still open, and what the sweep holds',
+			onPress: () => (window.location.hash = '#/signals'),
+		});
 		ghostButton(bar, { icon: 'right-from-bracket', title: 'Log out', onPress: () => this.logout() });
 
 		const scroll = new Scroll({ appendTo: this });

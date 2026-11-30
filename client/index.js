@@ -7,6 +7,7 @@ import Login from './Login';
 import { recall, remember } from './storage';
 import { registerNotificationWorker } from './notify';
 import Project from './Project';
+import Signals from './Signals';
 import { keepDraft } from './PromptHome';
 import TerminalView from './Terminal/TerminalView';
 import TryView from './TryView';
@@ -141,6 +142,7 @@ const content = () => {
 		views: {
 			'/': Home,
 			'/projects/:project': Project,
+			'/signals': Signals,
 			'/sessions/:id': TerminalView,
 			'/arcade/:id': Arcade,
 			'/universe': Universe,

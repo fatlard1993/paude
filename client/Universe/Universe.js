@@ -1433,11 +1433,21 @@ export default class Universe extends View {
 			return owned(prompt, { label: 'Find a session', hotkey: 'f', run: () => this.findSession(null) }, folder);
 
 		return [
-			...owned({ label: 'All sessions', hotkey: 'h', run: () => this.openShipDock('sessions') }, folder, prompt, {
-				label: 'Tidy the ship',
-				hotkey: 'y',
-				run: () => this.tidyShip(),
-			}),
+			...owned(
+				{ label: 'All sessions', hotkey: 'h', run: () => this.openShipDock('sessions') },
+				folder,
+				prompt,
+				{
+					label: 'Tidy the ship',
+					hotkey: 'y',
+					run: () => this.tidyShip(),
+				},
+				{
+					label: 'Signals',
+					hotkey: 'i',
+					run: () => (window.location.hash = '#/signals'),
+				},
+			),
 			{ label: 'Look closer', hotkey: 'z', run: () => this.aboard.look(BRIDGE) },
 		];
 	}
