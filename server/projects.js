@@ -161,6 +161,9 @@ export const worktreeClaim = cwd =>
 
 // Sessions can live in a project or one of its worktrees, so any path inside one counts. A claimed worktree is its
 // project's; otherwise the deepest registered folder wins, so one registered inside another is its own project.
+// The machine's own folder: sessions of the machine's own (a tidy-up of every project) live there, in no project
+export const isHomeFolder = folder => Boolean(folder) && resolve(folder) === resolve(os.homedir());
+
 export const projectOf = cwd => {
 	if (!cwd) return null;
 
@@ -356,3 +359,6 @@ export const unregisterFolder = async name => {
 
 	return true;
 };
+
+// Where a session can live: in a project, or in the machine's own folder
+export const holdsSessions = cwd => Boolean(projectOf(cwd)) || isHomeFolder(cwd);

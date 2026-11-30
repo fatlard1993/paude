@@ -1,7 +1,7 @@
 import { getSessionInfo } from '@anthropic-ai/claude-agent-sdk';
 
 import { pinnedName } from '../names';
-import { projectOf } from '../projects';
+import { holdsSessions } from '../projects';
 import { runningSession } from './running';
 import { folderOf } from './transcript';
 
@@ -16,5 +16,5 @@ export const sessionRecord = async id => {
 	const stored = await getSessionInfo(id);
 	const cwd = running?.cwd ?? stored?.cwd ?? (stored ? await folderOf(id) : undefined);
 
-	return projectOf(cwd) ? { id, cwd, running, stored, title: titleOf(id, running, stored) } : null;
+	return holdsSessions(cwd) ? { id, cwd, running, stored, title: titleOf(id, running, stored) } : null;
 };

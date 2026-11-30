@@ -4,7 +4,7 @@ import { getSessionInfo } from '@anthropic-ai/claude-agent-sdk';
 
 import { setArchived } from '../archive';
 import { stopKeepingWarm } from '../keepWarm';
-import { projectOf } from '../projects';
+import { holdsSessions, projectOf } from '../projects';
 import { modelOf } from '../sessionModels';
 import { forgetLimit } from '../usageLimit';
 import { heldSessions, isHeld } from './holder';
@@ -65,7 +65,7 @@ const savedTitle = info => info?.customTitle ?? info?.summary ?? '';
 
 export const adoptHeldSessions = async () => {
 	for (const { id, cwd } of await heldSessions()) {
-		if (running.has(id) || !projectOf(cwd)) continue;
+		if (running.has(id) || !holdsSessions(cwd)) continue;
 
 		const info = await getSessionInfo(id).catch(() => null);
 
@@ -119,7 +119,7 @@ export const openSession = async id => {
 
 	const info = await getSessionInfo(id);
 
-	if (!info?.cwd || !projectOf(info.cwd)) return null;
+	if (!info?.cwd || !holdsSessions(info.cwd)) return null;
 
 	const cwd = await resumeFolder(id, info.cwd);
 

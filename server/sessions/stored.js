@@ -1,5 +1,3 @@
-import os from 'os';
-import { resolve } from 'path';
 
 import { sessionHue } from '../../shared/hues';
 
@@ -7,7 +5,7 @@ import { activitySummary } from '../activity';
 import { backgroundKnown } from '../backgroundWork';
 import { limitOf } from '../usageLimit';
 import { lastSwitch, lifetimeOf } from '../lifetime';
-import { projectOf, projectPath } from '../projects';
+import { holdsSessions, isHomeFolder, projectOf, projectPath } from '../projects';
 import { worktreeName } from '../worktrees';
 import { isArchived } from '../archive';
 import { titleOf } from './record';
@@ -15,9 +13,6 @@ import { allRunning, runningSession } from './running';
 import { carriesOn, firstPromptOf, folderOf, resumeId } from './transcript';
 
 const FIRST_PROMPT_PREVIEW = 200;
-
-// The machine's own sessions are those started in its home folder, outside any project: a tidy-up of the whole machine
-export const isHomeFolder = folder => Boolean(folder) && resolve(folder) === resolve(os.homedir());
 
 export const toSummary =
 	identity =>
@@ -108,7 +103,7 @@ const listSessions = () =>
 		worker.postMessage({ id: asked, configDir: process.env.CLAUDE_CONFIG_DIR });
 	});
 
-const belongs = folder => Boolean(projectOf(folder)) || isHomeFolder(folder);
+const belongs = holdsSessions;
 
 // Each listed session followed to where Claude carried it on, so carriesOn knows every continuation (a transcript's end
 // is read once, then only what it has grown by). Claude's own list leaves out a session it carried on elsewhere: one

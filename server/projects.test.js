@@ -5,6 +5,7 @@ import { beforeAll, expect, test } from 'bun:test';
 
 import {
 	FolderError,
+	holdsSessions,
 	NoFolderError,
 	listFolders,
 	addFolders,
@@ -189,4 +190,11 @@ test("a folder's folders are listed to pick from: by name, the hidden left out, 
 	await expect(listFolders(path.join(at, 'missing'))).rejects.toBeInstanceOf(NoFolderError);
 	await expect(listFolders(path.join(at, 'a-file'))).rejects.toBeInstanceOf(NoFolderError);
 	await expect(listFolders('listed')).rejects.toThrow('full path');
+});
+
+test("sessions live in a project or the machine's own folder, nowhere else", () => {
+	expect(holdsSessions(path.join(base, 'root/app/deep'))).toBe(true);
+	expect(holdsSessions(os.homedir())).toBe(true);
+	expect(holdsSessions(path.join(base, 'loose'))).toBe(false);
+	expect(holdsSessions(undefined)).toBe(false);
 });
