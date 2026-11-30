@@ -76,6 +76,8 @@ describe('refreshArcade', () => {
 			JSON.stringify({ name: 'moon', scripts: { dev: 'NODE_ENV=development bun --hot server.js' } }),
 		);
 		await writeFile(join(game, 'CLAUDE.md'), '# Moon\n');
+		// Shaped as the scaffold makes a game, which is what upgrade-game writes a webGame entry for
+		await writeFile(join(game, 'server.js'), '');
 		await refreshArcade(game);
 		expect((await scripts()).scripts.dev).toBe('NODE_ENV=development bun --watch server.js');
 		expect((await scripts()).webGame).toMatchObject({ title: 'moon', portVia: 'env' });

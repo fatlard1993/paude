@@ -13,7 +13,7 @@
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.43.15",
         "@vanilla-bean/components": "^7.11.1",
-        "@vanilla-bean/web-game-framework": "^0.2.1",
+        "@vanilla-bean/web-game-framework": "^0.2.6",
         "@xterm/addon-fit": "^0.11.0",
         "@xterm/addon-serialize": "^0.14.0",
         "@xterm/addon-unicode-graphemes": "0.4.0",
@@ -191,7 +191,7 @@
 
     "@vanilla-bean/oxject": ["@vanilla-bean/oxject@1.0.0", "", {}, "sha512-/VusT7+8r61Q8Q6cN0HWGhkpdTr1q0hYu/i9U8glU3nw2fp9CCb071f46nlI/DOsq/BAI1gXEdD8JvS49HS+mg=="],
 
-    "@vanilla-bean/web-game-framework": ["@vanilla-bean/web-game-framework@0.2.1", "", { "dependencies": { "lowdb": "^7.0.1", "nanoid": "^6.0.2", "qrcode": "^1.5.4" }, "peerDependencies": { "@vanilla-bean/components": "^7.10.0" }, "bin": { "new-game": "bin/new-game.js", "rename-game": "bin/rename-game.js", "upgrade-game": "bin/upgrade-game.js" } }, "sha512-sBA3+RtN049EpvxVm3XTt+UtFvgfh769OiOr2qAD6tGoDmPvvSariwOV6KHR93u+3XzWYpOyT7/Dt8rYNNELwQ=="],
+    "@vanilla-bean/web-game-framework": ["@vanilla-bean/web-game-framework@0.2.6", "", { "dependencies": { "lowdb": "^7.0.1", "nanoid": "^6.0.2", "qrcode": "^1.5.4" }, "peerDependencies": { "@vanilla-bean/components": "^7.10.0" }, "bin": { "new-game": "bin/new-game.js", "rename-game": "bin/rename-game.js", "upgrade-game": "bin/upgrade-game.js" } }, "sha512-CxORE/ydx/H4EnP6wJz1vEU9cTC6F6uc47KmUbf3r3hGLiETWMsObbCB3LcjFc5l8pkbrcI74uBKal/vuARcLg=="],
 
     "@xterm/addon-fit": ["@xterm/addon-fit@0.11.0", "", {}, "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g=="],
 
