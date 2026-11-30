@@ -126,13 +126,14 @@ const SAID_AS = { decision: 'Decided', direction: 'Direction', deferred: 'Put of
 // left, and each decision and direction is something the work can be checked against. Only from the turns given (the
 // last few turns the person spoke in on): nothing marks work put off as done once it is, and older put-off work came
 // back as suggestions long after it was done. One waiting on the person's answer is shown whenever it was asked, as theirs,
-// so the way forward goes around it rather than through it.
-export const settledSoFar = (decisions, within = null) => {
+// so the way forward goes around it rather than through it. At most `most` of them, those waiting on the person and work
+// put off kept first.
+export const settledSoFar = (decisions, within = null, most = SETTLED_SHOWN) => {
 	const open = decisions.filter(
 		decision => !decision.dismissed && (decision.question || !within || within.has(decision.turnId)),
 	);
 	const first = decision => decision.question || decision.kind === 'deferred';
-	const shown = new Set([...open.filter(first), ...open.filter(decision => !first(decision))].slice(0, SETTLED_SHOWN));
+	const shown = new Set([...open.filter(first), ...open.filter(decision => !first(decision))].slice(0, most));
 
 	return open
 		.filter(decision => shown.has(decision))

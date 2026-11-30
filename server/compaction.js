@@ -1,6 +1,6 @@
 import { HANDOVER_TURNS, askMonitor as askFabledMonitor, handoverFor, repoStateOf, usageWords } from './fabled';
 import { sessionDecisions } from './decisions';
-import { settledIn } from './keepGoing';
+import { settledIn, settledSoFar } from './keepGoing';
 import { fabledOn, monitorOf } from './keepWarm';
 import { runningSession } from './sessions/running';
 import { sessionTurns } from './timeline';
@@ -19,23 +19,38 @@ const NOTES_CHARACTERS = 10_000;
 
 // What the summary is asked to keep: what a summary loses first, and what this session settled as paude recorded it
 // (decisions with what they rejected, work put off, questions waiting on the person), read from what paude already
-// holds, since Claude waits on it to compact. '' for a session paude isn't running.
-export const summaryNotes = async (id, { sessionOf, turnsOf, decisionsOf } = sessionDeps) => {
+// holds, since Claude waits on it to compact. The whole session's, not only lately's: the summary is all Claude keeps of
+// what came before, and Claude Code, summarizing the conversation, can tell work put off from work done since. Questions
+// and work put off first, then the rest newest first, as many whole lines as fit. '' for a session paude isn't running.
+export const summaryNotes = async (id, { sessionOf, decisionsOf } = sessionDeps) => {
 	const session = sessionOf(id);
 
 	if (!session) return '';
 
-	const turns = await turnsOf(id, session.cwd).catch(() => []);
-	const settled = await settledIn(id, session.cwd, turns, decisionsOf);
-
-	return [
+	const { decisions } = await decisionsOf(id, session.cwd).catch(() => ({ decisions: [] }));
+	const first = line => /^(Waiting on the person|Put off):/.test(line);
+	const settled = settledSoFar(decisions, null, Infinity).map(line => `- ${line}`);
+	const lines = [
 		"Notes from paude for this summary. Keep, in the person's own words where they matter: each correction and redirection they gave and what they turned down; each decision with the alternative rejected and why; approaches that failed, so they aren't tried again; work promised or put off and not yet done; and any question waiting on the person, as theirs to answer.",
 		...(settled.length
-			? ['', 'What this session settled, as paude recorded it, newest first:', ...settled.map(line => `- ${line}`)]
+			? [
+					'',
+					'What this session settled, as paude recorded it (questions and work put off first, then newest first):',
+					...settled.filter(line => first(line.slice(2))),
+					...settled.filter(line => !first(line.slice(2))),
+				]
 			: []),
-	]
-		.join('\n')
-		.slice(0, NOTES_CHARACTERS);
+	];
+	let notes = '';
+
+	for (const line of lines) {
+		const longer = notes ? `${notes}\n${line}` : line;
+
+		if (longer.length > NOTES_CHARACTERS) break;
+		notes = longer;
+	}
+
+	return notes;
 };
 
 // The handover each fabled session's monitor is writing as Claude's context compacts, until the resumed Claude takes it

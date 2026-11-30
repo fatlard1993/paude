@@ -44,6 +44,30 @@ test('the summary is asked to keep what a summary loses first, and what the sess
 	).toBeLessThanOrEqual(10_000);
 });
 
+test("the summary keeps what the whole session settled, not only lately's, questions and put-off work first, in whole lines", async () => {
+	const turns = Array.from({ length: 8 }, (_, n) => ({ id: `t${n}`, prompt: `ask ${n}`, asked: `ask ${n}`, steps: [] }));
+	const early = { turnId: 't0', kind: 'decision', chose: 'per-user counts', rejected: 'per-session counts' };
+	const notes = await summaryNotes('anyone', going(fakeSession(), turns, [early]));
+
+	// Settled seven prompts back, before the last few
+	expect(notes).toContain('- Decided: per-user counts Rejected: per-session counts');
+
+	const many = Array.from({ length: 60 }, (_, n) => ({ turnId: 't7', kind: 'decision', chose: `${'x'.repeat(250)} ${n}` }));
+	const late = [
+		...many,
+		{ turnId: 't0', kind: 'deferred', chose: 'the README section' },
+		{ turnId: 't0', question: 'Which port?', chose: 'the dev server' },
+	];
+	const full = await summaryNotes('anyone', going(fakeSession(), turns, late));
+
+	expect(full.length).toBeLessThanOrEqual(10_000);
+	expect(full).toContain('- Put off: the README section');
+	expect(full).toContain('- Waiting on the person: Which port?');
+	expect(full.indexOf('Which port?')).toBeLessThan(full.indexOf('x'.repeat(250)));
+	// Cut between lines, never inside one
+	expect(full.split('\n').at(-1)).toMatch(/^- Decided: x+ \d+$/);
+});
+
 test('as Claude compacts, a fabled monitor that has looked writes a handover, taken once, and its record left as it was', async () => {
 	const session = fakeSession();
 	const asks = [];
