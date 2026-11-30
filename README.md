@@ -154,6 +154,14 @@ The new session is told where it came from every time Claude starts in it. From 
 
 What one needs to know of the other is in the other's work and transcript. Sending one a prompt goes past that, so it's asked the same way: `paude ask <session-id> -- "<prompt>"` puts the question to the people in the asking session, and on a yes types the prompt into the other session, telling it which session sent it and on whose yes. A stopped session is opened to take it, and a working one takes it when its turn ends. A tidy-up uses it to hand a loose end back to the session that has the context for it, such as pushing what it left unpushed.
 
+## Tidying up
+
+**Tidy up** on a project's machine in the universe (or on the bridge, for every project at once) starts a short-lived session that goes over the project's sessions, worktrees and branches with you. paude hands it each session's state and, under it, what the session left open: questions it put to you, work it put off, what it settled that is written down nowhere, turns not yet read for those, and its own unpushed commits. Claude checks each against git and the code, then brings back one list: what's **done**, what's **close** (finished there, handed back to its own session with `paude ask`, or a question quoted for you to answer), what's **bigger** (written down where it will be found, or given a session of its own with `paude start`), and what **stays**. It deletes only what you agree to, and a session with open items only once each one is carried somewhere or you said to drop it. paude won't delete a session that is working, asking, or has someone attached unless the delete is forced; the page's and picker's deletes, which you confirm, force it.
+
+paude also sweeps old sessions itself. Once a day it deletes each session that has been idle 30 days and has nothing left open; one that's archived, or still has anything open, is held for a tidy-up to settle, with the reasons. For this to work, Claude Code must not delete old transcripts first, so set `"cleanupPeriodDays": 3650` in `~/.claude/settings.json` (`paude doctor` checks it).
+
+Each deleted session leaves a line in `~/.paude/session-signals.jsonl`: counts and sizes only, never what was said. It records what the session reached for (tools, programs, skills, agents, commands, hooks that pushed back), what it cost and how long it was active, how often you stopped it or turned a step down, what it left open when it went, and who deleted it (you, a tidy-up's Claude, the sweep, or its own short life). Each tidy-up's start is kept beside them in `tidy-runs.jsonl`.
+
 ## Who can do what
 
 The password belongs to the owner, and the owner can type into any session, which means running commands as the server's user. Give it only to someone you'd give that shell.

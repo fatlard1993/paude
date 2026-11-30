@@ -50,6 +50,9 @@ import { initCabinets } from './cabinets';
 import { initSessionModels } from './sessionModels';
 import { initUsageLimits, onLimitChange } from './usageLimit';
 import { initBriefSessions } from './briefSessions';
+import { initSweep, sweep } from './sweep';
+import { openWorkOf } from './openWork';
+import { listAllSessions } from './sessions/stored';
 import { meterOf } from './cacheMeter';
 import removeSession from './removeSession';
 import { sessionRecord } from './sessions/record';
@@ -159,7 +162,24 @@ lastRun.stops.push(
 
 			return record ? meterOf(id, record.cwd) : null;
 		},
-		remove: removeSession,
+		remove: id => removeSession(id, { by: 'brief' }),
+	}),
+);
+lastRun.stops.push(
+	await initSweep(options.data, async () => {
+		const result = await sweep({
+			sessions: await listAllSessions({ owner: true }),
+			openOf: async session => {
+				const record = await sessionRecord(session.id);
+
+				return record ? openWorkOf(session.id, record.cwd) : null;
+			},
+			remove: id => removeSession(id, { by: 'sweep' }),
+		});
+
+		console.log(
+			`Swept old sessions: ${result.deleted.length} deleted, ${Object.keys(result.held).length} held for what they left open`,
+		);
 	}),
 );
 

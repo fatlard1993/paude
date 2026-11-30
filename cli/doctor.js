@@ -2,6 +2,7 @@ import { existsSync } from 'fs';
 import path from 'path';
 
 import { serverSettings } from '../server/serverSettings';
+import { CLAUDE_KEEPS_DAYS, SWEEP_DAYS, claudeKeepsDays } from '../server/sweep';
 import { showsImages } from './graphics';
 import readSelection from './selection';
 import { bold, dim, green, orange } from './screen';
@@ -37,6 +38,15 @@ const loginDetail = identity => {
 	return identity.owner ? 'owner' : `guest (${identity.role})`;
 };
 
+// Claude Code deleting old transcripts itself would beat paude's sweep to them, and lose what they left open
+const keepingRow = days => [
+	'Old sessions',
+	days >= CLAUDE_KEEPS_DAYS,
+	days >= CLAUDE_KEEPS_DAYS
+		? `paude sweeps sessions idle ${SWEEP_DAYS} days once nothing is left open in them`
+		: `Claude Code deletes transcripts idle ${days} days, before paude can keep what they left open: set "cleanupPeriodDays": ${CLAUDE_KEEPS_DAYS} in ~/.claude/settings.json`,
+];
+
 const KITTY = Boolean(process.env.KITTY_WINDOW_ID) || process.env.TERM === 'xterm-kitty';
 
 // What works here and what doesn't, each with what to do about it
@@ -68,6 +78,7 @@ const checks = async () => {
 			existsSync(path.join(REPO, 'client/build/index.html')) ? 'built' : 'run bun run build in the paude folder',
 		],
 		["This machine's paude", local.ok, local.detail],
+		keepingRow(await claudeKeepsDays().catch(() => 30)),
 		['Tailscale', Boolean(tailnet?.running), tailnetDetail(tailnet, (await serverSettings()).publicUrl)],
 		['Images in the terminal', showsImages() && (has('magick') || has('convert')), imageDetail()],
 		[
