@@ -95,3 +95,17 @@ export const linkedCommits = async root => {
 
 	return links;
 };
+
+// The commits from `base` to HEAD a session's turns made: what it leaves unpushed, of what's open in a checkout others
+// may share
+export const commitsOfSession = async (root, sessionId, base) => {
+	const out =
+		(await git(['log', '--no-standard-notes', `--notes=${PAUDE_NOTES}`, '--format=%H%x1f%N%x1e', `${base}..HEAD`], root)) ??
+		'';
+
+	return out
+		.split('\x1e')
+		.map(record => record.trim().split('\x1f'))
+		.filter(([hash, notes = '']) => hash && notes.split('\n').some(line => line.startsWith(`turn ${sessionId} `)))
+		.map(([hash]) => hash);
+};

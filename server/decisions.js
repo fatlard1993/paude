@@ -849,7 +849,8 @@ export const turnsToRead = (turns, { running }) => {
 };
 
 // What the session settled, newest first: [{ id, turnId, at, asked, kind, chose, rejected, because, place, looking,
-// dismissed }], whether Haiku is still reading turns or looking for places, and whether filing waits on another session.
+// dismissed }], whether Haiku is still reading turns or looking for places, how many it hasn't read, and whether filing
+// waits on another session.
 // Only read starts nothing: no turn read, no place looked for, nothing filed.
 export const sessionDecisions = async (id, cwd, { withDismissed = false, onlyRead = false } = {}) => {
 	const turns = turnsToRead(await sessionTurns(id, cwd), {
@@ -908,6 +909,8 @@ export const sessionDecisions = async (id, cwd, { withDismissed = false, onlyRea
 
 	return {
 		reading: turns.some(turn => found.describingOf(keyOf(turn))),
+		// Turns Haiku hasn't read yet: what they settled isn't known, not known to be nothing
+		unread: turns.filter(turn => !found.descriptionOf(keyOf(turn))).length,
 		held,
 		decisions: decisions
 			.map(decision => ({

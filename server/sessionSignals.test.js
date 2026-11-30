@@ -24,6 +24,19 @@ test('the programs a command runs, past the cd and variables in front of them', 
 	]);
 });
 
+test('a line continued, a $(...) or `...`, and a wrapper count as the programs they run, never a flag', () => {
+	expect(programsOf('git \\\n  rev-parse HEAD')).toEqual(['git']);
+	expect(programsOf('grep -rn foo . \\\n  -l')).toEqual(['grep']);
+	expect(programsOf('x=$(git log -1) && echo $x')).toEqual(['git', 'echo']);
+	expect(programsOf('echo `date`')).toEqual(['echo', 'date']);
+	expect(programsOf('timeout 5 bun test && sudo -n systemctl restart x')).toEqual([
+		'timeout',
+		'bun',
+		'sudo',
+		'systemctl',
+	]);
+});
+
 test("a session's signals: what it reached for, where hooks pushed back, what it weighed, never what was said", () => {
 	const lines = [
 		{
@@ -39,6 +52,20 @@ test("a session's signals: what it reached for, where hooks pushed back, what it
 		// The same reply streamed as a second line: its usage isn't counted twice
 		assistant('m1', [tool('Agent', { subagent_type: 'Explore' }), tool('Agent', {})]),
 		{ type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } },
+		{
+			type: 'user',
+			message: {
+				content: [
+					{
+						type: 'tool_result',
+						is_error: true,
+						content: "The user doesn't want to proceed with this tool use. The tool use was rejected.",
+					},
+				],
+			},
+		},
+		{ type: 'user', message: { content: [{ type: 'text', text: '[Request interrupted by user for tool use]' }] } },
+		{ type: 'user', message: { content: [{ type: 'text', text: '[Request interrupted by user]' }] } },
 		{ type: 'attachment', attachment: { type: 'hook_blocking_error', hookName: 'Stop' } },
 		{ type: 'attachment', attachment: { type: 'hook_permission_decision', decision: 'deny' } },
 		{ type: 'system', subtype: 'compact_boundary' },
@@ -69,6 +96,11 @@ test("a session's signals: what it reached for, where hooks pushed back, what it
 		compactions: 1,
 		startContextChars: 40,
 		tokens: { input: 4, cacheWrite: 20, cacheRead: 200, output: 10 },
+		// Each reply: 2 input, 100 read at a tenth, 10 written at the hour's 2, 5 output at 5
+		spent: 114,
+		interruptions: 1,
+		declined: 1,
+		activeMs: 60_000,
 	});
 	expect(JSON.stringify(signals)).not.toContain('secretly');
 });

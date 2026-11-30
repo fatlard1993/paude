@@ -120,6 +120,14 @@ export const pathsFromTop = async cwd => {
 };
 
 // The commit checked out where a session works; undefined outside git or before the first commit
+// A worktree added beside a repository's main checkout, which has a git directory of its own under the common one
+export const isLinkedWorktree = async root => {
+	const { out, code } = await run(['rev-parse', '--git-dir', '--git-common-dir'], root);
+	const [gitDir, commonDir] = out.trim().split('\n');
+
+	return code === 0 && Boolean(gitDir) && resolve(root, gitDir) !== resolve(root, commonDir);
+};
+
 export const headCommit = async cwd => {
 	const { code, out } = await run(['rev-parse', '--verify', '-q', 'HEAD'], cwd);
 

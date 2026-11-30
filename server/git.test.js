@@ -17,6 +17,7 @@ import {
 	blobOf,
 	gitStatus,
 	inRepository,
+	isLinkedWorktree,
 	keepFile,
 	keepText,
 	linesBetween,
@@ -776,4 +777,12 @@ describe('the open stack', () => {
 
 		expect(concerns.map(open => open.subject)).toEqual(['feature work']);
 	});
+});
+
+test("a worktree added beside the main checkout is told from the main checkout", async () => {
+	await firstCommit();
+	git('worktree', 'add', '-q', path.join(dir, 'beside'));
+
+	expect(await isLinkedWorktree(repo)).toBe(false);
+	expect(await isLinkedWorktree(path.join(dir, 'beside'))).toBe(true);
 });

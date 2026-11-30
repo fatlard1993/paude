@@ -3,7 +3,7 @@ import { deleteSession, listSessions } from '@anthropic-ai/claude-agent-sdk';
 import { forgetActivity, statusOf } from './activity';
 import { forgetBackground } from './backgroundWork';
 import { forgetCommandEdits } from './commandEdits';
-import { setArchived } from './archive';
+import { isArchived, setArchived } from './archive';
 import { revokeInvitesFor } from './auth';
 import { pinName } from './names';
 import { deleteNotes } from './notes';
@@ -14,8 +14,9 @@ import { allRunning, runningSession, stopSession } from './sessions/running';
 import { forgetStoredSessions } from './sessions/stored';
 import { forgetSessionShares } from './shares';
 import { stopTasksOf } from './tasks';
-import { releaseWorktree } from './worktrees';
-import { forgetStart } from './sessionStarts';
+import { releaseWorktree, worktreeName } from './worktrees';
+import { openCounts, openWorkOf } from './openWork';
+import { forgetStart, startedFrom } from './sessionStarts';
 
 // Why a session is in use and isn't to be deleted out from under it, or null: working, asking someone something, or
 // with someone attached. Only a running session can be any of these.
@@ -32,15 +33,16 @@ export const inUse = id => {
 
 // A session gone for good: Claude ended, the tasks it was running stopped, its transcript, chat and comments deleted,
 // its invites revoked, its shares stopped, and its worktree let go once no other session uses it. { released } (the worktree's fate, if it had one);
-// { inUse: why } for one in use, left as it is unless `force`; null for no such session.
-const removeSession = async (id, { force = false } = {}) => {
+// { inUse: why } for one in use, left as it is unless `force`; null for no such session. `by` is who deleted it, for
+// its signals: 'person', 'sweep', or 'session <id>' when Claude in that session did.
+const removeSession = async (id, { force = false, by = 'person' } = {}) => {
 	const record = await sessionRecord(id);
 
 	if (!record) return null;
 
-	const busy = !force && inUse(id);
+	const busy = inUse(id);
 
-	if (busy) return { inUse: busy };
+	if (busy && !force) return { inUse: busy };
 
 	const { cwd, stored } = record;
 
@@ -49,8 +51,17 @@ const removeSession = async (id, { force = false } = {}) => {
 	await stopSession(id);
 	// A server it ran as a task (a game's dev server) would otherwise outlive it
 	await stopTasksOf(id).catch(() => {});
-	// What it reached for outlives it; failing to keep that never keeps it from going
-	await keepSignals(id, cwd).catch(error => console.error(`Keeping ${id}'s signals failed:`, error));
+	// What it reached for and what it left open outlive it; failing to keep that never keeps it from going
+	const open = await openWorkOf(id, cwd).catch(() => null);
+
+	await keepSignals(id, cwd, {
+		by,
+		forced: Boolean(busy),
+		worktree: worktreeName(projectPath(projectOf(cwd)), cwd) ?? null,
+		archived: isArchived(id),
+		from: startedFrom(id)?.from ?? null,
+		open: open && openCounts(open),
+	}).catch(error => console.error(`Keeping ${id}'s signals failed:`, error));
 	// A session that never got a prompt has no transcript to delete
 	await deleteSession(id, { dir: cwd }).catch(error => {
 		if (!/not found/i.test(error.message)) throw error;

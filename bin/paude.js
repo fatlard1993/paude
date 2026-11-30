@@ -265,7 +265,11 @@ const deleteSessions = async args => {
 			continue;
 		}
 
-		const response = await fetch(`${server.url}/api/sessions/${encodeURIComponent(id)}${force ? '?force=1' : ''}`, {
+		const search = new URLSearchParams({
+			...(force && { force: '1' }),
+			...(process.env.PAUDE_SESSION && { session: process.env.PAUDE_SESSION }),
+		});
+		const response = await fetch(`${server.url}/api/sessions/${encodeURIComponent(id)}?${search}`, {
 			method: 'DELETE',
 			headers: { authorization: `Bearer ${server.token}` },
 		});

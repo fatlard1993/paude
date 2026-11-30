@@ -1301,11 +1301,16 @@ const sessionsRoutes = async (request, server) => {
 		return Response.json({ id: sessionId });
 	}
 
-	// One in use (working, asking, someone attached) only with ?force=1: deleting it ends what's going on in it
+	// One in use (working, asking, someone attached) only with ?force=1: deleting it ends what's going on in it.
+	// ?session=<id> when Claude in that session deletes it (paude delete), which its signals keep.
 	match = requestMatch('DELETE', '/api/sessions/:id', request);
 	if (match) {
-		const force = new URL(request.url).searchParams.get('force') === '1';
-		const removed = await removeSession(match.id, { force });
+		const search = new URL(request.url).searchParams;
+		const from = search.get('session');
+		const removed = await removeSession(match.id, {
+			force: search.get('force') === '1',
+			by: from && /^[\w-]{1,64}$/.test(from) ? `session ${from}` : 'person',
+		});
 
 		if (removed === null) return new Response('Session not found', { status: 404 });
 		if (removed.inUse) return new Response(`In use: ${removed.inUse}`, { status: 409 });

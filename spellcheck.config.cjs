@@ -1,6 +1,7 @@
 module.exports = {
 	skipWords: [
 		'ttl',
+		'nohup',
 		'mcp',
 		'nul',
 		'pathspec',
