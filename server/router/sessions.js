@@ -66,6 +66,7 @@ import { runTask } from '../tasks';
 import { LISTED, SHIP_LISTED, tidyBrief, tidyShipBrief } from '../tidy';
 import { anyOpen, openCounts, openWorkOf } from '../openWork';
 import { noteTidy } from '../sessionSignals';
+import { signalsSummary, tidyLookBack } from '../signalsSummary';
 import { pinName, pinnedName } from '../names';
 import { may, ownsSession } from '../permissions';
 import {
@@ -1075,6 +1076,14 @@ const sessionsRoutes = async (request, server) => {
 		return Response.json({ checkouts: await checkoutsOf(cwd, runningFolders()) });
 	}
 
+	// What deleted sessions' signals say, read together, with what tidy-ups and the sweep did: the owner's, as the
+	// sessions were
+	if (requestMatch('GET', '/api/signals', request)) {
+		if (!identity.owner) return new Response("Only the owner reads the sessions' signals", { status: 403 });
+
+		return Response.json(await signalsSummary());
+	}
+
 	// A short-lived session that goes over the project's sessions, worktrees and branches with the owner, and cleans
 	// up what's done: deleting is the owner's, so tidying is too
 	match = requestMatch('POST', '/api/projects/:project/tidy', request);
@@ -1093,6 +1102,7 @@ const sessionsRoutes = async (request, server) => {
 			sessions,
 			checkouts: await checkoutsOf(cwd, runningFolders()),
 			open,
+			lookBack: tidyLookBack(await signalsSummary()),
 		});
 		const id = await startWith(cwd, brief, { mode: 'brief', identity, project: match.project });
 
@@ -1125,7 +1135,12 @@ const sessionsRoutes = async (request, server) => {
 		).filter(Boolean);
 		const listed = projects.flatMap(project => project.sessions.slice(0, SHIP_LISTED));
 		const open = await openWorkFor(listed);
-		const brief = tidyShipBrief({ machine: await serverName(), projects, open });
+		const brief = tidyShipBrief({
+			machine: await serverName(),
+			projects,
+			open,
+			lookBack: tidyLookBack(await signalsSummary()),
+		});
 		const id = await startWith(os.homedir(), brief, { mode: 'brief', identity, project: null });
 
 		await noteTidy(
