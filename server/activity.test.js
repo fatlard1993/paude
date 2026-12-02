@@ -5,12 +5,15 @@ import { beforeEach, expect, test } from 'bun:test';
 
 import {
 	activitySummary,
+	holdWaiting,
 	initActivity,
 	markSeen,
+	releaseWaiting,
 	recordChange,
 	setProjectWatching,
 	setStatus,
 	setWatching,
+	statusOf,
 	watchIfNew,
 	watchProjectIfNew,
 	watchedBy,
@@ -117,4 +120,15 @@ test('starting a session in a project watches it the first time; one turned off 
 	await watchProjectIfNew({ owner: false }, 'app');
 	await watchProjectIfNew(owner, null);
 	expect(watchesAnyProject(owner)).toBe(false);
+});
+
+test("paude's own question keeps the session waiting through its hooks, and lets the latest status through once answered", async () => {
+	await setStatus('s', 'working');
+	await holdWaiting('s');
+	await setStatus('s', 'working');
+	await setStatus('s', 'ready');
+	expect(statusOf('s')).toBe('waiting');
+
+	await releaseWaiting('s');
+	expect(statusOf('s')).toBe('ready');
 });

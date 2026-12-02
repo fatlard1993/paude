@@ -58,7 +58,7 @@ export const recordChange = async sessionId => {
 };
 
 // 'working', 'waiting' (Claude asked something: a permission, a question) or 'ready' (for the next prompt)
-export const setStatus = async (sessionId, status) => {
+const show = async (sessionId, status) => {
 	const entry = record(sessionId);
 
 	if (entry.status === status) return;
@@ -66,6 +66,29 @@ export const setStatus = async (sessionId, status) => {
 	entry.status = status;
 	announce(sessionId);
 	await saveActivity();
+};
+
+// While paude's own question waits on someone, the session shows waiting: the command that asked may run in the
+// background, and Claude's hooks go on reporting its turns. { [session]: the status they last reported }
+const heldWaiting = new Map();
+
+export const setStatus = async (sessionId, status) => {
+	if (heldWaiting.has(sessionId)) heldWaiting.set(sessionId, status);
+	else await show(sessionId, status);
+};
+
+export const holdWaiting = async sessionId => {
+	if (!heldWaiting.has(sessionId)) heldWaiting.set(sessionId, statusOf(sessionId));
+	await show(sessionId, 'waiting');
+};
+
+export const releaseWaiting = async sessionId => {
+	if (!heldWaiting.has(sessionId)) return;
+
+	const reported = heldWaiting.get(sessionId);
+
+	heldWaiting.delete(sessionId);
+	await show(sessionId, reported);
 };
 
 const entryFor = (identity, sessionId) => watches[identityKey(identity)]?.[sessionId];

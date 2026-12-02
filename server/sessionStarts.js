@@ -3,7 +3,7 @@ import path from 'path';
 
 import writeJsonFile from '../shared/writeJsonFile';
 import readJsonFile from '../shared/readJsonFile';
-import { setStatus } from './activity';
+import { holdWaiting, releaseWaiting } from './activity';
 
 // A session starting another: Claude in one session asks (`paude start`, at the address in its environment), the
 // people in that session are asked as Claude's own questions are, and on a yes paude starts the new one as the
@@ -102,7 +102,7 @@ export const askToStart = (id, request) => {
 
 	return new Promise(resolve => {
 		pending.set(id, { asking: askingOf(request), request, settle: resolve });
-		setStatus(id, 'waiting');
+		holdWaiting(id);
 	});
 };
 
@@ -111,8 +111,8 @@ const settle = (id, outcome) => {
 
 	if (!waiting) return false;
 	pending.delete(id);
-	// Claude's command is still running, now with its answer
-	setStatus(id, 'working');
+	// Claude's command is still running, now with its answer, unless it was left to run in the background
+	releaseWaiting(id);
 	waiting.settle(outcome);
 
 	return true;

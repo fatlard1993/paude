@@ -553,6 +553,9 @@ test('a session asks to start another at its own address, its people are asked, 
 		details: ['In app:', 'write the release notes'],
 	});
 	expect(statusOf(session.id)).toBe('waiting');
+	// Asked from a command left running in the background, Claude's turns go on; the question still shows
+	await setStatus(session.id, 'ready');
+	expect(statusOf(session.id)).toBe('waiting');
 	// Answering it takes what typing into the session takes: not a player's tap, nor a reviewer's
 	expect((await answer('1', kid)).status).toBe(403);
 	expect((await answer('1', tokens.comment)).status).toBe(403);
@@ -563,6 +566,7 @@ test('a session asks to start another at its own address, its people are asked, 
 	for await (const line of answers) last = line;
 	expect(last).toEqual({ declined: true, by: 'pal' });
 	expect((await asking())?.paude).toBeUndefined();
+	expect(statusOf(session.id)).toBe('ready');
 
 	// A yes starts it as the owner's, and the two find each other
 	const again = readAnswers((await ask({ prompt: 'write the release notes' })).body);
