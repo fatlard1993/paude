@@ -64,18 +64,21 @@ const leftOpen = record => {
 
 const hadOpen = record => Object.values(leftOpen(record)).some(Boolean);
 
+const OPEN_KINDS = ['questions', 'deferred', 'unrecorded', 'unpushed', 'uncommitted'];
+
+const openTotals = records =>
+	Object.fromEntries(OPEN_KINDS.map(kind => [kind, sum(records, record => leftOpen(record)[kind])]));
+
 export const summarize = ({ signals, tidies, sweep }) => {
 	const byWho = {};
 
 	for (const record of signals) byWho[deletedBy(record.by)] = (byWho[deletedBy(record.by)] ?? 0) + 1;
 
-	const lost = signals.filter(hadOpen);
-	const lostTotals = Object.fromEntries(
-		['questions', 'deferred', 'unrecorded', 'unpushed', 'uncommitted'].map(kind => [
-			kind,
-			sum(lost, record => leftOpen(record)[kind]),
-		]),
-	);
+	// A tidy-up's deletion is the person going over what was still open and letting it go: punted, not lost
+	const tidyDeleters = new Set(tidies.map(run => `session ${run.id}`));
+	const withOpen = signals.filter(hadOpen);
+	const punted = withOpen.filter(record => tidyDeleters.has(record.by));
+	const lost = withOpen.filter(record => !tidyDeleters.has(record.by));
 	const heldReasons = {};
 
 	for (const reasons of Object.values(sweep?.held ?? {}))
@@ -112,15 +115,16 @@ export const summarize = ({ signals, tidies, sweep }) => {
 		commands: tally(signals, 'commands'),
 		hookBlocks: tally(signals, 'hookBlocks'),
 		deletedBy: byWho,
-		// Deleted with something still open: what was lost with them, as counts
-		lostWithOpen: { sessions: lost.length, ...lostTotals },
+		// Deleted with something still open and no tidy-up to let it go: what was lost with them, as counts
+		lostWithOpen: { sessions: lost.length, ...openTotals(lost) },
+		puntedWithOpen: { sessions: punted.length, ...openTotals(punted) },
 		tidies: tidies.map(run => {
 			const deleted = signals.filter(record => record.by === `session ${run.id}`);
 
 			return {
 				...run,
 				deleted: deleted.length,
-				deletedWithOpen: deleted.filter(hadOpen).length,
+				punted: deleted.filter(hadOpen).length,
 			};
 		}),
 		sweep: sweep && {
@@ -142,7 +146,7 @@ export const signalsSummary = async () => {
 
 const counted = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-// What past tidy-ups and deletions let go of while it was still open, and what the sweep is holding, as the lines a
+// What past deletions outside a tidy-up took while it was still open, and what the sweep is holding, as the lines a
 // tidy brief opens with; none when there's nothing to say
 export const tidyLookBack = summary => {
 	const { lostWithOpen: lost, sweep } = summary;

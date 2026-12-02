@@ -33,19 +33,21 @@ test('signals read together: totals, what earns its place, how sessions ended, a
 			record('b', { by: 'session tidy1', open: { ...nothingOpen, deferred: 2, git: { unpushed: 1 } } }),
 			record('c', { by: 'sweep', tools: { Bash: 1 } }),
 			record('d'),
+			record('g', { by: 'person', open: { ...nothingOpen, questions: 1 } }),
 		],
 		tidies: [{ id: 'tidy1', projects: ['shop'], sessions: 5, withOpen: 2 }],
 		sweep: { at: 'now', deleted: ['c'], held: { e: ['1 put off', '2 commits unpushed'], f: ['1 put off'] } },
 	});
 
 	expect(summary).toMatchObject({
-		sessions: 4,
-		spent: 4000,
-		activeMs: 240_000,
-		interruptions: 4,
-		deletedBy: { session: 2, sweep: 1, unknown: 1 },
-		lostWithOpen: { sessions: 1, deferred: 2, unpushed: 1, questions: 0 },
-		tidies: [{ id: 'tidy1', sessions: 5, withOpen: 2, deleted: 2, deletedWithOpen: 1 }],
+		sessions: 5,
+		spent: 5000,
+		activeMs: 300_000,
+		interruptions: 5,
+		deletedBy: { session: 2, sweep: 1, unknown: 1, person: 1 },
+		lostWithOpen: { sessions: 1, questions: 1, deferred: 0, unpushed: 0 },
+		puntedWithOpen: { sessions: 1, deferred: 2, unpushed: 1, questions: 0 },
+		tidies: [{ id: 'tidy1', sessions: 5, withOpen: 2, deleted: 2, punted: 1 }],
 		sweep: {
 			deleted: 1,
 			held: 2,
@@ -55,13 +57,21 @@ test('signals read together: totals, what earns its place, how sessions ended, a
 			],
 		},
 	});
-	expect(summary.tools[0]).toEqual({ name: 'Bash', uses: 13, sessions: 4 });
+	expect(summary.tools[0]).toEqual({ name: 'Bash', uses: 17, sessions: 5 });
 });
 
 test('a tidy brief opens with what went while still open and what the sweep holds, or with nothing', () => {
 	const quiet = summarize({ signals: [record('a', { open: nothingOpen })], tidies: [], sweep: null });
 
 	expect(tidyLookBack(quiet)).toEqual([]);
+
+	const letGo = summarize({
+		signals: [record('a', { by: 'session tidy1', open: { ...nothingOpen, deferred: 3 } })],
+		tidies: [{ id: 'tidy1', projects: ['shop'], sessions: 1, withOpen: 1 }],
+		sweep: null,
+	});
+
+	expect(tidyLookBack(letGo)).toEqual([]);
 
 	const lines = tidyLookBack(
 		summarize({

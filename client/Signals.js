@@ -168,6 +168,7 @@ export default class Signals extends View {
 
 	ended(into, summary) {
 		const lost = summary.lostWithOpen;
+		const punted = summary.puntedWithOpen;
 
 		this.section(into, 'How sessions ended');
 		if (!summary.sessions) {
@@ -186,7 +187,7 @@ export default class Signals extends View {
 			element(
 				'p',
 				'lead',
-				`${deleted} Of the ${summary.openRead} whose open work was read, ${lost.sessions} went with something still open.`,
+				`${deleted} Of the ${summary.openRead} whose open work was read, ${punted.sessions} ${punted.sessions === 1 ? 'was' : 'were'} let go by a tidy-up with something still open, and ${lost.sessions} went with something open outside one.`,
 			),
 			figures([
 				figure(lost.questions, 'questions never answered', { warn: true }),
@@ -252,7 +253,7 @@ export default class Signals extends View {
 					.toReversed()
 					.map(run => [
 						`${when(run.at)} · ${run.projects.join(', ')}`,
-						`handed ${run.sessions} (${run.withOpen} open) · deleted ${run.deleted}${run.deletedWithOpen ? `, ${run.deletedWithOpen} still open` : ''}`,
+						`handed ${run.sessions} (${run.withOpen} open) · deleted ${run.deleted}${run.punted ? `, ${run.punted} let go with something open` : ''}`,
 					]),
 			),
 		);

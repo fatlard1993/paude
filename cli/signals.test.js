@@ -31,8 +31,11 @@ test('what went still open, each tidy-up, the last sweep, and what gets used, ol
 	);
 
 	expect(text).toContain('2 sessions deleted since 2026-11-20 (1 by unknown, 1 by session).');
-	expect(text).toContain('Deleted with something still open: 1 of the 1 whose open work was read (questions 1,');
-	expect(text).toContain('2026-11-28 09:00  shop: handed 4, 1 with open work; deleted 1, 1 of them still open');
+	expect(text).toContain('Deleted with something still open, outside a tidy-up: 0 of the 1 whose open work was read');
+	expect(text).toContain('Let go by a tidy-up with something still open: 1.');
+	expect(text).toContain(
+		'2026-11-28 09:00  shop: handed 4, 1 with open work; deleted 1, 1 of them let go with something open',
+	);
 	expect(text).toContain('Last sweep 2026-11-29 03:00: 0 deleted, 1 held (1 for put off).');
 	expect(text).toContain('Of the 1 measured: spent 2.0M base-input-token equivalents over 0.5h active');
 	expect(text).toContain('  Bash  4 (in 2)');

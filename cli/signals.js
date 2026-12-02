@@ -13,20 +13,22 @@ export const formatSignals = summary => {
 		return 'No session has been deleted since paude began keeping signals, and no tidy-up or sweep has run.';
 
 	const lost = summary.lostWithOpen;
+	const punted = summary.puntedWithOpen;
 	const who = Object.entries(summary.deletedBy)
 		.map(([by, count]) => `${count} by ${by}`)
 		.join(', ');
 
 	return [
 		`${summary.sessions} sessions deleted since ${summary.since?.slice(0, 10) ?? 'never'}${who ? ` (${who})` : ''}.`,
-		`Deleted with something still open: ${lost.sessions} of the ${summary.openRead} whose open work was read (questions ${lost.questions}, put off ${lost.deferred}, written down nowhere ${lost.unrecorded}, unpushed commits ${lost.unpushed}, uncommitted changes ${lost.uncommitted}).`,
+		`Deleted with something still open, outside a tidy-up: ${lost.sessions} of the ${summary.openRead} whose open work was read (questions ${lost.questions}, put off ${lost.deferred}, written down nowhere ${lost.unrecorded}, unpushed commits ${lost.unpushed}, uncommitted changes ${lost.uncommitted}).`,
+		`Let go by a tidy-up with something still open: ${punted.sessions}.`,
 		'',
 		...(summary.tidies.length
 			? [
 					'Tidy-ups:',
 					...summary.tidies.map(
 						run =>
-							`  ${run.at?.slice(0, 16).replace('T', ' ')}  ${run.projects.join(', ')}: handed ${run.sessions}, ${run.withOpen} with open work; deleted ${run.deleted}, ${run.deletedWithOpen} of them still open`,
+							`  ${run.at?.slice(0, 16).replace('T', ' ')}  ${run.projects.join(', ')}: handed ${run.sessions}, ${run.withOpen} with open work; deleted ${run.deleted}, ${run.punted} of them let go with something open`,
 					),
 					'',
 				]
