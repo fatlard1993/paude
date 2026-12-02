@@ -110,6 +110,7 @@ export default class TerminalPanel {
 			const { body } = await getAsking(this.session.id);
 
 			if (body?.asking) {
+				shown.toggle('own', Boolean(body.asking.paude));
 				showAsking(this.asking, this.session.id, body.asking, {
 					canAnswer: canType(),
 					onAnswered: () => shown.remove('shown'),

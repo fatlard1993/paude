@@ -365,6 +365,10 @@ export const Stage = styled(
 			}
 		}
 
+		.docked-terminal .asking-overlay.shown.own {
+			display: flex;
+		}
+
 		.docked-terminal .about {
 			color: ${colors.muted};
 			font-size: 0.85em;
