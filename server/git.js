@@ -268,7 +268,10 @@ export const gitStatus = async root => {
 
 // Newest first, a page at a time: [{ hash, short, parents, author, date, refs, subject }], and each one's body with
 // `bodies`. `path` narrows it to the commits that touched one file, following it through renames.
-export const gitLog = async (root, { ref, path, skip = 0, limit = LOG_PAGE, bodies = false } = {}) => {
+export const gitLog = async (
+	root,
+	{ ref, path, skip = 0, limit = LOG_PAGE, bodies = false, leaveOutPushed = false } = {},
+) => {
 	const { code, out } = await run(
 		[
 			'log',
@@ -276,6 +279,7 @@ export const gitLog = async (root, { ref, path, skip = 0, limit = LOG_PAGE, bodi
 			`--skip=${Math.max(0, Number(skip) || 0)}`,
 			`--max-count=${Math.min(Math.max(1, Number(limit) || LOG_PAGE), 200)}`,
 			...(ref ? [ref] : []),
+			...(leaveOutPushed ? ['--not', '--remotes'] : []),
 			...(path ? ['--follow', '--', path] : []),
 		],
 		root,

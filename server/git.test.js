@@ -779,10 +779,34 @@ describe('the open stack', () => {
 	});
 });
 
-test("a worktree added beside the main checkout is told from the main checkout", async () => {
+test('a worktree added beside the main checkout is told from the main checkout', async () => {
 	await firstCommit();
 	git('worktree', 'add', '-q', path.join(dir, 'beside'));
 
 	expect(await isLinkedWorktree(repo)).toBe(false);
 	expect(await isLinkedWorktree(path.join(dir, 'beside'))).toBe(true);
+});
+
+test("leaving out what's pushed, a detached checkout's log names only the commits no remote branch has", async () => {
+	const remote = path.join(dir, 'remote.git');
+
+	Bun.spawnSync(['git', 'init', '-q', '--bare', '-b', 'main', remote], { env });
+	await firstCommit();
+	git('remote', 'add', 'origin', remote);
+	const base = git('rev-parse', 'HEAD');
+
+	await write('b.txt', 'two\n');
+	git('add', '-A');
+	git('commit', '-q', '-m', 'pushed on a feature');
+	git('push', '-q', 'origin', 'HEAD:refs/heads/feature');
+	git('checkout', '-q', '--detach');
+	await write('c.txt', 'three\n');
+	git('add', '-A');
+	git('commit', '-q', '-m', 'only here');
+
+	const subjects = async options =>
+		(await gitLog(repo, { ref: `${base}..HEAD`, ...options })).map(({ subject }) => subject);
+
+	expect(await subjects()).toEqual(['only here', 'pushed on a feature']);
+	expect(await subjects({ leaveOutPushed: true })).toEqual(['only here']);
 });

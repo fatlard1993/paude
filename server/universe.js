@@ -347,7 +347,7 @@ const placeOf = root =>
 const pushedBefore = new Map();
 
 // A checkout's cargo: files changed and not committed, and commits not pushed (ahead of its upstream, or of where it
-// left the default branch when it has none); and where it is: its branch, whether that's the one work is compared
+// left the default branch when it has none, less those on any remote branch); and where it is: its branch, whether that's the one work is compared
 // with (the trunk), and whether it's a worktree beside the repository's first checkout. The files and commits it names
 // are only as many as the hold shows.
 const cargoOf = root =>
@@ -362,6 +362,8 @@ const cargoOf = root =>
 				? await gitLog(root, {
 						ref: `${ahead}..HEAD`,
 						limit: status.upstream ? CARGO_SHOWN.commits : UNPUSHED_LIMIT,
+						// With no upstream, a commit any remote branch has is pushed all the same
+						leaveOutPushed: !status.upstream,
 					})
 				: [];
 		const { base, worktree } = (await placeOf(root)) ?? {};
