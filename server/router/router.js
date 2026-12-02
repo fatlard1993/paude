@@ -1,6 +1,7 @@
 import { requestMatch, serveApp } from '@vanilla-bean/components/app';
 
 import { setPeerAddress } from '../auth';
+import { ClaudeLoggedOut } from '../claudeLogin';
 import authRoutes, { guard } from './auth';
 import filesRoutes from './files';
 import gitRoutes from './git';
@@ -76,7 +77,10 @@ const router = async (request, server) => {
 	response = await updateRoutes(request);
 	if (response) return response;
 
-	response = await sessionsRoutes(request, server);
+	response = await sessionsRoutes(request, server).catch(error => {
+		if (error instanceof ClaudeLoggedOut) return new Response(error.message, { status: 503 });
+		throw error;
+	});
 	if (response !== null) return response;
 
 	return page(request);

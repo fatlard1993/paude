@@ -7,12 +7,21 @@ import { hookSecret, serverAddress } from '../hookSettings';
 import { projectOf, projectPath } from '../projects';
 import { serverSettings } from '../serverSettings';
 import { askClaude } from '../claudeInbox';
-import { askToStart, recordStart, sentPrompt, startToken, startedBy, startedFrom, withdrawStart } from '../sessionStarts';
+import {
+	askToStart,
+	recordStart,
+	sentPrompt,
+	startToken,
+	startedBy,
+	startedFrom,
+	withdrawStart,
+} from '../sessionStarts';
 import { sessionRecord } from '../sessions/record';
 import { openSession, runningSession } from '../sessions/running';
 import { transcriptFile } from '../sessions/transcript';
 import { WorktreeError, createWorktree, validWorktreeName } from '../worktrees';
 import { MODEL_NAMES } from '../../shared/models';
+import { ClaudeLoggedOut } from '../claudeLogin';
 import { startWith } from './sessions';
 
 const HEARTBEAT_MS = 5000;
@@ -104,7 +113,8 @@ const asked = (parent, request) => {
 				const answer = await askToStart(parent.id, request);
 
 				clearInterval(heartbeat);
-				if (answer.busy) send({ error: 'This session is already asking something of paude; wait for that answer first' });
+				if (answer.busy)
+					send({ error: 'This session is already asking something of paude; wait for that answer first' });
 				else if (answer.declined) send({ declined: true, by: answer.by });
 				else if (!answer.withdrawn && request.ask) {
 					if (await openSession(request.ask)) {
@@ -134,7 +144,7 @@ const asked = (parent, request) => {
 						});
 						send({ started: await described(id), by: answer.by });
 					} catch (error) {
-						const told = error instanceof WorktreeError;
+						const told = error instanceof WorktreeError || error instanceof ClaudeLoggedOut;
 
 						if (!told) console.error('A session asked for could not be made', error);
 						send({ error: told ? error.message : 'The session could not be made.' });

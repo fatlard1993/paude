@@ -120,6 +120,7 @@ import { markProjectLink, projectLinks } from '../links';
 import { projectArtifacts } from '../artifacts';
 import { universe } from '../universe';
 import { serverName } from '../serverSettings';
+import { ClaudeLoggedOut, assertClaudeLoggedIn } from '../claudeLogin';
 import { placeFolder, placeMark, placeMatch, placeMissing } from './place';
 
 // How long a request relayed to another paude's session may take: a file dropped on its terminal goes this way too
@@ -184,6 +185,8 @@ const arcadeDefaultOf = async name => {
 // is 'warm', 'going', 'fabled', 'brief' or anything else for none, model one of MODEL_NAMES or anything else for the default.
 // Whoever starts it watches its project from then on, unless they turned that off themselves
 export const startWith = async (folder, text, { mode, model, identity, project = projectOf(folder), arcade } = {}) => {
+	await assertClaudeLoggedIn();
+
 	const known = MODEL_NAMES.includes(model) ? model : undefined;
 	const id = crypto.randomUUID();
 
@@ -234,7 +237,8 @@ const creatingSession = (create, text, how) => {
 						if (open) send({ id });
 					}
 				} catch (error) {
-					const told = error instanceof WorktreeError || error instanceof ArcadeError;
+					const told =
+						error instanceof WorktreeError || error instanceof ArcadeError || error instanceof ClaudeLoggedOut;
 
 					if (!told) console.error('A session could not be made', error);
 					send({ error: told ? error.message : 'The session could not be made.' });

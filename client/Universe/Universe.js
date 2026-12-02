@@ -1825,7 +1825,10 @@ export default class Universe extends View {
 		if (!response?.ok)
 			return new Notify({
 				intent: 'danger',
-				content: `Could not start the tidy-up on ${engine.name}: the server answered ${response?.status}.`,
+				content:
+					typeof body === 'string' && body
+						? body
+						: `Could not start the tidy-up on ${engine.name}: the server answered ${response?.status}.`,
 				timeout: 10_000,
 			});
 		if (open) this.dockWhenAboard({ id: body.id, remote: url && { url, name: engine.name } });
