@@ -13,6 +13,7 @@ import { originPrompt, startAsking } from '../sessionStarts';
 import { warmUntil } from '../keepWarm';
 import { limitOf } from '../usageLimit';
 import { pinnedName } from '../names';
+import { markProcess } from '../processMarks';
 import parseTitle from './claudeTitle';
 import untilCompact from './untilCompact';
 import answerInWords from './answerInWords';
@@ -153,7 +154,8 @@ export default class PtySession {
 			// Where its Claude asks to start another session (`paude start`), asked of the people in this one first
 			...(starts && { PAUDE_START: starts }),
 		};
-		const command = heldCommand({ id, cwd, env, command: [claudePath, ...args] }) ?? [claudePath, ...args];
+		const held = heldCommand({ id, cwd, env, command: [claudePath, ...args] });
+		const command = held ?? [claudePath, ...args];
 
 		// Taken back after a restart, it's in whatever state it was left in
 		if (!adopt) setStatus(id, 'ready');
@@ -168,6 +170,7 @@ export default class PtySession {
 			},
 		});
 
+		if (!held) markProcess(this.process.pid, id);
 		this.process.exited.then(() => this.exited());
 		this.resetIdle();
 		if (adopt) this.redrawSoon();

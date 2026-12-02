@@ -1,8 +1,12 @@
 import { readdir, readFile, readlink } from 'fs/promises';
 
+import { processMarks } from './processMarks';
+import { heldPids } from './sessions/holder';
+
 // What each session's processes listen on. Everything a session starts (Claude, what Claude runs, the side terminal)
-// carries PAUDE_SESSION in its environment, so its processes are found by that rather than by walking a process tree
-// a holder (dtach) breaks. Resolves to Map(sessionId → [{ port, host, pid, command }]), Claude's own listeners left out.
+// carries PAUDE_SESSION in its environment, so on Linux its processes are found by that rather than by walking a
+// process tree a holder (dtach) breaks; macOS hides the environment, so there they're found under what paude marked.
+// Resolves to Map(sessionId → [{ port, host, pid, command }]), Claude's own listeners left out.
 const MARK = /(?:^|\0| )PAUDE_SESSION=([\w-]+)/;
 // Claude Code opens ports of its own (for an editor to connect to); those aren't the session's services
 const OWN = new Set(['claude']);
@@ -80,17 +84,13 @@ const output = args => {
 	return result.exitCode === 0 ? result.stdout.toString() : '';
 };
 
-// macOS: ps shows each process's environment after its command (-E), and lsof its listening sockets
+// macOS: lsof finds the listening sockets of the processes found as a session's
 const macListeners = async () => {
-	const sessions = new Map();
-
-	for (const line of output(['ps', '-A', '-E', '-ww', '-o', 'pid=,comm=,command=']).split('\n')) {
-		const [, pid, comm] = /^\s*(\d+)\s+(\S+)/.exec(line) ?? [];
-		const session = MARK.exec(line)?.[1];
-
-		if (pid && session && !OWN.has(comm.split('/').at(-1)))
-			sessions.set(pid, { session, command: comm.split('/').at(-1) });
-	}
+	const sessions = new Map(
+		macProcesses()
+			.filter(found => !found.own)
+			.map(found => [String(found.pid), { session: found.session, command: found.command }]),
+	);
 
 	const found = new Map();
 
@@ -191,32 +191,72 @@ const seconds = time =>
 		.reverse()
 		.reduce((total, part, index) => total + Number(part) * [1, 60, 3600, 86400][index], 0);
 
-const macProcesses = async () =>
-	output(['ps', '-A', '-E', '-ww', '-o', 'pid=,ppid=,time=,rss=,etime=,comm=,command='])
+const macTable = () =>
+	output(['ps', '-A', '-ww', '-o', 'pid=,ppid=,time=,rss=,etime=,comm='])
 		.split('\n')
 		.flatMap(line => {
 			const [, pid, parent, time, rss, elapsed, comm] =
-				/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\d+)\s+(\S+)\s+(\S+)/.exec(line) ?? [];
-			const session = MARK.exec(line)?.[1];
+				/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\d+)\s+(\S+)\s+(.+)$/.exec(line) ?? [];
 
-			if (!pid || !session) return [];
-
-			const command = comm.split('/').at(-1);
-
-			return [
-				{
-					pid: Number(pid),
-					parent: Number(parent),
-					session,
-					task: TASK_MARK.exec(line)?.[1] ?? null,
-					command,
-					args: command,
-					cpuSeconds: seconds(time),
-					memoryBytes: Number(rss) * 1024,
-					startedAt: Date.now() - seconds(elapsed) * 1000,
-					own: OWN.has(command),
-				},
-			];
+			return pid
+				? [{ pid: Number(pid), parent: Number(parent), time, rss, elapsed, command: comm.trim().split('/').at(-1) }]
+				: [];
 		});
+
+// The processes of `table` ([{ pid, parent }]) under one of `roots` (Map(pid → mark)), the roots among them, each with
+// the nearest root's mark. One that left its tree (a daemon, adopted by launchd) isn't found.
+export const markedUnder = (table, roots) => {
+	const byPid = new Map(table.map(row => [row.pid, row]));
+	const known = new Map();
+	const markOf = pid => {
+		const path = [];
+		let at = pid;
+		let mark = null;
+
+		while (at && !known.has(at)) {
+			if (roots.has(at)) {
+				mark = roots.get(at);
+				break;
+			}
+			const row = byPid.get(at);
+
+			if (!row || path.includes(at)) break;
+			path.push(at);
+			at = row.parent;
+		}
+		if (known.has(at)) mark = known.get(at);
+		for (const each of path) known.set(each, mark);
+		if (roots.has(pid)) return roots.get(pid);
+
+		return mark;
+	};
+
+	return table.flatMap(row => {
+		const mark = markOf(row.pid);
+
+		return mark ? [{ ...row, session: mark.session, task: mark.task ?? null }] : [];
+	});
+};
+
+// macOS hides every process's environment from the others (ps -E shows none, since macOS 26), so a session's
+// processes are those under one paude marked as its own: its Claude, held or not, a task's run, a side terminal
+const macProcesses = () => {
+	const roots = processMarks();
+
+	for (const [pid, session] of heldPids()) if (!roots.has(pid)) roots.set(pid, { session, task: null });
+
+	return markedUnder(macTable(), roots).map(({ pid, parent, session, task, command, time, rss, elapsed }) => ({
+		pid,
+		parent,
+		session,
+		task,
+		command,
+		args: command,
+		cpuSeconds: seconds(time),
+		memoryBytes: Number(rss) * 1024,
+		startedAt: Date.now() - seconds(elapsed) * 1000,
+		own: OWN.has(command),
+	}));
+};
 
 export const sessionProcesses = async () => (process.platform === 'darwin' ? macProcesses() : linuxProcesses());

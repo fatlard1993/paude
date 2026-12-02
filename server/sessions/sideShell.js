@@ -3,6 +3,7 @@ import os from 'os';
 import { CLOSED } from '../../shared/protocol';
 import { identityOf } from '../auth';
 import { may } from '../permissions';
+import { markProcess } from '../processMarks';
 import { sessionEnvironment } from './PtySession';
 
 // Enough for a few people with a few each; a page that leaks them can't fill the machine
@@ -54,6 +55,7 @@ const spawn = (socket, { cols, rows, command }) => {
 		return socket.close(CLOSED.ended, 'The shell could not start');
 	}
 
+	markProcess(socket.data.shell.pid, socket.data.mark);
 	shells.add(socket);
 	socket.data.shell.exited.then(() => {
 		shells.delete(socket);

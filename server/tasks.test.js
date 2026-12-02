@@ -18,6 +18,7 @@ import {
 	workingBuild,
 	workingSaves,
 } from './tasks';
+import { markProcess } from './processMarks';
 
 let cwd;
 
@@ -128,6 +129,9 @@ test("stops a session's tasks paude forgot when it restarted, found by their mar
 	const bystander = Bun.spawn(['sleep', '30'], {
 		env: { ...process.env, PAUDE_SESSION: 'session-other', PAUDE_TASK: 'run-elsewhere' },
 	});
+	// As paude marks a run it starts, for where the environment can't be read (macOS)
+	markProcess(forgotten.pid, 'session-forgotten', 'run-before-restart');
+	markProcess(bystander.pid, 'session-other', 'run-elsewhere');
 
 	await stopTasksOf('session-forgotten');
 	expect(await forgotten.exited).not.toBe(0);

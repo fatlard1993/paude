@@ -9,6 +9,7 @@ import { gameSpeechAddress } from './hookSettings';
 import { knownProject } from './projects';
 import { voiceSettings } from './speech';
 import { sessionProcesses } from './ports';
+import { initProcessMarks, markProcess } from './processMarks';
 import { sessionEnvironment } from './sessions/PtySession';
 
 // A project's own commands (its package.json scripts, Makefile targets, justfile recipes, and the usual Cargo, Go and
@@ -322,6 +323,7 @@ export const runTask = async (sessionId, cwd, taskId) => {
 	});
 
 	run.process = child;
+	markProcess(child.pid, sessionId, id);
 	runs.set(sessionId, [...sessionRuns, run].slice(-MAX_RUNS));
 	announce(sessionId);
 
@@ -454,6 +456,7 @@ export const workingData = cwd => path.join(dataDir, 'arcade-data', workingName(
 
 export const initTasks = async folder => {
 	dataDir = folder;
+	await initProcessMarks(folder);
 	afterTurnFile = path.join(folder, 'after-turn-tasks.json');
 	afterTurn = await readJsonFile(afterTurnFile, {});
 	await reapLeftoverRuns({ wait: false }).catch(error => console.warn(`Leftover runs not stopped: ${error.message}`));

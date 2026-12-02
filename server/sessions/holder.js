@@ -37,6 +37,19 @@ const heldPid = id => {
 	return number && alive(number) ? number : null;
 };
 
+// Each held session's Claude, as Map(pid → session id), left as it is when one has gone
+export const heldPids = () => {
+	if (!folder) return new Map();
+
+	return new Map(
+		readdirSync(folder)
+			.filter(name => name.endsWith('.json'))
+			.map(name => name.slice(0, -'.json'.length))
+			.map(id => [heldPid(id), id])
+			.filter(([pid]) => pid),
+	);
+};
+
 const forget = id => {
 	for (const file of Object.values(files(id))) rmSync(file, { force: true });
 };
