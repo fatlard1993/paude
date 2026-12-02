@@ -61,7 +61,7 @@ test('when Haiku answers nothing, the queue stops rather than failing batch afte
 	}));
 
 	await initLinkDescriptions(data);
-	setClaudePath('/bin/false');
+	setClaudePath(Bun.which('false'));
 	describeLinks(links);
 	while (describingOf(links[0].url)) await Bun.sleep(20);
 

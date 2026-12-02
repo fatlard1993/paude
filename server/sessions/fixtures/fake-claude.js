@@ -6,8 +6,11 @@ const title = text => write(`\x1b]0;${text}\x07`);
 
 title('✳ Fake session');
 write('ready\r\n');
-// What Claude does on a size change: draws the screen again
-process.stdout.on('resize', () => write(`redrawn at ${process.stdout.columns}x${process.stdout.rows}\r\n`));
+// What Claude does on a size change: draws the screen again, its title too, so one attached after it began still has it
+process.stdout.on('resize', () => {
+	title('✳ Fake session');
+	write(`redrawn at ${process.stdout.columns}x${process.stdout.rows}\r\n`);
+});
 
 for await (const line of console) {
 	if (line === 'exit') process.exit(0);

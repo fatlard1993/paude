@@ -1,12 +1,14 @@
 import { afterAll } from 'bun:test';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'fs';
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
 
 // Every test run gets its own temp folder, and everything the run started (test servers, the sessions they hold open,
 // a game's dev server) carries it as TMPDIR. A run's processes go when it ends; a run killed before then (a timeout,
 // ^C) is reaped by the next, found by the TMPDIR its processes still carry and the dead run's pid in its name.
-const ROOT = os.tmpdir();
+// Resolved, as macOS's is a link (/var into /private/var) that git, pwd and realpath see through and a test's own
+// paths otherwise wouldn't
+const ROOT = realpathSync(os.tmpdir());
 const PREFIX = 'paude-test-';
 const RUN_DIR = new RegExp(`(?:^|\\0| )TMPDIR=(${ROOT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/${PREFIX}(\\d+)-[^\\0 /]+)`);
 

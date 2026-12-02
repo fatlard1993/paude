@@ -60,13 +60,21 @@ test("the account's limits as /usage has them: a window not yet open is none of 
 });
 
 test('no login, a login file that is not JSON, or one that is null: not known, nothing asked, nothing thrown', async () => {
-	answering(ANSWER);
-	expect(await limitsOf(later())).toBeNull();
-	await login('{ not json');
-	expect(await limitsOf(later())).toBeNull();
-	await login('null');
-	expect(await limitsOf(later())).toBeNull();
-	expect(asked).not.toHaveBeenCalled();
+	// Away from a Mac, whose keychain may hold this machine's real login
+	const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+
+	Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+	try {
+		answering(ANSWER);
+		expect(await limitsOf(later())).toBeNull();
+		await login('{ not json');
+		expect(await limitsOf(later())).toBeNull();
+		await login('null');
+		expect(await limitsOf(later())).toBeNull();
+		expect(asked).not.toHaveBeenCalled();
+	} finally {
+		Object.defineProperty(process, 'platform', platform);
+	}
 });
 
 test("on a Mac with no login file, the keychain's Claude Code item is the login; elsewhere it isn't asked", async () => {
