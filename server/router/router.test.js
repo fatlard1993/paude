@@ -579,6 +579,7 @@ test('a session asks to start another at its own address, its people are asked, 
 	const started = last.started;
 
 	expect(started).toMatchObject({ project: 'app', status: expect.any(String) });
+	expect(started.transcript === null || typeof started.transcript === 'string').toBe(true);
 	expect(started.page).toEndWith(`/#/sessions/${started.id}`);
 	expect(originPrompt(started.id)).toContain(session.id);
 

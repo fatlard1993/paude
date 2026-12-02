@@ -43,7 +43,7 @@ const described = async id => {
 		project: projectOf(record.cwd),
 		folder: record.cwd,
 		status: record.running ? statusOf(id) : 'stopped',
-		transcript: (await transcriptFile(id, record.cwd).catch(() => null)) ?? null,
+		transcript: (await transcriptFile(id, record.cwd).catch(() => null))?.name ?? null,
 		page: await pageOf(id),
 	};
 };
