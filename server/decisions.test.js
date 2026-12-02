@@ -19,7 +19,7 @@ import {
 	rankedDocuments,
 	pushEnded,
 	pushStarted,
-	readBeforeCompacting,
+	readTurnsNow,
 	toLookFor,
 	turnsToRead,
 	turnText,
@@ -661,7 +661,7 @@ test('as Claude compacts, the turns not read yet are read, the latest too, and w
 	};
 	const start = Date.now();
 
-	await readBeforeCompacting('s', '/work', { within: 5000, every: 5, turnsOf: async () => turns, reader });
+	await readTurnsNow('s', '/work', { within: 5000, every: 5, turnsOf: async () => turns, reader });
 	// The latest turn, which a running session's reading keeps back for the person's answer, is read too
 	expect(asked).toEqual(['t1', 't2']);
 	expect(Date.now() - start).toBeLessThan(1000);
@@ -669,7 +669,7 @@ test('as Claude compacts, the turns not read yet are read, the latest too, and w
 	const stuck = { describe: () => {}, describingOf: () => true };
 	const stuckStart = Date.now();
 
-	await readBeforeCompacting('s', '/work', { within: 60, every: 5, turnsOf: async () => turns, reader: stuck });
+	await readTurnsNow('s', '/work', { within: 60, every: 5, turnsOf: async () => turns, reader: stuck });
 	expect(Date.now() - stuckStart).toBeGreaterThanOrEqual(60);
 	expect(Date.now() - stuckStart).toBeLessThan(1000);
 });

@@ -849,10 +849,11 @@ export const turnsToRead = (turns, { running }) => {
 };
 
 // The session's turns not read yet, read now, the latest first, waited on until they are or `within` runs out: as Claude
-// Code compacts, what they settled goes into the notes for the summary rather than being missed. The latest turn too,
-// which turnsToRead keeps back for the person's answer: the summary comes next, and a turn going on from one is read
-// with no answer, so read now it is read as it would be later.
-export const readBeforeCompacting = async (
+// Code compacts, so what they settled goes into the notes for the summary rather than being missed, and before the
+// sweep judges an old session, so it's held for what it left open rather than for turns no one read. The latest turn
+// too, which turnsToRead keeps back for the person's answer: as Claude Code compacts the summary comes next, and a turn
+// going on from one is read with no answer, so read now it is read as it would be later.
+export const readTurnsNow = async (
 	id,
 	cwd,
 	{ within, every = 250, turnsOf = sessionTurns, reader = found },

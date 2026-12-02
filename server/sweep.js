@@ -11,6 +11,8 @@ import { claudeHome } from './sessions/transcript';
 export const SWEEP_DAYS = 30;
 // What cleanupPeriodDays should be at least, for paude's sweep to come first
 export const CLAUDE_KEEPS_DAYS = 3650;
+// How long the sweep waits on Haiku reading one old session's unread turns; what's left unread holds it till the next
+export const SWEEP_READ_WITHIN_MS = 2 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FIRST_AFTER_MS = 10 * 60 * 1000;
 
@@ -38,14 +40,16 @@ export const heldBy = (session, open) =>
 		open?.git?.inProgress && `a ${open.git.inProgress} left half done`,
 	].filter(Boolean);
 
-// Sessions idle SWEEP_DAYS and not running; each deleted when nothing holds it. `openOf(session)` reads what it left
-// open, `remove(id)` deletes it.
-export const sweep = async ({ sessions, openOf, remove, now = Date.now() }) => {
+// Sessions idle SWEEP_DAYS and not running; each deleted when nothing holds it. `readFirst(session)` reads its turns
+// not read yet for what they settled, `openOf(session)` reads what it left open, `remove(id)` deletes it.
+export const sweep = async ({ sessions, readFirst = async () => {}, openOf, remove, now = Date.now() }) => {
 	const old = sessions.filter(session => !session.live && now - (session.lastModified ?? now) > SWEEP_DAYS * DAY_MS);
 	const deleted = [];
 	const held = {};
 
 	for (const session of old) {
+		await readFirst(session).catch(() => {});
+
 		const why = heldBy(session, await openOf(session).catch(() => null));
 
 		if (why.length) {

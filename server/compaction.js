@@ -1,5 +1,5 @@
 import { HANDOVER_TURNS, askMonitor as askFabledMonitor, handoverFor, repoStateOf, usageWords } from './fabled';
-import { readBeforeCompacting, sessionDecisions } from './decisions';
+import { readTurnsNow, sessionDecisions } from './decisions';
 import { settledIn, settledSoFar } from './keepGoing';
 import { fabledOn, monitorOf } from './keepWarm';
 import { runningSession } from './sessions/running';
@@ -12,7 +12,7 @@ const sessionDeps = {
 	sessionOf: runningSession,
 	turnsOf: (sessionId, cwd) => sessionTurns(sessionId, cwd),
 	decisionsOf: (sessionId, cwd) => sessionDecisions(sessionId, cwd, { onlyRead: true }),
-	readFirst: (sessionId, cwd, within) => readBeforeCompacting(sessionId, cwd, { within }),
+	readFirst: (sessionId, cwd, within) => readTurnsNow(sessionId, cwd, { within }),
 };
 
 // Claude Code takes what a PreCompact hook prints as instructions for its summary, cut at this

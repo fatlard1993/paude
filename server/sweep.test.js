@@ -49,6 +49,25 @@ test('an old session with nothing left open goes; one with anything open, archiv
 	});
 });
 
+test("an old session's unread turns are read before it's judged, so it goes once they settled nothing", async () => {
+	const unread = new Set(['quiet', 'stuck']);
+	const read = [];
+	const result = await sweep({
+		sessions: [session('quiet', SWEEP_DAYS + 1), session('stuck', SWEEP_DAYS + 1), session('fresh', SWEEP_DAYS - 1)],
+		readFirst: async ({ id }) => {
+			read.push(id);
+			if (id === 'quiet') unread.delete(id);
+		},
+		openOf: async ({ id }) => ({ ...nothing, unread: unread.has(id) ? 2 : 0 }),
+		remove: async () => ({}),
+		now,
+	});
+
+	expect(read).toEqual(['quiet', 'stuck']);
+	expect(result.deleted).toEqual(['quiet']);
+	expect(result.held).toEqual({ stuck: ['2 turns not read for decisions'] });
+});
+
 test('one paude refuses to delete is not counted as deleted', async () => {
 	const result = await sweep({
 		sessions: [session('busy', SWEEP_DAYS + 1)],

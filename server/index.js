@@ -30,7 +30,7 @@ import { initLinks } from './links';
 import { initLinkDescriptions } from './linkDescriptions';
 import { initShareTitles } from './shareTitles';
 import { initArtifactDescriptions } from './artifactDescriptions';
-import { initDecisions } from './decisions';
+import { initDecisions, readTurnsNow } from './decisions';
 import { initLookBack } from './lookBack';
 import { initAttachments } from './attachments';
 import { initTrash } from './fileOperations';
@@ -50,7 +50,7 @@ import { initCabinets } from './cabinets';
 import { initSessionModels } from './sessionModels';
 import { initUsageLimits, onLimitChange } from './usageLimit';
 import { initBriefSessions } from './briefSessions';
-import { initSweep, sweep } from './sweep';
+import { initSweep, sweep, SWEEP_READ_WITHIN_MS } from './sweep';
 import { openWorkOf } from './openWork';
 import { listAllSessions } from './sessions/stored';
 import { meterOf } from './cacheMeter';
@@ -169,6 +169,11 @@ lastRun.stops.push(
 	await initSweep(options.data, async () => {
 		const result = await sweep({
 			sessions: await listAllSessions({ owner: true }),
+			readFirst: async session => {
+				const record = await sessionRecord(session.id);
+
+				if (record) await readTurnsNow(session.id, record.cwd, { within: SWEEP_READ_WITHIN_MS });
+			},
 			openOf: async session => {
 				const record = await sessionRecord(session.id);
 
