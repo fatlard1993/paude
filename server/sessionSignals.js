@@ -25,12 +25,17 @@ const add = (counts, key, by = 1) => {
 
 const HEREDOC_BODY = /<<-?\s*['"]?(\w+)['"]?([^\n]*)\n[\s\S]*?\n\s*\1(?=\n|$)/g;
 const QUOTED = /'[^']*'|"(?:\\.|[^"\\])*"/g;
-// The shell's words that come before a command, and those that stand where one would but aren't one
-const BEFORE_COMMAND = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{']);
-const NOT_COMMANDS = new Set(['cd', 'for', 'case', 'done', 'fi', 'esac', '}']);
+// The shell's words that come before a command (`command git` runs git; `command -v git` runs nothing), and those that
+// stand where one would but aren't one: its syntax and its builtins, which run no program
+const BEFORE_COMMAND = new Set(['do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{', 'command']);
+const NOT_COMMANDS = new Set([
+	...['cd', 'for', 'case', 'done', 'fi', 'esac', '}'],
+	...['export', 'source', '.', 'set', 'unset', 'local', 'declare', 'typeset', 'readonly', 'eval', 'alias', 'unalias'],
+	...['break', 'continue', 'return', 'exit', 'shift', 'read', 'trap', 'umask', 'ulimit', 'shopt', 'setopt', 'let'],
+]);
 
 // Programs that run another named after them, which is counted too: `timeout 5 bun test` runs bun
-const WRAPPERS = new Set(['timeout', 'time', 'sudo', 'nice', 'env', 'nohup', 'exec', 'command']);
+const WRAPPERS = new Set(['timeout', 'time', 'sudo', 'nice', 'env', 'nohup', 'exec']);
 // A wrapper's own arguments: its flags, a duration or count, a VAR=value
 const WRAPPER_ARGUMENT = /^(-|\d+[smhd]?$|\w+=)/;
 const PROGRAM = /^[\w.~/][\w./~-]*$/;

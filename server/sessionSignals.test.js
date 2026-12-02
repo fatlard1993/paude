@@ -35,6 +35,11 @@ test('a line continued, a $(...) or `...`, and a wrapper count as the programs t
 		'sudo',
 		'systemctl',
 	]);
+	expect(
+		programsOf(
+			'export A=1; source ~/.zshrc && . ./env.sh; set -e; while read l; do break; done; command -v rg; command git status',
+		),
+	).toEqual(['git']);
 });
 
 test("a session's signals: what it reached for, where hooks pushed back, what it weighed, never what was said", () => {
