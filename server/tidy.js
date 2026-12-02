@@ -48,7 +48,7 @@ const HOW = [
 	'3. Bring me one list, in four groups, a line each with the reason:',
 	'   - Done: nothing left open, safe to delete.',
 	'   - Close: what is left is small. Offer the way across that fits it: do it here when it needs no context (a push, a stash dropped); hand it back to its own session with `paude ask <id> -- "<what to do>"` when it needs that conversation (finishing a commit, writing a decision into the commit it shaped, answering what it found); or, for a question it put to me, quote the question so I can answer it in my reply.',
-	'   - Bigger: real work remains. Offer to write it down where it will be found (a GitHub issue, drafted here for me to approve before it is filed; or the project\'s own notes or backlog, committed) or to start a session for it with `paude start`; once it is carried somewhere, the session can go.',
+	"   - Bigger: real work remains. Offer to write it down where it will be found (a GitHub issue, drafted here for me to approve before it is filed; or the project's own notes or backlog, committed) or to start a session for it with `paude start`; once it is carried somewhere, the session can go.",
 	'   - Stays: still in use, or worth keeping as it is.',
 	'   Then wait for my answer.',
 	'4. Carry out what I agree to, then delete what is settled. A session with open items goes only once each is done, carried somewhere, or one I said to drop. `paude delete <id>...` ends a session and deletes it for good (its transcript, notes and shares), keeping a record of what it left open; a worktree paude made goes with its last session when it has no uncommitted changes. Other worktrees and branches: remove them with git, once I agree.',
@@ -114,4 +114,28 @@ export const tidyShipBrief = ({ machine, projects, open, lookBack }) => {
 		'',
 		'Go over them a project at a time if that helps, but bring the list for all of them at once, grouped by project.',
 	].join('\n');
+};
+
+const tidies = new Map();
+const starting = new Map();
+
+// One tidy-up of a scope (the ship, or one project) at a time: asked again while one is starting, or while the one it
+// started still runs, the answer is that one's id rather than another tidy-up deleting beside it
+export const tidyOnce = (scope, start, { isRunning }) => {
+	const running = tidies.get(scope);
+
+	if (running && isRunning(running)) return Promise.resolve(running);
+	if (!starting.has(scope))
+		starting.set(
+			scope,
+			start()
+				.then(id => {
+					tidies.set(scope, id);
+
+					return id;
+				})
+				.finally(() => starting.delete(scope)),
+		);
+
+	return starting.get(scope);
 };

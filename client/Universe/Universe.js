@@ -1820,7 +1820,21 @@ export default class Universe extends View {
 	async tidy(engine, project, { open = true } = {}) {
 		const url = engine.key === LOCAL ? null : engine.key;
 		const local = () => (project ? tidyProject(project) : tidyMachine());
-		const { body, response } = await (url ? tidyRemote(url, project) : local());
+		// Its server reads what every session left open before it answers, which takes a while: asked again meanwhile,
+		// it's already on its way
+		const scope = `${engine.key} ${project ?? ''}`;
+
+		this.tidiesStarting ??= new Set();
+		if (this.tidiesStarting.has(scope)) return;
+		this.tidiesStarting.add(scope);
+		new Notify({
+			intent: 'info',
+			content: `Starting a tidy-up on ${engine.name}: reading what each session left open.`,
+		});
+
+		const { body, response } = await (url ? tidyRemote(url, project) : local()).finally(() =>
+			this.tidiesStarting.delete(scope),
+		);
 
 		if (!response?.ok)
 			return new Notify({

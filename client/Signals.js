@@ -226,7 +226,11 @@ export default class Signals extends View {
 	}
 
 	async tidy() {
-		const { body, response } = await tidyMachine();
+		if (this.tidying) return;
+		this.tidying = true;
+		new Notify({ intent: 'info', content: 'Starting the tidy-up: reading what each session left open.' });
+
+		const { body, response } = await tidyMachine().finally(() => (this.tidying = false));
 
 		if (!response?.ok)
 			return new Notify({

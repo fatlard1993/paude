@@ -63,7 +63,7 @@ import { hubLink } from '../motherHub';
 import { SpeechError, hear, readAloud } from '../speech';
 import { askingAsWritten } from '../sessions/askedQuestion';
 import { runTask } from '../tasks';
-import { LISTED, SHIP_LISTED, tidyBrief, tidyShipBrief } from '../tidy';
+import { LISTED, SHIP_LISTED, tidyBrief, tidyOnce, tidyShipBrief } from '../tidy';
 import { anyOpen, openCounts, openWorkOf } from '../openWork';
 import { noteTidy } from '../sessionSignals';
 import { signalsSummary, tidyLookBack } from '../signalsSummary';
@@ -1098,19 +1098,27 @@ const sessionsRoutes = async (request, server) => {
 
 		if (!(await isFolder(cwd))) return new Response('Unknown project', { status: 404 });
 
-		const sessions = await listProjectSessions(cwd, identity);
-		const open = await openWorkFor(sessions.slice(0, LISTED));
-		const brief = tidyBrief({
-			project: match.project,
-			cwd,
-			sessions,
-			checkouts: await checkoutsOf(cwd, runningFolders()),
-			open,
-			lookBack: tidyLookBack(await signalsSummary()),
-		});
-		const id = await startWith(cwd, brief, { mode: 'brief', identity, project: match.project });
+		const id = await tidyOnce(
+			`project ${match.project}`,
+			async () => {
+				const sessions = await listProjectSessions(cwd, identity);
+				const open = await openWorkFor(sessions.slice(0, LISTED));
+				const brief = tidyBrief({
+					project: match.project,
+					cwd,
+					sessions,
+					checkouts: await checkoutsOf(cwd, runningFolders()),
+					open,
+					lookBack: tidyLookBack(await signalsSummary()),
+				});
+				const started = await startWith(cwd, brief, { mode: 'brief', identity, project: match.project });
 
-		await noteTidy(tidyRun(id, [match.project], sessions, open)).catch(() => {});
+				await noteTidy(tidyRun(started, [match.project], sessions, open)).catch(() => {});
+
+				return started;
+			},
+			{ isRunning: id => Boolean(runningSession(id)) },
+		);
 
 		return Response.json({ id });
 	}
@@ -1120,41 +1128,49 @@ const sessionsRoutes = async (request, server) => {
 	if (requestMatch('POST', '/api/tidy', request)) {
 		if (!identity.owner) return new Response('Only the owner tidies the ship', { status: 403 });
 
-		const sessions = await listAllSessions(identity);
-		const projects = (
-			await Promise.all(
-				(await listProjects()).map(async project => {
-					const cwd = projectPath(project);
+		const id = await tidyOnce(
+			'ship',
+			async () => {
+				const sessions = await listAllSessions(identity);
+				const projects = (
+					await Promise.all(
+						(await listProjects()).map(async project => {
+							const cwd = projectPath(project);
 
-					return (
-						(await isFolder(cwd)) && {
-							project,
-							cwd,
-							sessions: sessions.filter(session => session.project === project),
-							checkouts: await checkoutsOf(cwd, runningFolders()),
-						}
-					);
-				}),
-			)
-		).filter(Boolean);
-		const listed = projects.flatMap(project => project.sessions.slice(0, SHIP_LISTED));
-		const open = await openWorkFor(listed);
-		const brief = tidyShipBrief({
-			machine: await serverName(),
-			projects,
-			open,
-			lookBack: tidyLookBack(await signalsSummary()),
-		});
-		const id = await startWith(os.homedir(), brief, { mode: 'brief', identity, project: null });
+							return (
+								(await isFolder(cwd)) && {
+									project,
+									cwd,
+									sessions: sessions.filter(session => session.project === project),
+									checkouts: await checkoutsOf(cwd, runningFolders()),
+								}
+							);
+						}),
+					)
+				).filter(Boolean);
+				const listed = projects.flatMap(project => project.sessions.slice(0, SHIP_LISTED));
+				const open = await openWorkFor(listed);
+				const brief = tidyShipBrief({
+					machine: await serverName(),
+					projects,
+					open,
+					lookBack: tidyLookBack(await signalsSummary()),
+				});
+				const started = await startWith(os.homedir(), brief, { mode: 'brief', identity, project: null });
 
-		await noteTidy(
-			tidyRun(
-				id,
-				projects.map(({ project }) => project),
-				projects.flatMap(project => project.sessions),
-				open,
-			),
-		).catch(() => {});
+				await noteTidy(
+					tidyRun(
+						started,
+						projects.map(({ project }) => project),
+						projects.flatMap(project => project.sessions),
+						open,
+					),
+				).catch(() => {});
+
+				return started;
+			},
+			{ isRunning: id => Boolean(runningSession(id)) },
+		);
 
 		return Response.json({ id });
 	}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { LISTED, SHIP_LISTED, tidyBrief, tidyShipBrief } from './tidy';
+import { LISTED, SHIP_LISTED, tidyBrief, tidyOnce, tidyShipBrief } from './tidy';
 
 const session = (id, more = {}) => ({
 	id,
@@ -124,5 +124,42 @@ describe('tidyShipBrief', () => {
 		expect(brief).toContain(`- s${SHIP_LISTED - 1} `);
 		expect(brief).not.toContain(`- s${SHIP_LISTED} `);
 		expect(brief).toContain('(and 2 older, not listed');
+	});
+});
+
+describe('one tidy-up of a scope at a time', () => {
+	test('asked again while one starts, the same one is answered', async () => {
+		let started = 0;
+		let finish;
+		const start = () => {
+			started += 1;
+
+			return new Promise(resolve => (finish = resolve));
+		};
+		const asks = [1, 2, 3].map(() => tidyOnce('starting scope', start, { isRunning: () => true }));
+
+		finish('t1');
+		expect(await Promise.all(asks)).toEqual(['t1', 't1', 't1']);
+		expect(started).toBe(1);
+	});
+
+	test('asked again while it runs, it is answered; once it has ended, a new one starts', async () => {
+		const running = new Set(['t1']);
+		const ids = ['t1', 't2'];
+		const start = async () => ids.shift();
+		const isRunning = id => running.has(id);
+
+		expect(await tidyOnce('running scope', start, { isRunning })).toBe('t1');
+		expect(await tidyOnce('running scope', start, { isRunning })).toBe('t1');
+		expect(await tidyOnce('other scope', async () => 'o1', { isRunning })).toBe('o1');
+		running.delete('t1');
+		expect(await tidyOnce('running scope', start, { isRunning })).toBe('t2');
+	});
+
+	test('one that fails to start leaves the scope free to try again', async () => {
+		await expect(
+			tidyOnce('failing scope', async () => Promise.reject(new Error('no')), { isRunning: () => true }),
+		).rejects.toThrow('no');
+		expect(await tidyOnce('failing scope', async () => 'f2', { isRunning: () => true })).toBe('f2');
 	});
 });
