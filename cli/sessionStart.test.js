@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { parseAsk, parseStart, readAnswers } from './sessionStart';
+import { parseAsk, parseStart, readAnswers, shown } from './sessionStart';
 
 test("paude start's words are the prompt, its options where and how, and -- ends the options", () => {
 	expect(parseStart(['write', 'the', 'notes'])).toEqual({ prompt: 'write the notes' });
@@ -34,4 +34,23 @@ test('paude ask names the session first, then the words, or none for stdin', () 
 	expect(parseAsk(['abc', '--', '--force', 'it'])).toEqual({ to: 'abc', prompt: '--force it' });
 	expect(parseAsk(['abc'])).toEqual({ to: 'abc', prompt: null });
 	expect(parseAsk([]).error).toBeDefined();
+});
+
+test('a session on another paude shows as <paude>:<id>, as paude ask takes it, and one not reached says why', () => {
+	const there = { id: 'abc', title: 'Area mod', project: 'minecraft', status: 'working', server: 'vps' };
+
+	expect(shown({ ...there, page: 'https://vps.example/#/sessions/abc', transcript: '/home/x/abc.jsonl' })).toBe(
+		[
+			'Area mod (vps:abc) in minecraft on vps, working',
+			'  page:       https://vps.example/#/sessions/abc',
+			'  transcript: /home/x/abc.jsonl on vps',
+		].join('\n'),
+	);
+	expect(shown({ ...there, unreachable: 'not answering' })).toBe(
+		'Area mod (vps:abc) in minecraft on vps, not known now: not answering',
+	);
+	expect(shown({ id: 'abc', server: 'vps', gone: true })).toBe('vps:abc, deleted since');
+	expect(shown({ id: 'def', title: 'Notes', project: 'shop', status: 'ready', page: 'p', transcript: null })).toBe(
+		['Notes (def) in shop, ready', '  page:       p', '  transcript: none yet'].join('\n'),
+	);
 });

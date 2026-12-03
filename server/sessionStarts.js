@@ -15,12 +15,19 @@ export const startToken = (secret, sessionId) =>
 	createHmac('sha256', secret).update(`start\n${sessionId}`).digest('base64url').slice(0, 32);
 
 let file;
-// { [new session]: { from, fromTitle, fromProject, by, at } }
+// { [new session]: { from, fromTitle, fromProject, by, at, fromServer } }, fromServer ({ id, name, page }) for one
+// started from a session on another paude
 let lineage = {};
+let elsewhereFile;
+// { [session]: [{ id, server, name, at }] }: the sessions it started on other paudes, at the address this machine
+// reaches each by (server) and the name it went by then. Kept apart from lineage: those ids belong to the other paude.
+let elsewhere = {};
 
 export const initSessionStarts = async dataDir => {
 	file = path.join(dataDir, 'session-starts.json');
+	elsewhereFile = path.join(dataDir, 'session-starts-elsewhere.json');
 	lineage = await readJsonFile(file, {});
+	elsewhere = await readJsonFile(elsewhereFile, {});
 };
 
 export const startedFrom = id => lineage[id] ?? null;
@@ -30,14 +37,25 @@ export const startedBy = id =>
 		.filter(([, started]) => started.from === id)
 		.map(([started, { at }]) => ({ id: started, at }));
 
-export const recordStart = async (id, { from, fromTitle, fromProject, by }) => {
-	lineage[id] = { from, fromTitle, fromProject, by, at: new Date().toISOString() };
+export const recordStart = async (id, { from, fromTitle, fromProject, by, fromServer }) => {
+	lineage[id] = { from, fromTitle, fromProject, by, ...(fromServer && { fromServer }), at: new Date().toISOString() };
 	await writeJsonFile(file, () => lineage);
+};
+
+export const startedElsewhere = id => elsewhere[id] ?? [];
+
+export const recordStartElsewhere = async (from, { id, server, name }) => {
+	(elsewhere[from] ??= []).push({ id, server, name, at: new Date().toISOString() });
+	await writeJsonFile(elsewhereFile, () => elsewhere);
 };
 
 // Deleted, a session is no one's to find: its own line goes, and the lines of those it started keep its id, which
 // then finds nothing
 export const forgetStart = async id => {
+	if (elsewhere[id]) {
+		delete elsewhere[id];
+		await writeJsonFile(elsewhereFile, () => elsewhere);
+	}
 	if (!lineage[id]) return;
 	delete lineage[id];
 	await writeJsonFile(file, () => lineage);
@@ -49,15 +67,17 @@ export const originPrompt = id => {
 
 	if (!started) return '';
 
+	const there = started.fromServer ? ` on the paude ${started.fromServer.name}` : '';
+
 	return [
-		`This session was started from another paude session, at that session's request: "${started.fromTitle || 'untitled'}" (${started.from}, in ${started.fromProject}), on ${started.by}'s yes there.`,
+		`This session was started from another paude session, at that session's request: "${started.fromTitle || 'untitled'}" (${started.from}, in ${started.fromProject}${there}), on ${started.by}'s yes there.`,
 		'`paude lineage` shows that session and any this one starts: their status, their transcripts to read, and their pages. What the other needs to know goes in the work itself (a commit, a file, the reply here), where it can be read; `paude ask <id>` sends one a prompt, on a yes from the people here.',
 	].join(' ');
 };
 
 // What a session sent another is typed into it as, saying where it came from
-export const sentPrompt = ({ fromTitle, from, by, prompt }) =>
-	`From the paude session "${fromTitle || 'untitled'}" (${from}), sent on ${by}'s yes there:\n\n${prompt}`;
+export const sentPrompt = ({ fromTitle, from, fromServer, by, prompt }) =>
+	`From the paude session "${fromTitle || 'untitled'}" (${from}${fromServer ? `, on the paude ${fromServer}` : ''}), sent on ${by}'s yes there:\n\n${prompt}`;
 
 export const ANSWERS = { yes: '1', no: '2' };
 
@@ -67,25 +87,28 @@ const pending = new Map();
 const askingOf = request => (request.ask ? askingToSend(request) : askingToStart(request));
 
 // Sending a prompt to a session that already is: its words shown, and which session they go to
-const askingToSend = ({ ask, title, prompt }) => ({
+const askingToSend = ({ ask, title, prompt, remote }) => ({
 	paude: 'ask',
 	title: 'paude',
-	details: [`To "${title || 'untitled'}" (${ask}):`, ...prompt.split('\n').slice(0, 12)],
-	question: `Send this to "${title || 'untitled'}", as this session asks?`,
+	details: [
+		`To "${title || 'untitled'}" (${ask})${remote ? ` on ${remote.name}` : ''}:`,
+		...prompt.split('\n').slice(0, 12),
+	],
+	question: `Send this to "${title || 'untitled'}"${remote ? ` on ${remote.name}` : ''}, as this session asks?`,
 	options: [
 		{ key: ANSWERS.yes, label: 'Yes, send it', detail: '' },
 		{ key: ANSWERS.no, label: "No, don't", detail: '' },
 	],
 });
 
-const askingToStart = ({ project, prompt, worktree, model }) => ({
+const askingToStart = ({ project, prompt, worktree, model, remote }) => ({
 	paude: 'start',
 	title: 'paude',
 	details: [
-		`In ${project}${worktree ? `, in a new worktree, ${worktree}` : ''}${model ? `, on ${model}` : ''}:`,
+		`In ${project}${remote ? ` on ${remote.name}` : ''}${worktree ? `, in a new worktree, ${worktree}` : ''}${model ? `, on ${model}` : ''}:`,
 		...prompt.split('\n').slice(0, 12),
 	],
-	question: `Start a new session in ${project}, as this session asks?`,
+	question: `Start a new session in ${project}${remote ? ` on ${remote.name}` : ''}, as this session asks?`,
 	options: [
 		{ key: ANSWERS.yes, label: 'Yes, start it', detail: '' },
 		{ key: ANSWERS.no, label: "No, don't", detail: '' },

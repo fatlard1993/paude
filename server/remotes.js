@@ -174,3 +174,83 @@ export const remoteArcade = async (url, body) => {
 		signal: AbortSignal.timeout(ARCADE_TIMEOUT_MS),
 	});
 };
+
+const NAMING_TIMEOUT_MS = 5000;
+
+// Each login with what its server says of itself: { server, name, serverId }, or { server, name, error } for one that
+// didn't answer (named by its alias, else its host)
+const namedRemotes = () =>
+	remoteServers().then(servers =>
+		Promise.all(
+			servers.map(async server => {
+				const host = new URL(server.url).host;
+
+				try {
+					const { serverId, name } = await serverApi(server, '/api/auth', {
+						signal: AbortSignal.timeout(NAMING_TIMEOUT_MS),
+					});
+
+					return { server, name: server.alias ?? name ?? host, serverId };
+				} catch (error) {
+					return {
+						server,
+						name: server.alias ?? host,
+						error:
+							(error.name === 'TimeoutError' && 'not answering') ||
+							(error instanceof SyntaxError && 'it answered, but not as a paude') ||
+							error.message,
+					};
+				}
+			}),
+		),
+	);
+
+// What a login can be named by, as `paude update` matches them: its own name here, the name its server gives itself,
+// its address, host or hostname, case aside
+const callsOf = ({ server, name }) =>
+	[server.alias, name, server.url, new URL(server.url).host, new URL(server.url).hostname]
+		.filter(Boolean)
+		.map(call => call.toLowerCase());
+
+// The other paude this machine is logged into that goes by that name: { server, name }, or { refused } saying why
+// there's none
+export const remoteNamed = async given => {
+	const wanted = given.toLowerCase();
+	const aliased = (await remoteServers()).find(server => server.alias?.toLowerCase() === wanted);
+
+	if (aliased) return { server: aliased, name: aliased.alias };
+
+	const named = await namedRemotes();
+	const found = named.find(remote => callsOf(remote).includes(wanted));
+
+	if (found?.error) return { refused: `${given} (${found.server.url}) can't be reached: ${found.error}` };
+	if (found) return { server: found.server, name: found.name };
+
+	const unreached = named.filter(remote => remote.error).map(remote => `${remote.server.url} (${remote.error})`);
+	const known = named.filter(remote => !remote.error).map(remote => remote.name);
+
+	return {
+		refused: [
+			`This machine isn't logged into a paude called ${given}.`,
+			known.length ? `It's logged into ${known.join(', ')}.` : "It isn't logged into any other paude.",
+			unreached.length ? `It couldn't reach ${unreached.join(', ')} to learn its name.` : '',
+			'`paude login <url>` on this machine logs into another.',
+		]
+			.filter(Boolean)
+			.join(' '),
+	};
+};
+
+// The login, if this machine has one, to the paude with that id: { server, name }, or null
+export const remoteWithId = async serverId =>
+	(await namedRemotes()).find(remote => !remote.error && remote.serverId === serverId) ?? null;
+
+// A call to another paude on this machine's login there, its answer whatever it is: the caller tells a refusal from a
+// server too old to have the route. Throws only when nothing answers.
+export const remoteCall = (server, route, init = {}) =>
+	fetch(`${server.url}${route}`, {
+		...init,
+		tls: trustedCertificates(),
+		signal: init.signal ?? AbortSignal.timeout(NAMING_TIMEOUT_MS),
+		headers: { authorization: `Bearer ${server.token}`, 'content-type': 'application/json', ...init.headers },
+	});

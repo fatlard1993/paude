@@ -8,7 +8,7 @@ import { cancelAsk, initClaudeInbox, waitingMessages, waitingToAsk } from '../cl
 import { initAttachments } from '../attachments';
 import { initTrash } from '../fileOperations';
 import { initArchive, isArchived } from '../archive';
-import { createInvite, createToken, initAuth } from '../auth';
+import { createInvite, createToken, initAuth, initServerId } from '../auth';
 import { hookSecret, setHookAddress } from '../hookSettings';
 import { initNames } from '../names';
 import { initNotes } from '../notes';
@@ -22,7 +22,7 @@ import { arcadeModeOf, setArcadeMode } from '../arcadeMode';
 import { MODEL_NAMES } from '../../shared/models';
 import { initSessionStarts, originPrompt, startToken } from '../sessionStarts';
 import { readAnswers } from '../../cli/sessionStart';
-import { saveToken } from '../../shared/credentials';
+import { forget, saveToken } from '../../shared/credentials';
 import { readProgress } from '../../shared/progress';
 import app from '../server';
 
@@ -63,6 +63,7 @@ beforeAll(async () => {
 	await initArchive(data);
 	await initShares(data);
 	await initSessionStarts(data);
+	await initServerId(data);
 	setHookAddress({ host: '127.0.0.1', port: 1 });
 	setClaudePath(FAKE_CLAUDE);
 
@@ -606,7 +607,7 @@ test('a session asks to start another at its own address, its people are asked, 
 	await stopSession(started.id);
 });
 
-test("a session asks to send another a prompt, its people are asked, and a yes types it in there, saying who sent it", async () => {
+test('a session asks to send another a prompt, its people are asked, and a yes types it in there, saying who sent it', async () => {
 	const at = `/api/session-starts/${session.id}/${startToken(hookSecret, session.id)}`;
 	const ask = body =>
 		fetch(`${server.url}${at.slice(1)}`, {
@@ -652,6 +653,129 @@ test("a session asks to send another a prompt, its people are asked, and a yes t
 	expect(sent.prompt).toContain(`(${session.id}), sent on`);
 	expect(sent.prompt).toEndWith('\n\npush what you left unpushed');
 	await cancelAsk(other.id, waitingMessages(other.id)[0].id);
+});
+
+test("a session starts one in a project on another paude, and sends it a prompt, on this paude's login there", async () => {
+	const at = `/api/session-starts/${session.id}/${startToken(hookSecret, session.id)}`;
+	const ask = body =>
+		fetch(`${server.url}${at.slice(1)}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(body),
+		});
+	const sayYes = async () => {
+		await Bun.sleep(50);
+
+		const { asking } = await (await call(`/api/sessions/${session.id}/asking`, { token: tokens.owner })).json();
+
+		expect(
+			(
+				await call(`/api/sessions/${session.id}/answer`, {
+					token: tokens.owner,
+					method: 'POST',
+					body: { question: asking.question, key: '1' },
+				})
+			).status,
+		).toBe(204);
+
+		return asking;
+	};
+	const lastOf = async answers => {
+		let last;
+
+		for await (const line of answers) last = line;
+
+		return last;
+	};
+	// The other paude is this one, reached on a login of its own by the name far: both ends of it at once
+	const here = server.url.href.replace(/\/$/, '');
+	// One too old to know the route answers with its page, as an old paude does
+	const old = Bun.serve({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch: () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }),
+	});
+	const oldUrl = `http://127.0.0.1:${old.port}`;
+	const goneUrl = 'http://127.0.0.1:1';
+
+	await initClaudeInbox(path.join(base, 'data'));
+	await saveToken(here, tokens.owner, 'far', { makeDefault: false });
+	await saveToken(oldUrl, 'old-token', 'old', { makeDefault: false });
+	await saveToken(goneUrl, 'gone-token', 'gone', { makeDefault: false });
+
+	try {
+		// The route there is its owner's alone
+		expect((await call('/api/session-starts/forwarded', { method: 'POST', body: { check: true } })).status).toBe(401);
+		expect(
+			(await call('/api/session-starts/forwarded', { token: tokens.comment, method: 'POST', body: { check: true } }))
+				.status,
+		).toBe(403);
+
+		// Refused before anyone here is asked: no login by that name, one that can't be reached, one too old, no such
+		// project there
+		const refused = async project => {
+			const response = await ask({ prompt: 'go', project });
+
+			expect(response.status).toBe(400);
+
+			return response.text();
+		};
+
+		expect(await refused('nowhere:app')).toContain("isn't logged into a paude called nowhere");
+		expect(await refused('gone:app')).toContain("gone (http://127.0.0.1:1) can't be reached");
+		expect(await refused('old:app')).toContain("old's paude is too old");
+		expect(await refused('far:attic')).toBe('On far: No project here is called attic');
+		// Named by its address too, case aside
+		expect(await refused(`${here.toUpperCase()}:attic`)).toBe('On far: No project here is called attic');
+
+		// Asked here as any start is, and started there as its owner's
+		const answers = readAnswers((await ask({ prompt: 'build the area mod', project: 'far:app' })).body);
+
+		expect((await answers.next()).value).toEqual({ asked: true });
+
+		const asking = await sayYes();
+
+		expect(asking.question).toBe('Start a new session in app on far, as this session asks?');
+		expect(asking.details[0]).toBe('In app on far:');
+
+		const { started, by } = await lastOf(answers);
+
+		expect(by).toEqual(expect.any(String));
+		expect(started).toMatchObject({ server: 'far', project: 'app', page: `${here}/#/sessions/${started.id}` });
+		expect(originPrompt(started.id)).toContain(`(${session.id}, in app on the paude `);
+
+		// Each side finds the other, across the two
+		const lineage = async id =>
+			(await fetch(`${server.url}api/session-starts/${id}/${startToken(hookSecret, id)}`)).json();
+
+		expect((await lineage(session.id)).started).toContainEqual(
+			expect.objectContaining({ id: started.id, server: 'far', project: 'app' }),
+		);
+		expect((await lineage(started.id)).from).toMatchObject({
+			id: session.id,
+			server: 'far',
+			by,
+			status: expect.any(String),
+		});
+
+		// A prompt sent to it there, named <paude>:<id>, says where it came from
+		const sending = readAnswers((await ask({ ask: `far:${started.id}`, prompt: 'and test it' })).body);
+
+		await sending.next();
+		expect((await sayYes()).question).toContain('on far, as this session asks?');
+		expect((await lastOf(sending)).sent).toMatchObject({ id: started.id, server: 'far' });
+
+		const [sent] = waitingMessages(started.id);
+
+		expect(sent.prompt).toContain(`(${session.id}, on the paude `);
+		expect(sent.prompt).toEndWith('\n\nand test it');
+		expect((await ask({ ask: 'far:nobody', prompt: 'hello' })).status).toBe(400);
+		await cancelAsk(started.id, sent.id);
+		await stopSession(started.id);
+	} finally {
+		old.stop(true);
+		for (const url of [here, oldUrl, goneUrl]) await forget(url);
+	}
 });
 
 test('moving, deleting, restoring and uploading take the typing role; a download is the file to save', async () => {
@@ -940,9 +1064,7 @@ test('a session in use is only deleted when forced', async () => {
 	await setStatus(busy.id, 'working');
 	expect((await call(`/api/sessions/${busy.id}`, { token: tokens.owner, method: 'DELETE' })).status).toBe(409);
 	expect(allRunning().some(running => running.id === busy.id)).toBe(true);
-	expect(
-		(await call(`/api/sessions/${busy.id}?force=1`, { token: tokens.owner, method: 'DELETE' })).status,
-	).toBe(204);
+	expect((await call(`/api/sessions/${busy.id}?force=1`, { token: tokens.owner, method: 'DELETE' })).status).toBe(204);
 });
 
 test('a deleted session leaves nothing keyed by it behind', async () => {

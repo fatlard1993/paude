@@ -1,18 +1,23 @@
+import { readAnswers } from '../shared/answerLines';
+
 // A session starting another, from inside it: `paude start` asks paude at the address the session was given
 // ($PAUDE_START), which asks the people in the session first; `paude lineage` finds the sessions it came from and
 // started. Neither takes a login: the address names the session and carries its own token.
 
-export const START_USAGE = `paude start [--project <name>] [--worktree <name>] [--model <model>] [--] <prompt...>
+export const START_USAGE = `paude start [--project [<paude>:]<name>] [--worktree <name>] [--model <model>] [--] <prompt...>
   From inside a paude session: start a new session with that prompt, in this session's project or the one named,
-  once someone in this session says yes on paude's page. Waits for the answer (up to as long as it takes; give the
-  command a long timeout). With no prompt words, the prompt is read from stdin.
-paude ask <session-id> [--] <prompt...>
+  once someone in this session says yes on paude's page. <paude>:<name> is a project on another paude this machine is
+  logged into (by its login's name, the name it gives itself, or its address): this paude starts it there, on its own
+  login, as that paude's owner's. Waits for the answer (up to as long as it takes; give the command a long timeout).
+  With no prompt words, the prompt is read from stdin.
+paude ask [<paude>:]<session-id> [--] <prompt...>
   From inside a paude session: send that prompt to another session paude has (opened if it's stopped, typed in when its
   turn ends if it's working), once someone in this session says yes on paude's page. It is told which session sent it.
-  Waits for the answer, as paude start does. With no prompt words, the prompt is read from stdin.
+  A session on another paude is named <paude>:<id>, or by its id alone when this session started it or was started
+  from it. Waits for the answer, as paude start does. With no prompt words, the prompt is read from stdin.
 paude lineage
-  From inside a paude session: the session it was started from and the sessions it started, with each one's status,
-  transcript and page.`;
+  From inside a paude session: the session it was started from and the sessions it started, on this paude or another,
+  with each one's status, transcript and page.`;
 
 const OPTIONS = { '--project': 'project', '--worktree': 'worktree', '--model': 'model' };
 
@@ -51,29 +56,31 @@ const address = () => {
 
 const failed = async response => new Error((await response.text()) || `paude answered ${response.status}`);
 
-const shown = session =>
-	[
-		`${session.title || 'New session'} (${session.id}) in ${session.project}, ${session.status}`,
+// A session on another paude goes by <paude>:<id>, as paude ask takes it
+const idOf = session => (session.server ? `${session.server}:${session.id}` : session.id);
+
+export const shown = session => {
+	if (session.gone) return `${idOf(session)}, deleted since`;
+
+	const where = session.server ? ` on ${session.server}` : '';
+	const head = `${session.title || 'New session'} (${idOf(session)}) in ${session.project || 'no project'}${where}`;
+
+	if (session.unreachable)
+		return [
+			`${head}, not known now: ${session.unreachable}`,
+			...(session.page ? [`  page:       ${session.page}`] : []),
+		].join('\n');
+
+	return [
+		`${head}, ${session.status}`,
 		`  page:       ${session.page}`,
-		`  transcript: ${session.transcript ?? 'none yet'}`,
+		`  transcript: ${session.transcript ? `${session.transcript}${where}` : 'none yet'}`,
 	].join('\n');
+};
 
 // What paude streams back, line by line: { asked }, { waiting }, { output }, then { started, by }, { declined, by } or
 // { error }
-export const readAnswers = async function* (body) {
-	const decoder = new TextDecoder();
-	let buffered = '';
-
-	for await (const chunk of body) {
-		buffered += decoder.decode(chunk, { stream: true });
-
-		const lines = buffered.split('\n');
-
-		buffered = lines.pop();
-		for (const line of lines) if (line.trim()) yield JSON.parse(line);
-	}
-	if (buffered.trim()) yield JSON.parse(buffered);
-};
+export { readAnswers };
 
 export const startFromSession = async args => {
 	const parsed = parseStart(args);
@@ -122,13 +129,11 @@ export const lineage = async () => {
 
 	console.log(
 		from
-			? `Started from, on ${from.by}'s yes:\n${from.gone ? `${from.id}, deleted since` : shown(from)}`
+			? `Started from, on ${from.by}'s yes:\n${shown(from)}`
 			: 'Started from: no other session (it was started by hand).',
 	);
 	console.log(
-		started.length
-			? `\nStarted from here:\n${started.map(session => (session.gone ? `${session.id}, deleted since` : shown(session))).join('\n')}`
-			: '\nStarted from here: none yet.',
+		started.length ? `\nStarted from here:\n${started.map(shown).join('\n')}` : '\nStarted from here: none yet.',
 	);
 };
 
