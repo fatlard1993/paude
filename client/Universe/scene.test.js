@@ -4282,13 +4282,19 @@ test("a dense screen's frame fills what it's given to within a device pixel an a
 	expect(made.zoomUnder(3)).toBe(3);
 	made.ratio = 1;
 	expect(made.zoomUnder(2.9)).toBe(2);
-	// A step by hand from between whole zooms lands on the next whole one
+	// A step by hand goes by half a screen pixel, and from between them lands on the next one
 	made.ratio = 3;
 	made.resize(390, 760);
 	made.camera.zoom = 8 / 3;
 	made.zoom(2, { x: 195, y: 380 });
 	expect(made.camera.zoom).toBe(3);
+	made.zoom(2, { x: 195, y: 380 });
+	expect(made.camera.zoom).toBe(3.5);
+	made.zoom(0.5, { x: 195, y: 380 });
+	expect(made.camera.zoom).toBe(3);
 	made.camera.zoom = 5 / 3;
+	made.zoom(0.5, { x: 195, y: 380 });
+	expect(made.camera.zoom).toBe(1.5);
 	made.zoom(0.5, { x: 195, y: 380 });
 	expect(made.camera.zoom).toBe(1);
 });

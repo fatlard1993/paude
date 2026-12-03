@@ -227,8 +227,11 @@ const MAKE_SECONDS = 1.6;
 // How long the materializer stays charged for a prompt sent, waiting for its session to show
 const CHARGE_SECONDS = 30;
 const EASE = 4;
-// Screen pixels to an art pixel: whole steps only, so every pixel stays square
+// Screen pixels to an art pixel, from the least to the most
 export const ZOOMS = { least: 1, room: 5, most: 8 };
+// What a step by hand moves the zoom by above 1: half a screen pixel, a whole number of device pixels on a dense
+// screen, so twice as many steps as whole ones at the cost of art pixels a screen pixel uneven on a 1x one
+const ZOOM_STEP = 0.5;
 // The least the whole ship is shown at for its pixels to read; the bridge's panel folds rather than push it below
 const READABLE_ZOOM = 2;
 // What the plans station and the lounge are looked at by, apart from any project's name
@@ -1484,10 +1487,11 @@ export default class Ship {
 		return Math.max(this.leastZoom, Math.floor(fit * this.ratio + 1e-9) / this.ratio);
 	}
 
-	// A step in or out, keeping what's under the pointer there: to the next whole zoom, or under 1, by a device pixel
+	// A step in or out, keeping what's under the pointer there: to the next half zoom, or under 1, by a device pixel
 	zoom(factor, { x, y }) {
 		const before = this.camera.zoom;
-		const ahead = factor > 1 ? Math.floor(before + 1e-9) + 1 : Math.ceil(before - 1e-9) - 1;
+		const steps = before / ZOOM_STEP;
+		const ahead = (factor > 1 ? Math.floor(steps + 1e-9) + 1 : Math.ceil(steps - 1e-9) - 1) * ZOOM_STEP;
 		const step = factor > 1 ? 1 / this.ratio : -1 / this.ratio;
 		const whole = factor > 1 ? before >= 1 : before > 1;
 		const zoom = Math.max(this.leastZoom, Math.min(ZOOMS.most, whole ? ahead : before + step));
