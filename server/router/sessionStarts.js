@@ -13,6 +13,7 @@ import { askClaude } from '../claudeInbox';
 import {
 	askToStart,
 	recordStart,
+	pageFromElsewhere,
 	recordStartElsewhere,
 	sentPrompt,
 	startToken,
@@ -479,7 +480,7 @@ const describedFrom = async from => {
 		id: from.from,
 		title: from.fromTitle,
 		project: from.fromProject,
-		page: from.fromServer.page,
+		page: pageFromElsewhere(from.fromServer.page),
 		server: from.fromServer.name,
 		by: from.by,
 		at: from.at,

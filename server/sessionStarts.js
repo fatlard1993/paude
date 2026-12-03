@@ -61,6 +61,16 @@ export const forgetStart = async id => {
 	await writeJsonFile(file, () => lineage);
 };
 
+// A page on another paude as this one can follow it: none when it's at that machine's own localhost, which leads
+// nowhere from here
+export const pageFromElsewhere = page => {
+	try {
+		return /^(localhost|127(?:\.\d+){3}|\[::1\])$/.test(new URL(page).hostname) ? null : page;
+	} catch {
+		return null;
+	}
+};
+
 // What a session started by another is told, every time Claude starts in it
 export const originPrompt = id => {
 	const started = lineage[id];
