@@ -60,7 +60,6 @@ import {
 	systemTallOf,
 	NOSE,
 	SMALL_W,
-	WATCHER_W,
 } from './plan';
 import {
 	DESK_PITCH,
@@ -326,9 +325,13 @@ const SMALL_GREY_SECONDS = 0.7;
 // Where a fabled session's monitor stands: behind its grey's seat (far enough back to be drawn behind it), just to its
 // right, in room units; and how long its pointing arm is, in art pixels
 const WATCHER_ASIDE = 1.0;
-// How far right of its grey's seat the first of its small greys sits, in room units, past the room its monitor keeps
-// (plan's WATCHER_W) when it has one
+// How far right of its grey's seat the first of its small greys sits, in room units, and how much farther past its
+// monitor when it has one: the first small screen just clear of the monitor's body
 const SMALL_GREY_ASIDE = 1.8;
+const SMALL_PAST_WATCHER = 0.3;
+// How far left of a seat someone stands before its terminal, in room units: their suit in the gap between its screen
+// and the seat before's, overlapping no more than the bezels
+export const BEFORE_SCREEN = 1.1;
 const WATCHER_BEHIND = 0.4;
 const WATCHER_REACH = 9;
 // How tall the monitor and a suited person stand, in art pixels; the monitor's footprint for what it walks behind
@@ -2326,7 +2329,7 @@ export default class Ship {
 	// Where each person aboard stands, by what their invite lets them do, all of them in the bridge's aisles where
 	// nothing hides them: the owner, the pilot, before one of the sessions whose terminal they have open (or any aboard),
 	// moving on to the next every little while; someone who may drive a session on a stool before its grey, as its co-pilot; someone who may only watch or
-	// comment before its terminal, looking in. Invites are for one session, so a guest is only ever there. One with no
+	// comment past that, looking on. None of them stands before a terminal's screen. Invites are for one session, so a guest is only ever there. One with no
 	// terminal aboard to watch waits by the nav table.
 	spotsOfPeople() {
 		const names = [...this.people.keys()].sort();
@@ -2368,7 +2371,7 @@ export default class Ship {
 						{
 							pose: 'overseer',
 							room: picked.lounging ? this.bridge : picked.room,
-							spot: { x: terminal.x - 0.6, y: standingOf(this.bridge, terminal.y) },
+							spot: { x: terminal.x - BEFORE_SCREEN, y: standingOf(this.bridge, terminal.y) },
 							facing: 1,
 						},
 					];
@@ -2421,7 +2424,7 @@ export default class Ship {
 						{
 							pose: 'overseer',
 							room: by.room,
-							spot: { x: by.seat.x - 0.6 - index * 0.4, y: standingOf(this.bridge, by.seat.y) },
+							spot: { x: by.seat.x - BEFORE_SCREEN - index * 0.4, y: standingOf(this.bridge, by.seat.y) },
 							facing: 1,
 						},
 					];
@@ -2441,7 +2444,7 @@ export default class Ship {
 						spot:
 							pose === 'copilot'
 								? { x: worker.seat.x + 0.55 + index * 0.4, y: standingOf(this.bridge, worker.seat.y) }
-								: { x: worker.seat.x - 0.05 + index * 0.45, y: standingOf(this.bridge, worker.seat.y) },
+								: { x: worker.seat.x + 0.95 + index * 0.45, y: standingOf(this.bridge, worker.seat.y) },
 					},
 				];
 			}),
@@ -5190,7 +5193,7 @@ export default class Ship {
 	smallGreyAt(worker, index) {
 		const { seat } = worker;
 
-		return { x: seat.x + SMALL_GREY_ASIDE + (seat.watched ? WATCHER_W : 0) + index * SMALL_W, y: seat.y };
+		return { x: seat.x + SMALL_GREY_ASIDE + (seat.watched ? SMALL_PAST_WATCHER : 0) + index * SMALL_W, y: seat.y };
 	}
 
 	// The small greys at their terminals beside their grey's seat, budding in a spark and going in a puff; those past

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import Ship, {
+	BEFORE_SCREEN,
 	BEHIND_CONSOLE,
 	FLOOR_LAYER,
 	OVER_LAYER,
@@ -283,10 +284,10 @@ test('a guest comes aboard by the airlock to where their role puts them by their
 	// row's screens: someone who may only comment looks in from before its terminal; someone who may drive sits by the grey
 	expect(sam.pose).toBe('tourist');
 	expect(sam.room).toBe(made.bridge);
-	expect(Math.abs(sam.y - (watched.y + 0.25))).toBeLessThan(0.01);
+	expect(Math.abs(sam.y - (watched.y + 0.4))).toBeLessThan(0.01);
 	expect(sam.y).toBeGreaterThan(watched.y + 0.2);
 	expect(ada.pose).toBe('copilot');
-	expect(Math.hypot(ada.x - (seat.x + 0.55), ada.y - (seat.y + 0.25))).toBeLessThan(0.01);
+	expect(Math.hypot(ada.x - (seat.x + 0.55), ada.y - (seat.y + 0.4))).toBeLessThan(0.01);
 	expect(made.screens).toEqual([]);
 
 	made.update(answers([]));
@@ -305,7 +306,7 @@ test('whoever is aboard when the view opens is found at their place rather than 
 	const seat = made.workers.get('here/a').seat;
 
 	expect(ada.path).toEqual([]);
-	expect(Math.hypot(ada.x - (seat.x + 0.55), ada.y - (seat.y + 0.25))).toBeLessThan(0.01);
+	expect(Math.hypot(ada.x - (seat.x + 0.55), ada.y - (seat.y + 0.4))).toBeLessThan(0.01);
 });
 
 test('a stopped session waits in the lounge, its seat at its island kept, and goes back to its desk once woken', () => {
@@ -1206,7 +1207,7 @@ test('whoever stands before an island walks to another place along its row down 
 	const { islands } = made.bridge;
 	const rowOf = seat => islands.find(({ y }) => y === seat.y);
 	const seats = [...made.workers.values()].map(({ seat }) => seat);
-	const before = seat => ({ x: seat.x - 0.6, y: standingOf(made.bridge, seat.y) });
+	const before = seat => ({ x: seat.x - BEFORE_SCREEN, y: standingOf(made.bridge, seat.y) });
 	// Behind any island's console: back from where anyone stands before it to where its screens' backs are, across its
 	// console and its end caps
 	const behind = ({ x, y }) =>
@@ -3380,7 +3381,7 @@ test('picking a grey sends the one looking over to stand before its terminal, at
 	run(made, 30);
 
 	const walker = made.walkers.get('me');
-	const before = worker => ({ x: worker.seat.x - 0.6, y: standingOf(made.bridge, worker.seat.y) });
+	const before = worker => ({ x: worker.seat.x - BEFORE_SCREEN, y: standingOf(made.bridge, worker.seat.y) });
 	const [b, c] = ['here/b', 'here/c'].map(key => made.workers.get(key));
 
 	// Picked: off to it on foot, with no answer from its paude in between
@@ -3407,7 +3408,7 @@ test('picking a grey sends the one looking over to stand before its terminal, at
 	run(made, 60);
 	expect(c.lounging).toBe(true);
 	made.selected = 'worker:here/c';
-	expect(walker.spot).toEqual({ x: c.homeSeat.x - 0.6, y: standingOf(made.bridge, c.homeSeat.y) });
+	expect(walker.spot).toEqual({ x: c.homeSeat.x - BEFORE_SCREEN, y: standingOf(made.bridge, c.homeSeat.y) });
 	expect(walker.room).toBe(made.bridge);
 
 	// Visiting another ship, whose paude doesn't list them or their terminals: the same
@@ -3421,15 +3422,15 @@ test('picking a grey sends the one looking over to stand before its terminal, at
 	const visiting = other.walkers.get('me');
 	const there = other.workers.get('there/c');
 
-	expect(visiting.spot).toEqual({ x: there.seat.x - 0.6, y: standingOf(other.bridge, there.seat.y) });
+	expect(visiting.spot).toEqual({ x: there.seat.x - BEFORE_SCREEN, y: standingOf(other.bridge, there.seat.y) });
 	// Arrived on its transporter's pad, which is what's looked at there: the grey picked still comes first
 	other.selected = null;
 	other.look('transporter');
 	other.selected = 'worker:there/c';
-	expect(visiting.spot).toEqual({ x: there.seat.x - 0.6, y: standingOf(other.bridge, there.seat.y) });
+	expect(visiting.spot).toEqual({ x: there.seat.x - BEFORE_SCREEN, y: standingOf(other.bridge, there.seat.y) });
 	run(other, 60);
 	expect(visiting.path).toEqual([]);
-	expect(visiting.x).toBe(there.seat.x - 0.6);
+	expect(visiting.x).toBe(there.seat.x - BEFORE_SCREEN);
 });
 
 test("another paude's owner with no terminal open there is this paude asking it, not someone aboard: the one looking stands once", () => {
@@ -4026,6 +4027,21 @@ test("the island keeps room for a fabled session's monitor past its seat, so it 
 	expect(fb.x - 0.85).toBeGreaterThan(spot.x + 0.25);
 	// Behind its grey
 	expect(spot.y).toBeLessThan(fa.y - 0.12);
+});
+
+test("whoever stands before a terminal stands in the gap between its screen and the seat before's, hiding neither", () => {
+	const made = shipWith([
+		answer('here', [session({}), { ...session({}), id: 'b', title: 'B', key: 'here/b' }], { projects: ['paude'] }),
+	]);
+	const [a, b] = [...made.workers.values()].map(worker => worker.seat);
+	const half = Math.floor(spriteSize('suit').w / 2);
+	const body = made.art({ x: b.x - BEFORE_SCREEN, y: b.y });
+	// Its screen's picture from fifteen art pixels left of the seat to its foot; the seat before's ends two past its own
+	const screenLeft = made.art(b).x - 15;
+	const beforeRight = made.art(a).x + 1;
+
+	expect(body.x + half).toBeLessThanOrEqual(screenLeft);
+	expect(body.x - half).toBeGreaterThanOrEqual(beforeRight - 1);
 });
 
 test("a fabled session's monitor stands beside its grey however many small terminals it has out, and they stand past it", () => {

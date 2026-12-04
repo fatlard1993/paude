@@ -510,7 +510,7 @@ export const seatOf = (bridge, key) => bridge.seats?.[key];
 // The aisle in front of the row of islands at `y` on the bridge, where whoever walks it goes
 // Where someone stands before an island, nearest `y`: just in front of its console, their head below its screens and
 // their feet above the next row's, which rise into the aisle
-export const standingOf = (bridge, y) => aisleOf(bridge, y) - 0.6;
+export const standingOf = (bridge, y) => aisleOf(bridge, y) - 0.45;
 
 // Where whoever walks a row of the bridge goes, nearest `y`: down its aisle over the conduits laid there, clear of the
 // console before them and above the next row's screens
