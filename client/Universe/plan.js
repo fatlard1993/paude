@@ -93,9 +93,10 @@ const SEAT_W = 1.5;
 // The most an island's seats run across before it's split, in world units: eight plain seats
 export const ISLAND_SEATS = 8;
 const ISLAND_SEATS_W = ISLAND_SEATS * SEAT_W;
-// A subagent's small terminal to the left of its grey's seat, as many as are shown, and the room before the first of
-// them, so the farthest one's terminal still stands within the seat's own room
-const SMALL_W = 0.8;
+// A subagent's small terminal to the right of its grey's seat (past its monitor, if it has one), as many as are shown,
+// each this far from the last, and the room before the first of them, so the farthest one's terminal still stands
+// within the seat's own room
+export const SMALL_W = 0.6;
 const SMALL_ROOM = 0.55;
 const MOST_SMALL = 4;
 // A short-lived session sits on the floor, its laptop to its left, rather than at an island: a project's on a spot of
@@ -414,9 +415,8 @@ const islandsOf = (
 					return { key: seatKey, x: start + BRIEF_SIT - 0.3, y, floor: true };
 				}
 
-				// Its own room first, then its small greys' to its right (`smalls`, how much), then its monitor's
-				const smalls = smallRoom(seatKey);
-				const at = { key: seatKey, x: along + SEAT_W / 2 - 0.3, y, ...(smalls && { smalls }) };
+				// Its own room first, then its monitor's beside it (`watched`), then its small greys' past that
+				const at = { key: seatKey, x: along + SEAT_W / 2 - 0.3, y, ...(watched[seatKey] && { watched: true }) };
 
 				along += widths[seat];
 

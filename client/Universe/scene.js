@@ -59,6 +59,8 @@ import {
 	systemFootOf,
 	systemTallOf,
 	NOSE,
+	SMALL_W,
+	WATCHER_W,
 } from './plan';
 import {
 	DESK_PITCH,
@@ -321,11 +323,11 @@ export const FLOOR_LAYER = -Infinity;
 const SPARKLE_SECONDS = 1.2;
 // A small grey takes this long to bud from its grey's bench, or to go
 const SMALL_GREY_SECONDS = 0.7;
-// Where a fabled session's monitor stands: behind its grey's seat (far enough back to be drawn behind it) and past its
-// small terminals, in the room the island keeps for it (plan's WATCHER_W), in room units; and how long its pointing
-// arm is, in art pixels
+// Where a fabled session's monitor stands: behind its grey's seat (far enough back to be drawn behind it), just to its
+// right, in room units; and how long its pointing arm is, in art pixels
 const WATCHER_ASIDE = 1.0;
-// How far right of its grey's seat the first of its small greys sits, in room units
+// How far right of its grey's seat the first of its small greys sits, in room units, past the room its monitor keeps
+// (plan's WATCHER_W) when it has one
 const SMALL_GREY_ASIDE = 1.8;
 const WATCHER_BEHIND = 0.4;
 const WATCHER_REACH = 9;
@@ -5186,7 +5188,9 @@ export default class Ship {
 	// in the room the island keeps there (plan's `smalls`), the first far enough out that its screen, which stands to
 	// its left as its grey's does, is clear of its grey
 	smallGreyAt(worker, index) {
-		return { x: worker.seat.x + SMALL_GREY_ASIDE + index * 0.8, y: worker.seat.y };
+		const { seat } = worker;
+
+		return { x: seat.x + SMALL_GREY_ASIDE + (seat.watched ? WATCHER_W : 0) + index * SMALL_W, y: seat.y };
 	}
 
 	// The small greys at their terminals beside their grey's seat, budding in a spark and going in a puff; those past
@@ -5560,11 +5564,11 @@ export default class Ship {
 		drawSprite(ctx, `watcher${stride}`, at.x, at.y, { colors, flip: watcher.facing < 0 });
 	}
 
-	// Where a grey's monitor stands: behind the seat, a little to its right
+	// Where a grey's monitor stands: behind the seat, a little to its right, before any small terminals
 	watcherAt(worker) {
 		const { seat } = worker;
 
-		return { x: seat.x + WATCHER_ASIDE + (seat.smalls ?? 0), y: seat.y + 0.2 - WATCHER_BEHIND };
+		return { x: seat.x + WATCHER_ASIDE, y: seat.y + 0.2 - WATCHER_BEHIND };
 	}
 
 	// An arm out from `from` toward `to`, `reach` of the way (0 to 1): outlined, with a fingertip

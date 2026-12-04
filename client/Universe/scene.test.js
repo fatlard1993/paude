@@ -3888,9 +3888,8 @@ test("seats run oldest to newest from the aft end, small terminals to a seat's r
 	expect(fresh.seat.x - old.seat.x).toBeCloseTo(1.5, 5);
 	for (const index of [0, 1])
 		expect(made.art(made.smallGreyAt(fresh, index)).x - 14).toBeGreaterThanOrEqual(made.art(fresh.seat).x + 10);
-	// Its monitor, had it one, past them
-	expect(made.watcherAt(fresh).x).toBeCloseTo(fresh.seat.x + 1 + 0.55 + 2 * 0.8, 5);
-	expect(made.watcherAt(fresh).x).toBeGreaterThan(made.smallGreyAt(fresh, 1).x + 0.3);
+	// Neighbours a hand apart: two art pixels between one's screen and the next
+	expect(made.art(made.smallGreyAt(fresh, 1)).x - made.art(made.smallGreyAt(fresh, 0)).x).toBe(12);
 	// Sat cross-legged: a body of its own, and one waving
 	expect(spriteSize('bodySit').h).toBe(7);
 	expect(spriteSize('bodySitWave').h).toBe(10);
@@ -4027,6 +4026,18 @@ test("the island keeps room for a fabled session's monitor past its seat, so it 
 	expect(fb.x - 0.85).toBeGreaterThan(spot.x + 0.25);
 	// Behind its grey
 	expect(spot.y).toBeLessThan(fa.y - 0.12);
+});
+
+test("a fabled session's monitor stands beside its grey however many small terminals it has out, and they stand past it", () => {
+	const with_ = agents => shipWith([answer('here', [session({ keeping: 'fabled', agents })], { projects: ['paude'] })]);
+	const few = with_(0);
+	const [alone] = few.workers.values();
+	const many = with_(4);
+	const [busy] = many.workers.values();
+
+	expect(many.watcherAt(busy).x - busy.seat.x).toBeCloseTo(few.watcherAt(alone).x - alone.seat.x, 5);
+	// The first small terminal's screen, five to fourteen art pixels left of its spot, clear of the monitor's body
+	expect(many.art(many.smallGreyAt(busy, 0)).x - 14).toBeGreaterThan(many.art(many.watcherAt(busy)).x + 5);
 });
 
 // A canvas that remembers each filled rectangle's color
