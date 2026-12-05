@@ -1794,6 +1794,81 @@ test(
 );
 
 test(
+	'on an iPhone a word the keyboard corrects reaches Claude as the word erased and retyped, the letters it names as keys typed once',
+	async () => {
+		const { browser, page } = await openBrowser('dom');
+
+		try {
+			await page.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
+
+			const cdp = await page.createCDPSession();
+			const sent = [];
+
+			await cdp.send('Network.enable');
+			cdp.on('Network.webSocketFrameSent', ({ response }) => {
+				try {
+					const message = JSON.parse(response.payloadData);
+
+					if (message.type === 'input') sent.push(message.data);
+				} catch {
+					// Not one of paude's messages
+				}
+			});
+			await page.goto(await servers.turns.loginLink(`/sessions/${await servers.turns.newSession()}`));
+			await page.waitForSelector('.xterm-helper-textarea');
+			await wait(1500);
+			// As an iPhone's keyboard types: a letter or a backspace is a key it names, and what nobody stopped it doing
+			// lands in the text; then a word it had typed swapped for its correction, in the text alone
+			await page.evaluate(() => {
+				const box = document.querySelector('.xterm-helper-textarea');
+				const dispatch = (type, init, codes = {}) => {
+					const event = type.startsWith('key')
+						? new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init })
+						: new InputEvent(type, { bubbles: true, cancelable: true, ...init });
+
+					for (const [name, value] of Object.entries(codes)) Object.defineProperty(event, name, { get: () => value });
+
+					return box.dispatchEvent(event);
+				};
+				const press = (key, keyCode, change) => {
+					const code = { keyCode, which: keyCode };
+
+					if (!dispatch('keydown', { key }, code)) return;
+					if (key.length === 1 && !dispatch('keypress', { key }, { ...code, charCode: key.charCodeAt(0) })) return;
+					const inputType = key === 'Backspace' ? 'deleteContentBackward' : 'insertText';
+					const data = key === 'Backspace' ? null : key;
+
+					if (!dispatch('beforeinput', { inputType, data })) return;
+					box.value = change(box.value);
+					dispatch('input', { inputType, data });
+				};
+
+				box.focus();
+				for (const letter of 'fix tehh')
+					press(letter, letter === ' ' ? 32 : letter.toUpperCase().charCodeAt(0), value => value + letter);
+				press('Backspace', 8, value => value.slice(0, -1));
+				press(' ', 32, value => `${value} `);
+				dispatch('beforeinput', { inputType: 'insertReplacementText', data: 'the' });
+				box.value = 'fix the ';
+				dispatch('input', { inputType: 'insertReplacementText', data: 'the' });
+			});
+			await eventually(() => {
+				const line = [];
+
+				for (const key of sent.join('')) {
+					if (key === '\x7f') line.pop();
+					else line.push(key);
+				}
+				expect(line.join('')).toBe('fix the ');
+			});
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);
+
+test(
 	"on a phone the bar is the breadcrumb (paude, the project, the session's name) and a menu holding the rest",
 	async () => {
 		const { browser, page } = await openBrowser('dom');

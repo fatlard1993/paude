@@ -13,8 +13,11 @@ export const typed = (before, after) => {
 
 // On a touch screen, what's typed into xterm is read from the text its hidden textarea holds rather than left to
 // xterm, which takes a phone keyboard's every change as text added at the end: a word autocompleted or corrected
-// sent the textarea's whole content again. Keys a keyboard sends as keys (Enter, Backspace, arrows) are still xterm's.
-// A desktop's input methods are left to xterm as well. Listened for on the terminal's element, ahead of the textarea.
+// sent the textarea's whole content again. A letter or a backspace the keyboard names as a key (an iPhone's do) goes
+// into the textarea as well: typed by xterm, it never reached it, and the keyboard corrected words the textarea didn't
+// hold, each correction landing as the whole word again. Other keys (Enter, arrows, a backspace with nothing left to
+// erase) are still xterm's, as are a desktop's input methods. Listened for on the terminal's element, ahead of the
+// textarea.
 export const phoneTyping = terminal => {
 	const { element, textarea } = terminal;
 
@@ -52,11 +55,19 @@ export const phoneTyping = terminal => {
 		true,
 	);
 	// A keyboard that names no key (229) has changed the text, read from it on input; xterm would read it too
+	const intoText = event => {
+		if (event.keyCode === 229 || event.key === 'Unidentified') return true;
+		if (event.ctrlKey || event.altKey || event.metaKey) return false;
+
+		return event.key.length === 1 || (event.key === 'Backspace' && textarea.selectionStart > 0);
+	};
+
 	element.addEventListener(
 		'keydown',
 		event => {
-			if (mine(event) && (event.keyCode === 229 || event.key === 'Unidentified')) event.stopPropagation();
+			if (mine(event) && intoText(event)) event.stopPropagation();
 		},
 		true,
 	);
+	element.addEventListener('keypress', swallow, true);
 };
