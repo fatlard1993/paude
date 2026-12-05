@@ -16,6 +16,12 @@ const tourOf = prompt => {
 	});
 };
 
+// claude auth status --json, which paude asks before starting a session: logged in
+if (process.argv[2] === 'auth') {
+	write(JSON.stringify({ loggedIn: true }));
+	process.exit(0);
+}
+
 // claude -p: reads its prompt, answers once: a tour, what to open, links described (as the Links panel asks Haiku), or a commit
 // message
 if (process.argv.includes('-p')) {
