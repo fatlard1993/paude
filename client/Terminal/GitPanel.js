@@ -79,7 +79,7 @@ export default class GitPanel extends Panel {
 		return runGit(this.options.place, action, body, this.repo && { repo: this.repo });
 	}
 
-	openDiff(source) {
+	showDiff(source) {
 		this.options.openDiff({ ...source, ...(this.repo && { repo: this.repo }) });
 	}
 
@@ -245,7 +245,7 @@ export default class GitPanel extends Panel {
 		const name = element('button', 'path variant-flat', file.from ? `${file.from} → ${file.path}` : file.path);
 
 		name.title = 'Show the change';
-		name.addEventListener('click', () => this.openDiff({ source: 'changes', path: file.here ?? file.path }));
+		name.addEventListener('click', () => this.showDiff({ source: 'changes', path: file.here ?? file.path }));
 		row.append(element('span', `status ${file.status}`, STATUS_LETTERS[file.status] ?? ''), name, ...controls);
 
 		return row;
@@ -353,7 +353,7 @@ export default class GitPanel extends Panel {
 							.join(' · '),
 					),
 				);
-				row.addEventListener('click', () => this.openDiff({ source: 'commit', ref: concern.hash }));
+				row.addEventListener('click', () => this.showDiff({ source: 'commit', ref: concern.hash }));
 
 				return row;
 			}),
@@ -462,7 +462,7 @@ export default class GitPanel extends Panel {
 				element('div', 'meta', `${commit.short} · ${commit.author} · ${relativeTime(Date.parse(commit.date))}`),
 				refs,
 			);
-			row.addEventListener('click', () => this.openDiff({ source: 'commit', ref: commit.hash }));
+			row.addEventListener('click', () => this.showDiff({ source: 'commit', ref: commit.hash }));
 
 			return row;
 		});
@@ -505,7 +505,7 @@ export default class GitPanel extends Panel {
 
 			// The work not committed reads with the rest, as what the branch would propose once it is
 			if (commits.length || uncommitted)
-				head.append(button('Show the changes', () => this.openDiff({ source: 'compare' })));
+				head.append(button('Show the changes', () => this.showDiff({ source: 'compare' })));
 			nodes.push(
 				head,
 				...commits.map(commit => element('div', 'meta review-commit', `${commit.short} ${commit.subject}`)),
@@ -534,7 +534,7 @@ export default class GitPanel extends Panel {
 			if (!body?.ok) return this.say('Could not mark it.', { error: true });
 			this.renderReview();
 		});
-		const since = label => button(label, () => this.openDiff({ source: 'since', ref: state.commit }));
+		const since = label => button(label, () => this.showDiff({ source: 'since', ref: state.commit }));
 		const when = state.at && `${short(state.commit)}, ${relativeTime(state.at)}`;
 		let line;
 
