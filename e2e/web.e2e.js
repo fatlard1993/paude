@@ -29,6 +29,8 @@ const openSession = async (variant, server) => {
 	await page.goto(await server.loginLink(`/sessions/${id}`));
 	await page.waitForSelector('.xterm-screen');
 	await wait(2000);
+	// Opened fresh, nothing asked for a panel: a panel built calling an option back (the Git panel's openDiff did) opens one
+	expect(await page.$$eval('.open', panels => panels.map(panel => panel.className))).toEqual([]);
 
 	return { browser, page };
 };
