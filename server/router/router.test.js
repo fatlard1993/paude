@@ -20,7 +20,7 @@ import { initShares, shareNamed } from '../shares';
 import { modelOf, setModel } from '../sessionModels';
 import { arcadeModeOf, setArcadeMode } from '../arcadeMode';
 import { MODEL_NAMES } from '../../shared/models';
-import { initSessionStarts, originPrompt, startToken } from '../sessionStarts';
+import { initSessionStarts, originPrompt, recordStart, startToken } from '../sessionStarts';
 import { readAnswers } from '../../cli/sessionStart';
 import { forget, saveToken } from '../../shared/credentials';
 import { readProgress } from '../../shared/progress';
@@ -653,6 +653,34 @@ test('a session asks to send another a prompt, its people are asked, and a yes t
 	expect(sent.prompt).toContain(`(${session.id}), sent on`);
 	expect(sent.prompt).toEndWith('\n\npush what you left unpushed');
 	await cancelAsk(other.id, waitingMessages(other.id)[0].id);
+});
+
+test('a prompt to a session this one started, or the one it was started from, goes without asking anyone', async () => {
+	const ask = (from, body) =>
+		fetch(`${server.url}api/session-starts/${from.id}/${startToken(hookSecret, from.id)}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(body),
+		});
+
+	await initClaudeInbox(path.join(base, 'data'));
+	await recordStart(other.id, { from: session.id, fromTitle: 'parent', fromProject: 'p', by: 'Owner' });
+
+	for (const [from, to] of [
+		[session, other],
+		[other, session],
+	]) {
+		const lines = [];
+
+		for await (const line of readAnswers((await ask(from, { ask: to.id, prompt: 'carry on' })).body)) lines.push(line);
+		expect(lines).not.toContainEqual({ asked: true });
+		expect(lines.at(-1).sent).toMatchObject({ id: to.id });
+
+		const sent = waitingMessages(to.id).at(-1);
+
+		expect(sent.prompt).toContain(`(${from.id}), which started this one or was started from it:`);
+		await cancelAsk(to.id, sent.id);
+	}
 });
 
 test("a session starts one in a project on another paude, and sends it a prompt, on this paude's login there", async () => {

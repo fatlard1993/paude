@@ -12,6 +12,7 @@ import { serverName, serverSettings } from '../serverSettings';
 import { askClaude } from '../claudeInbox';
 import {
 	askToStart,
+	inLineage,
 	recordStart,
 	pageFromElsewhere,
 	recordStartElsewhere,
@@ -539,6 +540,10 @@ const sessionStartsRoutes = async request => {
 	const wanted = await requestOf(await request.json().catch(() => ({})), parent);
 
 	if (wanted.refused) return new Response(wanted.refused, { status: 400 });
+	if (wanted.ask && !wanted.remote && inLineage(parent.id, wanted.ask))
+		return lineStream(send =>
+			carryOut(wanted, { id: parent.id, title: parent.title, project: projectOf(parent.cwd) }, send),
+		);
 
 	return asked(parent, wanted);
 };

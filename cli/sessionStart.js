@@ -12,7 +12,8 @@ export const START_USAGE = `paude start [--project [<paude>:]<name>] [--worktree
   With no prompt words, the prompt is read from stdin.
 paude ask [<paude>:]<session-id> [--] <prompt...>
   From inside a paude session: send that prompt to another session paude has (opened if it's stopped, typed in when its
-  turn ends if it's working), once someone in this session says yes on paude's page. It is told which session sent it.
+  turn ends if it's working). It is told which session sent it. To the session this one was started from, or one it
+  started, it goes at once; to any other, once someone in this session says yes on paude's page.
   A session on another paude is named <paude>:<id>, or by its id alone when this session started it or was started
   from it. Waits for the answer, as paude start does. With no prompt words, the prompt is read from stdin.
 paude lineage
@@ -176,7 +177,7 @@ export const askFromSession = async args => {
 
 			return;
 		} else if (answer.sent) {
-			console.log(`Sent, on ${answer.by}'s yes:\n${shown(answer.sent)}`);
+			console.log(`Sent${answer.by ? `, on ${answer.by}'s yes` : ''}:\n${shown(answer.sent)}`);
 
 			return;
 		}

@@ -37,6 +37,12 @@ export const startedBy = id =>
 		.filter(([, started]) => started.from === id)
 		.map(([started, { at }]) => ({ id: started, at }));
 
+// Whether one of the two started the other, here: a prompt between them goes without asking anyone
+export const inLineage = (one, other) =>
+	[lineage[one], lineage[other]].some(
+		(started, index) => started && !started.fromServer && started.from === (index ? one : other),
+	);
+
 export const recordStart = async (id, { from, fromTitle, fromProject, by, fromServer }) => {
 	lineage[id] = { from, fromTitle, fromProject, by, ...(fromServer && { fromServer }), at: new Date().toISOString() };
 	await writeJsonFile(file, () => lineage);
@@ -81,13 +87,14 @@ export const originPrompt = id => {
 
 	return [
 		`This session was started from another paude session, at that session's request: "${started.fromTitle || 'untitled'}" (${started.from}, in ${started.fromProject}${there}), on ${started.by}'s yes there.`,
-		'`paude lineage` shows that session and any this one starts: their status, their transcripts to read, and their pages. What the other needs to know goes in the work itself (a commit, a file, the reply here), where it can be read; `paude ask <id>` sends one a prompt, on a yes from the people here.',
+		'`paude lineage` shows that session and any this one starts: their status, their transcripts to read, and their pages. What the other needs to know goes in the work itself (a commit, a file, the reply here), where it can be read; `paude ask <id>` sends one a prompt, without asking anyone when it is that session or one this one started, and otherwise on a yes from the people here.',
 	].join(' ');
 };
 
-// What a session sent another is typed into it as, saying where it came from
+// What a session sent another is typed into it as, saying where it came from; with no `by`, one of the two started the
+// other, and nobody was asked
 export const sentPrompt = ({ fromTitle, from, fromServer, by, prompt }) =>
-	`From the paude session "${fromTitle || 'untitled'}" (${from}${fromServer ? `, on the paude ${fromServer}` : ''}), sent on ${by}'s yes there:\n\n${prompt}`;
+	`From the paude session "${fromTitle || 'untitled'}" (${from}${fromServer ? `, on the paude ${fromServer}` : ''}), ${by ? `sent on ${by}'s yes there` : 'which started this one or was started from it'}:\n\n${prompt}`;
 
 export const ANSWERS = { yes: '1', no: '2' };
 
