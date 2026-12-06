@@ -118,7 +118,7 @@ export const replyCard = ({ session, onOpen, onSent, onClose, note }) => {
 	if (session.status === 'waiting' && session.asking) {
 		const asking = new AskingCard({ addClass: 'asking' });
 
-		showAsking(asking, session.id, session.asking, { canAnswer: !engine.remote, onAnswered: onClose });
+		showAsking(asking, session.id, session.asking, { canAnswer: true, onAnswered: onClose });
 		card.append(asking.elem);
 	}
 

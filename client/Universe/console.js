@@ -103,7 +103,7 @@ export default class TerminalPanel {
 		const shown = this.asking.elem.classList;
 
 		shown.remove('shown');
-		for (const wait of waiting && !this.session.engine.remote ? [0, 400, 1500] : []) {
+		for (const wait of waiting ? [0, 400, 1500] : []) {
 			await new Promise(resolve => setTimeout(resolve, wait));
 			if (!this.waiting) return;
 
