@@ -562,7 +562,9 @@ test(
 			);
 
 			expect(rows.length).toBe(1);
-			await page.click('[role=menu] li:has(.detail)');
+			const row = await centerOf(page, '[role=menu] li:has(.detail)');
+
+			await page.mouse.click(row.x, row.y);
 			await wait(800);
 			await eventually(async () =>
 				expect(await page.evaluate(() => window.location.hash)).toBe(`#/sessions/${waiting}`),
@@ -625,7 +627,9 @@ test(
 			const headings = await page.$$eval('[role=menu] li.heading', rows => rows.map(row => row.textContent));
 
 			expect(headings[0]).toBe('In demo');
-			await page.click('[role=menu] li:has(.detail)');
+			const row = await centerOf(page, '[role=menu] li:has(.detail)');
+
+			await page.mouse.click(row.x, row.y);
 			await wait(800);
 			await eventually(async () =>
 				expect(await page.evaluate(() => window.location.hash)).toBe(`#/sessions/${sibling}`),
