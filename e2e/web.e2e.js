@@ -3333,7 +3333,8 @@ test(
 			await server.stop();
 		}
 	},
-	TIMEOUT_MS,
+	// Six files' selections, each opened, dragged, Shift+clicked and photographed: most of a minute alone
+	TIMEOUT_MS * 2,
 );
 
 test(
