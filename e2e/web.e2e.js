@@ -672,9 +672,18 @@ test(
 			await page.goto(await server.loginLink(''));
 			await page.waitForSelector('textarea');
 			await page.type('textarea', 'carry on with the widget');
+			// Watched for from before the press: the fake places it at once, and a wait begun after can miss the spinner
+			await page.evaluate(() => {
+				window.sawSpinner = false;
+				new MutationObserver((_, observer) => {
+					if (!document.querySelector('dialog .spinner')) return;
+					window.sawSpinner = true;
+					observer.disconnect();
+				}).observe(document.body, { childList: true, subtree: true });
+			});
 			await page.click('button.primary');
-			await page.waitForSelector('dialog .spinner', { timeout: 5000 });
 			await page.waitForSelector('dialog button.place', { timeout: 20_000 });
+			expect(await page.evaluate(() => window.sawSpinner)).toBe(true);
 
 			const headings = await page.$$eval('dialog .heading', rows => rows.map(row => row.textContent));
 
