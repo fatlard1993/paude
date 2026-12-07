@@ -789,11 +789,13 @@ test(
 test(
 	"on a phone the universe's drawer closes all the way by its x, and pressing the bridge opens it again",
 	async () => {
+		// Its own server: the bridge is in the middle of the screen, where an earlier test's session would be drawn
+		const server = await startServer();
 		const { browser, page } = await openBrowser('dom');
 
 		try {
 			await page.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
-			await page.goto(await servers.turns.loginLink(''));
+			await page.goto(await server.loginLink(''));
 			await page.waitForSelector('textarea');
 			await page.evaluate(() => (window.location.hash = '#/universe'));
 			await page.waitForSelector('.drawer .focus-card .fold', { visible: true, timeout: 20_000 });
@@ -811,6 +813,7 @@ test(
 			expect(await page.$eval('.drawer .focus-card', card => card.innerText)).toContain('Bridge');
 		} finally {
 			await browser.close();
+			await server.stop();
 		}
 	},
 	TIMEOUT_MS,
