@@ -502,12 +502,12 @@ export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pendi
 	const { x, y } = at;
 
 	drawTodos(ctx, { x: x - 13, y: y - 6, w: 26 }, todos, time);
-	// Its keyboard: two rows of keys, the space bar's gap in the near one
-	rect(ctx, x + 1, y - 12, 12, 3, PALETTE.d);
-	rect(ctx, x + 2, y - 12, 10, 1, PALETTE.m);
+	// Its keyboard, before the screen the grey looks into: two rows of keys, the space bar's gap in the near one
+	rect(ctx, x - 7, y - 12, 12, 3, PALETTE.d);
+	rect(ctx, x - 6, y - 12, 10, 1, PALETTE.m);
+	rect(ctx, x - 6, y - 11, 2, 1, PALETTE.m);
+	rect(ctx, x - 3, y - 11, 4, 1, PALETTE.l);
 	rect(ctx, x + 2, y - 11, 2, 1, PALETTE.m);
-	rect(ctx, x + 5, y - 11, 4, 1, PALETTE.l);
-	rect(ctx, x + 10, y - 11, 2, 1, PALETTE.m);
 	rect(ctx, x - 9, y - 16, 3, 4, PALETTE.d);
 	rect(ctx, x - 17, y - SCREEN_RISE, 19, 15, PALETTE.k);
 	rect(ctx, x - 16, y - 30, 17, 13, PALETTE.d);
@@ -529,18 +529,18 @@ export const drawPending = (ctx, { x, y }, pending) => {
 	}
 };
 
-// An arcade session's joystick on its console between the screen's stand and the keyboard, `at` the seat's foot: a dark base, its stick and a red
+// An arcade session's joystick on its console left of the screen's stand, the keyboard on its other side, `at` the seat's foot: a dark base, its stick and a red
 // ball on top, rocked side to side while the session works
 export const drawJoystick = (ctx, at, { working, time, seed }) => {
 	const { x, y } = at;
 	const lean = working ? [0, -1, 0, 1][Math.floor(time * 5 + seed * 4) % 4] : 0;
 
-	rect(ctx, x - 8, y - 11, 6, 3, PALETTE.k);
-	rect(ctx, x - 7, y - 11, 4, 1, PALETTE.m);
-	rect(ctx, x - 5 + lean, y - 13, 1, 2, PALETTE.m);
-	rect(ctx, x - 6 + lean, y - 16, 3, 3, PALETTE.k);
-	rect(ctx, x - 5 + lean, y - 15, 1, 1, PALETTE.r);
-	rect(ctx, x - 6 + lean, y - 16, 2, 1, PALETTE.r);
+	rect(ctx, x - 16, y - 11, 6, 3, PALETTE.k);
+	rect(ctx, x - 15, y - 11, 4, 1, PALETTE.m);
+	rect(ctx, x - 13 + lean, y - 13, 1, 2, PALETTE.m);
+	rect(ctx, x - 14 + lean, y - 16, 3, 3, PALETTE.k);
+	rect(ctx, x - 13 + lean, y - 15, 1, 1, PALETTE.r);
+	rect(ctx, x - 14 + lean, y - 16, 2, 1, PALETTE.r);
 };
 
 // A laptop open on the floor, `at` its front middle: its screen showing what the session's at, as a monitor's does, and

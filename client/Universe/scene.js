@@ -421,11 +421,10 @@ const CUP = {
 const PAPER = { cup: '#f2eee6', sleeve: '#a8774a', hole: '#3a2a1e', dregs: '#1c1611' };
 // The coffee pot's, on its warmer beside a session kept warm the long way
 const POT = { glass: '#9fb4c8', coffee: '#3a2414', lit: '#6a4a30', lid: '#2a2e36', hot: '#d0502e', cold: '#4a4f58' };
-// Where a drink stands, from its seat's desk front `at`: on the desk's top between the monitor's stand and the
-// keyboard, over the monitor's foot
-const drinkSpot = at => ({ x: at.x - 5, y: at.y - 8 });
-// How far right of the mug the coffee pot stands: past the keyboard
-const POT_ASIDE = 19;
+// Where a drink stands, from its seat's desk front `at`: on the desk's top just past the keyboard
+const drinkSpot = at => ({ x: at.x + 8, y: at.y - 8 });
+// How far right of the mug the coffee pot stands
+const POT_ASIDE = 7;
 // How fast a grey bobs at its keyboard, by the caffeine on its desk: a paper cup, a pot, a giant cup (or a monitor
 // keeping it going); with none it sits still and types
 const BOB_RATE = { none: 0, 'to-go': 2.5, warm: 3.5, going: 6 };
@@ -6084,7 +6083,7 @@ export default class Ship {
 	// Its arms out from its shoulders to its keyboard while it works, `seat` its desk's front: a key pressed now by one
 	// hand, now the other, in no steady rhythm and now and then none, the key lit under the finger while it's down
 	drawTyping(ctx, worker, seat) {
-		const keys = { x: seat.x + 2, y: seat.y - 12, w: 10 };
+		const keys = { x: seat.x - 6, y: seat.y - 12, w: 10 };
 		const body = this.standingAt(worker);
 		// Where its arms hang from in its body's sprite: either side, two rows under its shoulders' top
 		const shoulder = body.y - (worker.lift ?? 0) - 4;
@@ -6439,8 +6438,8 @@ export default class Ship {
 		// The giant cup lifted off the desk to its mouth, its straw between its lips, a long pull on it, and set back
 		const lift = this.sipLift(worker);
 		// Held beside its head on the side it stands, above the desk it sits behind, the straw bent across to its mouth
-		const held = { x: at.x - 10, y: neck + 1 };
-		const desk = { x: at.x - 6, y: at.y + 2 };
+		const held = { x: at.x + 10, y: neck + 1 };
+		const desk = { x: at.x + 7, y: at.y + 2 };
 		const slurp = lift === 1 ? Math.floor(this.time * 3) % 2 : 0;
 		const cup = {
 			x: Math.round(desk.x + (held.x - desk.x) * lift),
@@ -6450,11 +6449,11 @@ export default class Ship {
 		this.drawCup(ctx, cup, { straw: lift < 1 });
 		if (lift < 1) return;
 		// The straw straight out of its lid down to its lips; its hand round the cup
-		const reach = at.x - 4 - cup.x;
+		const reach = cup.x - at.x - 4;
 
 		for (let step = 0; step <= reach; step++)
-			rect(ctx, cup.x + step, cup.y - 10 + Math.round((step * 6) / Math.max(1, reach)), 1, 1, CUP.straw);
-		rect(ctx, cup.x + 3, cup.y - 5, 2, 3, PALETTE.a);
+			rect(ctx, cup.x - step, cup.y - 10 + Math.round((step * 6) / Math.max(1, reach)), 1, 1, CUP.straw);
+		rect(ctx, cup.x - 4, cup.y - 5, 2, 3, PALETTE.a);
 	}
 
 	// A giant fountain cup of something caffeinated, `spot` its foot: wider at the rim, white at its top and its foot and
