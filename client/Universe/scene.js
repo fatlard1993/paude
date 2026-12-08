@@ -363,12 +363,12 @@ const HOT_SECONDS = 15 * 60;
 // world units, by name, in the order they're drawn. A new part is put by what it goes before and after, not by a
 // number squeezed between two others.
 export const SEAT_LAYER = {
-	// The grey sat there, behind its console
-	sitter: -0.12,
 	// The island's base, under everything that stands on it
 	island: 0.139,
 	// A seat's desk and screen
 	console: 0.14,
+	// The grey sat there, behind its desk but its head before its screen, looking into it: cut off at the desk's top
+	sitter: 0.145,
 	// A small grey's terminal, on the desk beside its grey's
 	smallScreen: 0.15,
 	// What's pinned up over the desk
@@ -1831,7 +1831,8 @@ export default class Ship {
 
 		if (worker.lounging) return { x: seat.x, y: seat.y };
 
-		return { x: seat.x + 0.3, y: seat.y + 0.2 };
+		// Its head over its screen's near corner
+		return { x: seat.x + 0.1, y: seat.y + 0.2 };
 	}
 
 	// Where a seat's work comes to it in the tube: under its console; a short-lived one's, at its laptop on the floor
@@ -4557,7 +4558,7 @@ export default class Ship {
 		return [
 			...walker,
 			...(!walker.length && !floor
-				? [{ y: seat.y + SEAT_LAYER.sitter, draw: () => this.drawWorker(ctx, worker) }]
+				? [{ y: seat.y + SEAT_LAYER.sitter, draw: () => this.drawSitter(ctx, worker, at) }]
 				: []),
 			// Sat cross-legged on the floor past the desk's end, its laptop between it and the desk, plugged by a cord along
 			// the floor into a socket on the desk's end; the cord under whoever sits between
@@ -6065,6 +6066,21 @@ export default class Ship {
 		return { x: Math.round(seat.x - 17 + along * 13), y: back - up + Math.round(seeded(`${key}|heapSag${index}`) * 2) };
 	}
 
+	// A grey sat at its console, `at` the desk's front: drawn over its screen and cut off at the desk's top, as far as the
+	// desk has risen out of the floor, so the desk hides what's behind it
+	drawSitter(ctx, worker, at) {
+		const { island } = worker.seat;
+		const rise = island?.key === undefined ? 2 : this.islandRise(island.key);
+		const top = at.y - CONSOLE_TALL + Math.round((1 - Math.min(1, rise)) * CONSOLE_TALL);
+
+		ctx.save();
+		ctx.beginPath();
+		ctx.rect(at.x - 40, top - 80, 80, 80);
+		ctx.clip();
+		this.drawWorker(ctx, worker);
+		ctx.restore();
+	}
+
 	// Its arms out from its shoulders to its keyboard while it works, `seat` its desk's front: a key pressed now by one
 	// hand, now the other, in no steady rhythm and now and then none, the key lit under the finger while it's down
 	drawTyping(ctx, worker, seat) {
@@ -6084,7 +6100,8 @@ export default class Ship {
 			const reach = down ? Math.floor(noise(`${beat}|${side}`) * 3) * out : 0;
 			// Down on the far row of keys or the near one
 			const row = down ? Math.floor(noise(`${side}|${beat}`) * 2) : 0;
-			const x = Math.max(keys.x, Math.min(keys.x + keys.w - 2, body.x + (side ? 2 : -3) + reach));
+			// Its own half of the keys, whichever way its body leans over them
+			const x = Math.max(keys.x, Math.min(keys.x + keys.w - 2, keys.x + (side ? 6 : 1) + reach));
 			const hand = keys.y + row - (down ? 1 : 2);
 			const from = { x: body.x + 4 * out, y: shoulder };
 			const to = { x: x + (side ? 0 : 1), y: hand };
@@ -6423,7 +6440,7 @@ export default class Ship {
 		const lift = this.sipLift(worker);
 		// Held beside its head on the side it stands, above the desk it sits behind, the straw bent across to its mouth
 		const held = { x: at.x - 10, y: neck + 1 };
-		const desk = { x: at.x - 9, y: at.y + 2 };
+		const desk = { x: at.x - 6, y: at.y + 2 };
 		const slurp = lift === 1 ? Math.floor(this.time * 3) % 2 : 0;
 		const cup = {
 			x: Math.round(desk.x + (held.x - desk.x) * lift),

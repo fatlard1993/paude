@@ -3143,14 +3143,14 @@ test('the parts of a seat at a console are drawn in their named order, each wher
 	// Named in the order they're drawn, and no two at one depth
 	const depths = Object.values(SEAT_LAYER);
 
-	expect(Object.keys(SEAT_LAYER)).toEqual(['sitter', 'island', 'console', 'smallScreen', 'pins', 'cord', 'onDesk']);
+	expect(Object.keys(SEAT_LAYER)).toEqual(['island', 'console', 'sitter', 'smallScreen', 'pins', 'cord', 'onDesk']);
 	expect(depths).toEqual([...depths].sort((a, b) => a - b));
 	expect(new Set(depths).size).toBe(depths.length);
-	// Where each was before it had a name, so nothing has changed places
+	// Where each was before it had a name, so nothing has changed places; the grey since brought before its screen
 	expect(SEAT_LAYER).toEqual({
-		sitter: -0.12,
 		island: 0.139,
 		console: 0.14,
+		sitter: 0.145,
 		smallScreen: 0.15,
 		pins: 0.16,
 		cord: 0.19,
@@ -3174,8 +3174,8 @@ test('the parts of a seat at a console are drawn in their named order, each wher
 
 	expect(offsets.length).toBeGreaterThanOrEqual(4);
 	for (const offset of offsets) expect(depths).toContain(offset);
-	// Its grey first, behind the console; what's on the desk last
-	expect(Math.min(...offsets)).toBe(SEAT_LAYER.sitter);
+	// Its console first, its grey over it; what's on the desk last
+	expect(Math.min(...offsets)).toBe(SEAT_LAYER.console);
 	expect(Math.max(...offsets)).toBe(SEAT_LAYER.onDesk);
 });
 
