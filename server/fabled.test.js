@@ -1,9 +1,9 @@
-import { expect, test } from 'bun:test';
 
 import { existsSync } from 'fs';
 import { chmod, mkdir, mkdtemp, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { expect, test } from 'bun:test';
 
 import {
 	MONITOR_PING,

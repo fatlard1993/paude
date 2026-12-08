@@ -1,5 +1,5 @@
-import { PALETTE, drawSprite, plating } from './art';
 import { hsl, ink, isHue, tintsOf } from '../../shared/hues';
+import { PALETTE, drawSprite, plating } from './art';
 import {
 	AIRLOCK_DROP,
 	NACELLE,

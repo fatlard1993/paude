@@ -40,6 +40,7 @@ import { AskingCard, showAsking, showLimit } from '../Asking';
 import { ghostButton } from '../Bar';
 import { LIFETIMES, WARM_LIFETIMES, clockTime } from '../../shared/lifetimes';
 import { updateTabTitle } from '../tabTitle';
+import { measureGraphemes } from '../../shared/graphemes';
 import {
 	besideSelection,
 	clickToClaude,
@@ -60,7 +61,6 @@ import { startCatchUp, trackLastSeen } from './catchUp';
 import KeyBar from './KeyBar';
 import { copyAsSelected, copySelection, selectedText } from './copySelection';
 import selectLinesByTap from './lineSelect';
-import { measureGraphemes } from '../../shared/graphemes';
 import xtermOptions, { loadSymbolsFor, redrawWhenSymbolsLoad } from './xtermOptions';
 import FilesPanel, { quickOpenMode } from './FilesPanel';
 import GitPanel from './GitPanel';

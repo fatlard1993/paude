@@ -2,6 +2,15 @@
 // Stands in for Claude Code in the browser tests, drawing the way it does now: on the alternate screen, with done
 // lines, a URL, a file path, and a prompt box. PAUDE_E2E_FAKE=busy keeps printing too, as Claude does mid-turn.
 // Typing work or rest titles the terminal as Claude does while working or idle.
+// --- Asking, as the arcade has Claude do every turn: a prompt with "ask" in it brings up an AskUserQuestion dialog
+// drawn as Claude Code draws one (a rule, a ☐ title, the question, numbered choices with a detail line under each,
+// "Type something", the footer), recorded in the transcript as the tool call, and reported through the hooks paude
+// gave in --settings, so paude sees the turn as it would with the real Claude. A digit answers; "Type something" (3)
+// opens for words. Each answer changes Game.js, says so, and asks the next question, round and round.
+import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+import { homedir } from 'os';
+import { join } from 'path';
+
 const write = text => process.stdout.write(text);
 
 // A tour of code, as the files panel asks Haiku for one: two stops, on the first lines shown and three lines on
@@ -159,15 +168,6 @@ if (busy) {
 }
 
 const TITLES = { work: '◐ Working', rest: '✳ Resting' };
-
-// --- Asking, as the arcade has Claude do every turn: a prompt with "ask" in it brings up an AskUserQuestion dialog
-// drawn as Claude Code draws one (a rule, a ☐ title, the question, numbered choices with a detail line under each,
-// "Type something", the footer), recorded in the transcript as the tool call, and reported through the hooks paude
-// gave in --settings, so paude sees the turn as it would with the real Claude. A digit answers; "Type something" (3)
-// opens for words. Each answer changes Game.js, says so, and asks the next question, round and round.
-import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
-import { homedir } from 'os';
-import { join } from 'path';
 
 const QUESTIONS = [
 	{

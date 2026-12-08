@@ -5,6 +5,7 @@ import { byWatchedThenRecent } from '../shared/projects';
 import mergedPages from '../shared/mergedPages';
 import { matchesFilter } from '../shared/sessionSearch';
 import byUrgency from '../shared/urgency';
+import { promptPlan } from '../shared/promptPlan';
 import {
 	addFolder,
 	listFolders,
@@ -29,7 +30,6 @@ import { breadcrumbs } from './Breadcrumbs';
 import { button, element } from './dom';
 import { Bar, ghostButton } from './Bar';
 import { Empty, Scroll, sessionCard } from './Layout';
-import { promptPlan } from '../shared/promptPlan';
 import {
 	arcadePicker,
 	composeBox,

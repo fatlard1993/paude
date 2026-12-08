@@ -5,8 +5,8 @@ import { Bar, ghostButton } from '../Bar';
 import { button, element } from '../dom';
 import { identity } from '../identity';
 import { updateTabTitle } from '../tabTitle';
-import ArcadePage from './Arcade.styles';
 import { PANEL_EDGES, addResizeHandle } from '../Terminal/resizeHandle';
+import ArcadePage from './Arcade.styles';
 import ArcadeGame from './ArcadeGame';
 import ArcadeTalk from './ArcadeTalk';
 

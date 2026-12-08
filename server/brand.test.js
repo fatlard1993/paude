@@ -1,7 +1,7 @@
-import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
+import { expect, test } from 'bun:test';
 
 import { brandOf, iconColor, iconOf } from './brand';
 

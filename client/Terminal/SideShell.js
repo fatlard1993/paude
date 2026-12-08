@@ -5,12 +5,12 @@ import { attachOutputText } from '../../shared/attachText';
 import { CLOSED } from '../../shared/protocol';
 import { placeUrl } from '../api';
 import { button, element, icon } from '../dom';
+import { measureGraphemes } from '../../shared/graphemes';
 import { copySelection, isCopyKey } from './copySelection';
 import KeyBar from './KeyBar';
 import selectLinesByTap from './lineSelect';
 import { phoneTyping } from './phoneTyping';
 import Panel from './SideShell.styles';
-import { measureGraphemes } from '../../shared/graphemes';
 import xtermOptions, { loadSymbolsFor, redrawWhenSymbolsLoad } from './xtermOptions';
 
 // Why it ended, when the person didn't end it themselves

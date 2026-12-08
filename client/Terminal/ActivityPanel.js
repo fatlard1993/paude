@@ -1,5 +1,5 @@
-import tokens from '../../shared/tokenCount';
 import { relativeTime } from '@vanilla-bean/components/utils/date';
+import tokens from '../../shared/tokenCount';
 import { getTimeline, getVerification } from '../api';
 import { button, closeButton, element, icon } from '../dom';
 import { toolIcon } from '../toolIcons';

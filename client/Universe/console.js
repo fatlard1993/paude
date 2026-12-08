@@ -17,9 +17,9 @@ import { linkFilePaths, linkUrls } from '../Terminal/linkProviders';
 import { measureGraphemes } from '../../shared/graphemes';
 import xtermOptions, { loadSymbolsFor, redrawWhenSymbolsLoad } from '../Terminal/xtermOptions';
 import { button, element } from '../dom';
-import { FONT, fitFont, roomFor } from './fitFont';
 import { phoneTyping } from '../Terminal/phoneTyping';
 import withoutPointerReporting from '../../shared/pointerReporting';
+import { FONT, fitFont, roomFor } from './fitFont';
 
 // The dock's own width, the least it narrows to for a small terminal
 const DOCK_LEAST = 620;

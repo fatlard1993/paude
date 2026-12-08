@@ -1,6 +1,6 @@
+import { Notify } from '@vanilla-bean/components';
 import { READING } from '../../shared/arcade';
 import { readProgress, recentLines } from '../../shared/progress';
-import { Notify } from '@vanilla-bean/components';
 
 import { openRemote } from '../api';
 import { element } from '../dom';

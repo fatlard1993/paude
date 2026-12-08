@@ -1,7 +1,7 @@
-import { afterAll } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
+import { afterAll } from 'bun:test';
 
 // Every test run gets its own temp folder, and everything the run started (test servers, the sessions they hold open,
 // a game's dev server) carries it as TMPDIR. A run's processes go when it ends; a run killed before then (a timeout,

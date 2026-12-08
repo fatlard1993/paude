@@ -1,8 +1,8 @@
+import { MODEL_NAMES, MODELS } from '../shared/models';
 import { limitsOf } from './accountLimits';
 import { meterOf } from './cacheMeter';
 import askHaiku, { jsonIn } from './haiku';
 import { isNudge } from './keepWarm';
-import { MODEL_NAMES, MODELS } from '../shared/models';
 import { listProjects } from './projects';
 import { ownedRemotes, remoteApi } from './remotes';
 import { serverName } from './serverSettings';

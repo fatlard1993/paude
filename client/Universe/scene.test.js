@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 
+import { huesApart } from '../../shared/hues';
 import Ship, {
 	BEFORE_SCREEN,
 	BEHIND_CONSOLE,
@@ -32,7 +33,6 @@ import {
 	splitSeats,
 	standingOf,
 } from './plan';
-import { huesApart } from '../../shared/hues';
 import {
 	CABINET_LAYER,
 	LOUNGE_LAYER,
