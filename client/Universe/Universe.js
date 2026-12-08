@@ -1185,7 +1185,11 @@ export default class Universe extends View {
 		if (!confirmed) return;
 
 		const done = await Promise.all(
-			group.map(async worker => ((await deleteSession(worker.session.id)).response?.ok ? worker : null)),
+			group.map(async worker => {
+				const { id, engine } = worker.session;
+
+				return (await deleteSession(id, engine.remote?.url)).response?.ok ? worker : null;
+			}),
 		);
 		const failed = done.filter(worker => !worker).length;
 
@@ -1285,7 +1289,7 @@ export default class Universe extends View {
 	async setLifetime(worker, lifetime) {
 		if (worker.session.lifetime === lifetime) return;
 
-		const { response, body } = await setLifetime(worker.session.id, lifetime);
+		const { response, body } = await setLifetime(worker.session.id, lifetime, worker.session.engine.remote?.url);
 
 		if (!response?.ok)
 			return new Notify({ intent: 'warning', content: refusal("Couldn't change how long it lasts", body) });
@@ -1294,7 +1298,9 @@ export default class Universe extends View {
 
 	// Deleted once that's confirmed, and gone from the ship at the next answer
 	async remove(worker) {
-		if (!(await confirmDeleteSession(worker.session, deleteSession))) return;
+		const remote = worker.session.engine.remote?.url;
+
+		if (!(await confirmDeleteSession(worker.session, id => deleteSession(id, remote)))) return;
 		if (this.selected?.worker === worker) this.select(null);
 		this.aboard.vaporize(worker.session.key);
 		this.poll();

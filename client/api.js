@@ -317,8 +317,12 @@ export const forkSession = async (sessionId, upToMessageId) =>
 	await POST('/api/sessions/:id/fork', { urlParameters: { id: sessionId }, body: { upToMessageId } });
 
 // Asked of a person, who confirmed it: in use or not, it goes
-export const deleteSession = async sessionId =>
-	await DELETE('/api/sessions/:id', { urlParameters: { id: sessionId }, searchParameters: { force: 1 } });
+// `remote`, another paude's address, deletes it there, through this one
+export const deleteSession = async (sessionId, remote) =>
+	await DELETE(`${remoteBase(remote)}/api/sessions/:id`, {
+		urlParameters: { id: sessionId },
+		searchParameters: { force: 1 },
+	});
 
 // Out of the lists, or back in: several at once
 export const archiveSessions = async (ids, archived) =>
@@ -459,8 +463,12 @@ export const getProjectArtifacts = async project =>
 	await GET('/api/projects/:project/artifacts', { urlParameters: { project }, invalidateAfter: 0 });
 
 // How long a session lasts: 'ordinary', 'warm', 'going', 'fabled' or 'brief'; { lifetime, warmUntil }
-export const setLifetime = async (sessionId, lifetime) =>
-	await PUT('/api/sessions/:id/lifetime', { urlParameters: { id: sessionId }, body: { lifetime } });
+// `remote`, another paude's address, sets it there, through this one
+export const setLifetime = async (sessionId, lifetime, remote) =>
+	await PUT(`${remoteBase(remote)}/api/sessions/:id/lifetime`, {
+		urlParameters: { id: sessionId },
+		body: { lifetime },
+	});
 
 // `remote`, another paude's address, adds it there, through this one
 export const remoteBase = remote => (remote ? `/api/remotes/at/${encodeURIComponent(remote)}` : '');
