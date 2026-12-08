@@ -426,7 +426,18 @@ const POT = { glass: '#9fb4c8', coffee: '#3a2414', lit: '#6a4a30', lid: '#2a2e36
 // keyboard, over the monitor's foot
 const drinkSpot = at => ({ x: at.x - 5, y: at.y - 8 });
 // How far right of the mug the coffee pot stands: past the keyboard
-const POT_ASIDE = 17;
+const POT_ASIDE = 19;
+// How fast a grey bobs at its keyboard, by the caffeine on its desk: a paper cup, a pot, a giant cup (or a monitor
+// keeping it going); with none it sits still and types
+const BOB_RATE = { none: 0, 'to-go': 2.5, warm: 3.5, going: 6 };
+const caffeineOf = session =>
+	(keepingOf(session) === 'fabled' && 'going') ||
+	(drinkOf(session) === 'warm' && (paperOf(session) ? 'to-go' : 'warm')) ||
+	drinkOf(session) ||
+	'none';
+// Keys pressed a second, and how often a beat goes by with none down
+const TYPING_RATE = 7;
+const TYPING_PAUSE = 0.15;
 // A context this much emptier than last seen was compacted (or cleared)
 const COMPACTED = 0.2;
 // Whether what changed was tested since, worst first, and how inspection shows each
@@ -4616,6 +4627,14 @@ export default class Ship {
 								if (session.arcade && (seat.island?.key === undefined || this.islandRise(seat.island.key) >= 2))
 									drawJoystick(ctx, at, { working, time: this.time, seed: worker.seed });
 								if (working && session.tool && worker.opacity >= 1) this.drawActivity(ctx, worker, facility, at);
+								if (
+									working &&
+									session.tool &&
+									!walker.length &&
+									worker.opacity >= 1 &&
+									(seat.island?.key === undefined || this.islandRise(seat.island.key) >= 2)
+								)
+									this.drawTyping(ctx, worker, at);
 								if (worker.opacity >= 1) this.drawInstruments(ctx, worker, at);
 							},
 						},
@@ -6047,6 +6066,50 @@ export default class Ship {
 		return { x: Math.round(seat.x - 17 + along * 13), y: back - up + Math.round(seeded(`${key}|heapSag${index}`) * 2) };
 	}
 
+	// Its arms out from its shoulders to its keyboard while it works, `seat` its desk's front: a key pressed now by one
+	// hand, now the other, in no steady rhythm and now and then none, the key lit under the finger while it's down
+	drawTyping(ctx, worker, seat) {
+		const keys = { x: seat.x + 2, y: seat.y - 12, w: 10 };
+		const body = this.standingAt(worker);
+		// Where its arms hang from in its body's sprite: either side, two rows under its shoulders' top
+		const shoulder = body.y - (worker.lift ?? 0) - 4;
+		const beat = Math.floor((this.time + worker.seed) * TYPING_RATE);
+		const press = noise(`${worker.seed}|${beat}`);
+		// Which hand is down this beat: 0 left, 1 right, or neither
+		const pressing = press >= TYPING_PAUSE && Number(press >= (1 + TYPING_PAUSE) / 2);
+
+		const arms = [0, 1].map(side => {
+			const down = pressing !== false && pressing === side;
+			const out = side ? 1 : -1;
+			// Before it on the keys, a finger's width this way or that for the key it's at
+			const reach = down ? Math.floor(noise(`${beat}|${side}`) * 3) * out : 0;
+			// Down on the far row of keys or the near one
+			const row = down ? Math.floor(noise(`${side}|${beat}`) * 2) : 0;
+			const x = Math.max(keys.x, Math.min(keys.x + keys.w - 2, body.x + (side ? 2 : -3) + reach));
+			const hand = keys.y + row - (down ? 1 : 2);
+			const from = { x: body.x + 4 * out, y: shoulder };
+			const to = { x: x + (side ? 0 : 1), y: hand };
+			const steps = Math.max(1, Math.abs(to.y - from.y), Math.abs(to.x - from.x));
+			const path = Array.from({ length: steps + 1 }, (_, step) => ({
+				x: Math.round(from.x + ((to.x - from.x) * step) / steps),
+				y: Math.round(from.y + ((to.y - from.y) * step) / steps),
+			}));
+
+			return { down, out, x, hand, row, path };
+		});
+
+		// Outlines first, the skin over them, so neither arm's outline cuts into itself or the other
+		for (const { down, out, x, hand, path } of arms) {
+			for (const along of path) rect(ctx, along.x + out, along.y, 1, 1, PALETTE.k);
+			rect(ctx, x - 1, hand - 1, 4, down ? 2 : 3, PALETTE.k);
+		}
+		for (const { down, x, hand, row, path } of arms) {
+			for (const along of path) rect(ctx, along.x, along.y, 1, 1, PALETTE.a);
+			if (down) rect(ctx, x, keys.y + row, 2, 1, PALETTE.W);
+			rect(ctx, x, hand, 2, down ? 1 : 2, PALETTE.a);
+		}
+	}
+
 	// What the worker's tool is doing, at its seat: reading turns pages over the monitor, the shell throws sparks, the
 	// web sends out waves, a plan ticks itself off
 	drawActivity(ctx, worker, facility, seat) {
@@ -6653,7 +6716,9 @@ export default class Ship {
 
 		const typing = session.status === 'working' && session.tool;
 		const thinking = session.status === 'working' && !session.tool;
-		const bob = typing && Math.floor(this.time * 5 + worker.seed) % 2 ? 1 : 0;
+		// Its hands do the typing (drawTyping); its body bobs along, faster the more caffeine it's on
+		const bobRate = BOB_RATE[caffeineOf(session)];
+		const bob = typing && bobRate && Math.floor(this.time * bobRate + worker.seed) % 2 ? 1 : 0;
 		const waving = session.status === 'waiting' && Math.floor(this.time * 3) % 2;
 		// Waiting at its seat as its cache runs down it nods off, and once its cache is gone, sleeps; a drink when it's
 		// pinged or nudged wakes it again
@@ -6680,6 +6745,9 @@ export default class Ship {
 			(drowse >= 0.85 && 2) || (drowse >= 0.6 && Math.floor((this.time + worker.seed) * 0.8) % 3 === 0 ? 1 : 0);
 		const sag = pose ? pose.sag + pose.lean.y : drowsing;
 		const lift = bob + (pose?.hiccup ?? 0);
+
+		// For its arms at the keyboard, drawn with its desk, to rise and fall with it
+		worker.lift = lift;
 		// Walking: standing, a step, standing, the other step; a short-lived one sits cross-legged on the floor
 		const stride = walking && making >= 1 ? STEPS[Math.floor(worker.step) % STEPS.length] : '';
 		const sitting = !walking && onSpot(worker);

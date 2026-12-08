@@ -502,8 +502,12 @@ export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pendi
 	const { x, y } = at;
 
 	drawTodos(ctx, { x: x - 13, y: y - 6, w: 26 }, todos, time);
-	rect(ctx, x + 1, y - 11, 9, 2, PALETTE.d);
-	rect(ctx, x + 2, y - 11, 7, 1, PALETTE.m);
+	// Its keyboard: two rows of keys, the space bar's gap in the near one
+	rect(ctx, x + 1, y - 12, 12, 3, PALETTE.d);
+	rect(ctx, x + 2, y - 12, 10, 1, PALETTE.m);
+	rect(ctx, x + 2, y - 11, 2, 1, PALETTE.m);
+	rect(ctx, x + 5, y - 11, 4, 1, PALETTE.l);
+	rect(ctx, x + 10, y - 11, 2, 1, PALETTE.m);
 	rect(ctx, x - 9, y - 16, 3, 4, PALETTE.d);
 	rect(ctx, x - 17, y - SCREEN_RISE, 19, 15, PALETTE.k);
 	rect(ctx, x - 16, y - 30, 17, 13, PALETTE.d);
