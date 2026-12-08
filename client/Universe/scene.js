@@ -424,7 +424,7 @@ const PAPER = { cup: '#f2eee6', sleeve: '#a8774a', hole: '#3a2a1e', dregs: '#1c1
 const POT = { glass: '#9fb4c8', coffee: '#3a2414', lit: '#6a4a30', lid: '#2a2e36', hot: '#d0502e', cold: '#4a4f58' };
 // Where a drink stands, from its seat's desk front `at`: on the desk's top between the monitor's stand and the
 // keyboard, over the monitor's foot
-const drinkSpot = at => ({ x: at.x - 5, y: at.y - 9 });
+const drinkSpot = at => ({ x: at.x - 5, y: at.y - 8 });
 // How far right of the mug the coffee pot stands: past the keyboard
 const POT_ASIDE = 17;
 // A context this much emptier than last seen was compacted (or cleared)
@@ -4517,7 +4517,6 @@ export default class Ship {
 			const desk = this.art({ x: seat.x, y: seat.y + 0.2 });
 			const dark = {
 				screen: { ...screen, kind: 'off' },
-				engineColor: hsl(session.engine.hue ?? 215, 45, 50),
 				time: this.time,
 				seed: worker.seed,
 			};
@@ -4531,7 +4530,6 @@ export default class Ship {
 		}
 		if (worker.lounging)
 			return [...(walker.length ? walker : this.loungerParts(ctx, worker)), ...this.homeSeatParts(ctx, worker)];
-		const engineColor = hsl(session.engine.hue ?? 215, 45, 50);
 		const at = this.art({ x: seat.x, y: seat.y + 0.2 });
 		const floor = onSpot(worker) && !walker.length && this.art(this.placeOf(worker));
 		const laptop = floor && { x: floor.x - LAPTOP_ASIDE, y: floor.y };
@@ -4607,7 +4605,6 @@ export default class Ship {
 									at,
 									{
 										screen: status,
-										engineColor,
 										time: this.time,
 										seed: worker.seed,
 										todos: session.todos,
@@ -4673,7 +4670,6 @@ export default class Ship {
 			draw: () => {
 				const from = this.art({ x: island.x, y: island.y + 0.2 });
 				const to = this.art({ x: island.x + island.w, y: 0 });
-				const color = island.hue === null || island.hue === undefined ? PALETTE.l : hsl(island.hue, 55, 50);
 				// Risen out of the floor as far as it has: sunk below it and cut off at it
 				const sunk = Math.round((1 - Math.min(1, island.rise ?? 2)) * CONSOLE_TALL);
 
@@ -4682,7 +4678,7 @@ export default class Ship {
 				ctx.beginPath();
 				ctx.rect(from.x - 4, from.y - CONSOLE_TALL - 2, to.x - from.x + 8, CONSOLE_TALL + 6);
 				ctx.clip();
-				drawIsland(ctx, { from: from.x, to: to.x, y: from.y + sunk }, { color });
+				drawIsland(ctx, { from: from.x, to: to.x, y: from.y + sunk });
 				ctx.restore();
 				if (sunk > 0) return;
 
@@ -5773,7 +5769,6 @@ export default class Ship {
 									...screenOf(session),
 									kind: session.status === 'stopped' ? 'off' : 'idle',
 								},
-							engineColor: hsl(session.engine.hue ?? 215, 45, 50),
 							time: this.time,
 							seed: worker.seed,
 							frost: cacheCold(session),
@@ -6447,7 +6442,7 @@ export default class Ship {
 		const spot = drinkSpot(at);
 		// The cup stands back on the desk's top, behind the mug's place at its front edge; each one's top, where the
 		// nozzle holds it: the paper cup's is its lid
-		const drink = kind === 'warm' ? { x: spot.x, top: spot.y - (paper ? 9 : 6) } : { x: spot.x + 1, top: spot.y - 14 };
+		const drink = kind === 'warm' ? { x: spot.x, top: spot.y - (paper ? 9 : 6) } : { x: spot.x + 1, top: spot.y - 15 };
 
 		if (!serving) {
 			if (kind === 'warm' && !paper) this.drawPot(ctx, spot.x + POT_ASIDE, spot.y, { hot: true });
@@ -6504,7 +6499,7 @@ export default class Ship {
 		}
 
 		// On its side along the desk's top, its foot toward the grey's place and its mouth away
-		const floor = y - 4;
+		const floor = y - 5;
 		const left = x - 4;
 
 		// The spill, out from its mouth along the desk
@@ -6566,7 +6561,7 @@ export default class Ship {
 		const y = spot.y + lift;
 
 		// The giant cup stands at the desk's front, too tall to stand back at the monitor's foot
-		if (kind !== 'warm') return this.drawCup(ctx, { x: x + 1, y: y - 4 }, { straw: !lift });
+		if (kind !== 'warm') return this.drawCup(ctx, { x: x + 1, y: y - 5 }, { straw: !lift });
 		if (paper) {
 			this.drawPaperCup(ctx, x, y);
 			// Its lid, a sip hole to one side, where the steam comes off
@@ -8352,7 +8347,7 @@ export default class Ship {
 					rect(ctx, at.x - 17, at.y - 10, 31, 10, PALETTE.m);
 					rect(ctx, at.x - 17, at.y - 10, 31, 1, PALETTE.l);
 					rect(ctx, at.x - 17, at.y - 2, 31, 2, PALETTE.d);
-					drawSeat(ctx, at, { screen, engineColor: PALETTE.p, time: this.time, seed: seeded(ship.key) });
+					drawSeat(ctx, at, { screen, time: this.time, seed: seeded(ship.key) });
 					if (count)
 						this.labels.push({
 							text: String(count),

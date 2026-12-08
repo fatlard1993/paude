@@ -487,23 +487,21 @@ export const box = (ctx, x, y, w, h, color) => {
 	rect(ctx, x + 1, y + 1, w - 2, h - 2, color);
 };
 
-// A project's island on the bridge, `from` and `to` its ends and `y` its foot: one long console with a stripe of its
-// project's color, its conduit along under it
-export const drawIsland = (ctx, { from, to, y }, { color }) => {
+// A project's island on the bridge, `from` and `to` its ends and `y` its foot: one long console, its top deep enough
+// for what stands on it; its project's color is its conduit's, along under it
+export const drawIsland = (ctx, { from, to, y }) => {
 	rect(ctx, from - 1, y - 14, to - from + 2, 12, PALETTE.k);
 	rect(ctx, from, y - 13, to - from, 1, PALETTE.w);
-	rect(ctx, from, y - 12, to - from, 4, PALETTE.l);
-	rect(ctx, from, y - 8, to - from, 5, PALETTE.m);
-	rect(ctx, from, y - 4, to - from, 1, color);
+	rect(ctx, from, y - 12, to - from, 5, PALETTE.l);
+	rect(ctx, from, y - 7, to - from, 4, PALETTE.m);
 };
 
 // A grey's seat at its island, `at` its foot: its screen on a stand before it, large enough to read, showing what it's
 // at or what needs you; its todos in lamps along the console's front under it, and a keyboard
-export const drawSeat = (ctx, at, { screen, engineColor, time, seed, todos = [], frost, pending }) => {
+export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pending }) => {
 	const { x, y } = at;
 
-	drawTodos(ctx, { x: x - 13, y: y - 7, w: 26 }, todos, time);
-	rect(ctx, x - 13, y - 5, 26, 1, engineColor);
+	drawTodos(ctx, { x: x - 13, y: y - 6, w: 26 }, todos, time);
 	rect(ctx, x + 1, y - 11, 9, 2, PALETTE.d);
 	rect(ctx, x + 2, y - 11, 7, 1, PALETTE.m);
 	rect(ctx, x - 9, y - 16, 3, 4, PALETTE.d);
