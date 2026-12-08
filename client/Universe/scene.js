@@ -354,8 +354,10 @@ const SQUEEZED = 0.25;
 const POPPED = 0.4;
 // Heads from the biggest down, for squeezing one down through the sizes between
 const HEAD_SIZES = ['bursting', 'huge', 'big', 'small'];
-// This close to compacting itself (percent of its context left, as Claude counts it), a grey's skull throbs
+// This close to compacting itself (percent of its context left, as Claude counts it), a grey's skull bursts, a faint
+// red glow breathing slowly round it
 const BURSTING = 5;
+const GLOW_RATE = 0.4;
 const STEAM_SECONDS = 5 * 60;
 const HOT_SECONDS = 15 * 60;
 // A walk's frames by turns, as suffixes of the standing sprite's name
@@ -486,6 +488,7 @@ export const resting = session =>
 	session.status === 'stopped' ||
 	(['ready', 'waiting'].includes(session.status) && session.context?.warm === false && !keepingOf(session));
 
+const burstingOf = session => (session.untilCompact ?? Infinity) <= BURSTING;
 const headFor = fill => (fill >= 0.75 && 'huge') || (fill >= 0.5 && 'big') || 'small';
 
 // A keeper's color on the screen of a session whose reply it's reading: keeps going green, fabled purple, as the
@@ -6277,14 +6280,10 @@ export default class Ship {
 		if (compacted < COMPACT_SECONDS) this.drawCube(ctx, worker, seat, compacted / COMPACT_SECONDS);
 	}
 
-	// The head a session's grey wears: as big as its context is full, throbbing past the biggest when it's about to
+	// The head a session's grey wears: as big as its context is full, bursting past the biggest when it's about to
 	// compact itself; given its grey, while it's compacting, squeezed down from the size it was through those between
 	headOf(session, worker) {
-		const left = session.untilCompact ?? Infinity;
-		const now =
-			left <= BURSTING && Math.floor(this.time * 2 * this.throbOf(session)) % 2 === 0
-				? 'bursting'
-				: headFor(session.context?.fill ?? 0);
+		const now = burstingOf(session) ? 'bursting' : headFor(session.context?.fill ?? 0);
 		const along = (this.time - (worker?.compactedAt ?? -Infinity)) / COMPACT_SECONDS;
 
 		if (!worker?.compactedFrom || along >= SQUEEZED) return now;
@@ -6293,14 +6292,6 @@ export default class Ship {
 		const to = HEAD_SIZES.indexOf(now);
 
 		return HEAD_SIZES[Math.min(to, from + Math.floor((to - from + 1) * (along / SQUEEZED) ** 2))];
-	}
-
-	// How fast a grey about to compact itself throbs, a beat a second at the start and faster the closer it gets (0 for
-	// one that isn't)
-	throbOf(session) {
-		const left = session.untilCompact ?? Infinity;
-
-		return left <= BURSTING ? 1 + (BURSTING - left) * 0.5 : 0;
 	}
 
 	// Compacted context: squeezed out of its grey's skull, a cube pops onto the floor and is carted to the recycler in
@@ -6742,7 +6733,6 @@ export default class Ship {
 		const blinking =
 			session.status === 'ready' &&
 			(drowse >= 0.85 || (this.time + worker.seed) % 4 < 0.15 + Math.max(0, drowse - 0.5) * 3);
-		const fill = session.context?.fill ?? 0;
 		// On the lounge's couch it faces the viewer as at its seat, watching the TV on the near wall, a beer in hand; its
 		// empties going to its head the longer it's there
 		// At a cabinet it stands and plays instead
@@ -6775,19 +6765,16 @@ export default class Ship {
 			colors,
 			flip: (walking && worker.facing < 0) || (!walking && worker.seat?.side < 0),
 		});
-		const throb = this.throbOf(session);
-
-		if (throb) {
+		if (burstingOf(session)) {
 			const { h: tall } = spriteSize(head);
-			const beat = 0.5 + 0.5 * Math.sin(this.time * throb * 2 * Math.PI);
-			const glow = ctx.createRadialGradient(at.x, neck - tall / 2, 2, at.x, neck - tall / 2, 14 + beat * 8);
+			const beat = 0.5 + 0.5 * Math.sin(this.time * GLOW_RATE * 2 * Math.PI);
+			const glow = ctx.createRadialGradient(at.x, neck - tall / 2, 2, at.x, neck - tall / 2, 14 + beat * 4);
 
-			glow.addColorStop(0, `rgba(255, 70, 50, ${0.35 + beat * 0.45})`);
+			glow.addColorStop(0, `rgba(255, 70, 50, ${0.1 + beat * 0.2})`);
 			glow.addColorStop(1, 'rgba(255, 70, 50, 0)');
 			ctx.fillStyle = glow;
 			ctx.fillRect(at.x - 20, neck - tall / 2 - 20, 40, 40);
 		}
-		if (fill >= 0.9 && Math.floor(this.time * 4) % 2) ctx.globalAlpha = 0.85;
 		const aside =
 			(squeezing ? (Math.floor(this.time * 20) % 2) * 2 - 1 : 0) +
 			(pose ? pose.sway + pose.lean.x : 0) +

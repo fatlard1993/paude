@@ -79,7 +79,7 @@ const HEADS = {
 		'....kaaaaAk....',
 		'.....kaaAk.....',
 	],
-	// About to compact itself: past the biggest, veins all over it; it throbs between this and the huge one
+	// About to compact itself: past the biggest, veins all over it
 	bursting: [
 		'......kkkkk......',
 		'....kkaaaaakk....',
