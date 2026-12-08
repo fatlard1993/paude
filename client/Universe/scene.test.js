@@ -4044,16 +4044,23 @@ test("whoever stands before a terminal stands in the gap between its screen and 
 	expect(body.x - half).toBeGreaterThanOrEqual(beforeRight - 1);
 });
 
-test("a fabled session's monitor stands beside its grey however many small terminals it has out, and they stand past it", () => {
-	const with_ = agents => shipWith([answer('here', [session({ keeping: 'fabled', agents })], { projects: ['paude'] })]);
+test("a fabled session's monitor stands beside its grey however many small terminals it has out, behind them rather than pushing them out", () => {
+	const with_ = (agents, keeping = 'fabled') =>
+		shipWith([answer('here', [session({ keeping, agents })], { projects: ['paude'] })]);
 	const few = with_(0);
 	const [alone] = few.workers.values();
 	const many = with_(4);
 	const [busy] = many.workers.values();
+	const plain = with_(4, undefined);
+	const [unwatched] = plain.workers.values();
 
 	expect(many.watcherAt(busy).x - busy.seat.x).toBeCloseTo(few.watcherAt(alone).x - alone.seat.x, 5);
-	// The first small terminal's screen, five to fourteen art pixels left of its spot, clear of the monitor's body
-	expect(many.art(many.smallGreyAt(busy, 0)).x - 14).toBeGreaterThan(many.art(many.watcherAt(busy)).x + 5);
+	// Its small terminals where they'd be without it, and it behind the desk they stand at
+	expect(many.smallGreyAt(busy, 0).x - busy.seat.x).toBeCloseTo(
+		plain.smallGreyAt(unwatched, 0).x - unwatched.seat.x,
+		5,
+	);
+	expect(many.watcherAt(busy).y).toBeLessThan(many.smallGreyAt(busy, 0).y);
 });
 
 // A canvas that remembers each filled rectangle's color

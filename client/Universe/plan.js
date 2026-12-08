@@ -162,8 +162,9 @@ const islandsOf = (
 	const floored = key => brief[key] || homed.has(key);
 	// The room a seat's small terminals take to its left
 	const smallRoom = key => (agents[key] > 0 ? SMALL_ROOM + Math.min(MOST_SMALL, agents[key]) * SMALL_W : 0);
-	// A seat, with its small terminals and its monitor's standing room; a short-lived session's place on the floor
-	const seatWidth = key => (floored(key) ? BRIEF_W : SEAT_W + smallRoom(key) + (watched[key] ? WATCHER_W : 0));
+	// A seat, with its small terminals or its monitor's standing room, whichever is wider: the monitor stands behind the
+	// small terminals, not beside them; a short-lived session's place on the floor
+	const seatWidth = key => (floored(key) ? BRIEF_W : SEAT_W + Math.max(smallRoom(key), watched[key] ? WATCHER_W : 0));
 	// One island for each project, in the order given (the order their conduits come to the bridge); one seating more
 	// than an island holds split into as few as hold it, its seats shared out evenly, so no row runs on for one project.
 	// Its short-lived sessions on a spot of its own after them, stacked with them as one block; the machine's own last

@@ -325,10 +325,9 @@ const SMALL_GREY_SECONDS = 0.7;
 // Where a fabled session's monitor stands: behind its grey's seat (far enough back to be drawn behind it), just to its
 // right, in room units; and how long its pointing arm is, in art pixels
 const WATCHER_ASIDE = 1.0;
-// How far right of its grey's seat the first of its small greys sits, in room units, and how much farther past its
-// monitor when it has one: the first small screen just clear of the monitor's body
+// How far right of its grey's seat the first of its small greys sits, in room units; a monitor stands behind the desk,
+// so they sit where they would without one
 const SMALL_GREY_ASIDE = 1.8;
-const SMALL_PAST_WATCHER = 0.3;
 // How far left of a seat someone stands before its terminal, in room units: their suit in the gap between its screen
 // and the seat before's, overlapping no more than the bezels
 export const BEFORE_SCREEN = 1.1;
@@ -5229,7 +5228,7 @@ export default class Ship {
 	smallGreyAt(worker, index) {
 		const { seat } = worker;
 
-		return { x: seat.x + SMALL_GREY_ASIDE + (seat.watched ? SMALL_PAST_WATCHER : 0) + index * SMALL_W, y: seat.y };
+		return { x: seat.x + SMALL_GREY_ASIDE + index * SMALL_W, y: seat.y };
 	}
 
 	// The small greys at their terminals beside their grey's seat, budding in a spark and going in a puff; those past
