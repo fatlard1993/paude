@@ -418,6 +418,8 @@ const CUP = {
 	straw: '#ff8a1c',
 	strawLit: '#ffc27a',
 };
+// The paper cup's: a session kept warm to go, Claude's own short keeping
+const PAPER = { cup: '#f2eee6', sleeve: '#a8774a', hole: '#3a2a1e', dregs: '#1c1611' };
 // A context this much emptier than last seen was compacted (or cleared)
 const COMPACTED = 0.2;
 // Whether what changed was tested since, worst first, and how inspection shows each
@@ -453,6 +455,8 @@ const drinkOf = session => {
 // kept since (`spent`, as its paude tells it); fabled, it had none
 const spentDrinkOf = session =>
 	!drinkOf(session) && ['warm', 'going'].includes(session.spent) ? session.spent : undefined;
+// Kept warm to go, its coffee comes in a paper cup rather than a mug
+const paperOf = session => Boolean(session.toGo);
 // Sat on the floor of a short-lived spot with a laptop, rather than at an island's seat
 const onSpot = worker => Boolean(worker.seat?.spot) && !worker.lounging && !worker.seat?.housing;
 // How far left of where it sits its laptop stands, in art pixels
@@ -1552,7 +1556,12 @@ export default class Ship {
 			// Its coffee or giant cup given or taken: the tube brings it, or takes it away
 			// Run out its time, its drink isn't taken away: it's left where it stands, finished
 			if (worker && drinkOf(worker.session) !== drinkOf(session) && !spentDrinkOf(session))
-				worker.serving = { at: this.time, give: drinkOf(session), take: drinkOf(worker.session) };
+				worker.serving = {
+					at: this.time,
+					give: drinkOf(session),
+					take: drinkOf(worker.session),
+					paper: drinkOf(session) ? paperOf(session) : paperOf(worker.session),
+				};
 			if (worker) this.noteWatcher(worker, session);
 			if (worker) Object.assign(worker, { session, lounging, leaving: worker.vaporizedAt !== undefined });
 			if (worker) this.noteKeeping(worker, session);
@@ -4555,7 +4564,7 @@ export default class Ship {
 				? [{ y: seat.y + SEAT_LAYER.onDesk, draw: () => this.drawPick(ctx, worker, at) }]
 				: []),
 			...(spentDrinkOf(session) && !this.serving(worker)
-				? [{ y: seat.y + SEAT_LAYER.onDesk, draw: () => this.drawSpentDrink(ctx, spentDrinkOf(session), at) }]
+				? [{ y: seat.y + SEAT_LAYER.onDesk, draw: () => this.drawSpentDrink(ctx, spentDrinkOf(session), at, paperOf(session)) }]
 				: []),
 			{
 				y: seat.y + SEAT_LAYER.pins,
@@ -5762,7 +5771,7 @@ export default class Ship {
 					),
 			},
 			// What it finished before it left is still on its desk
-			...(finished ? [{ y: homeSeat.y + SEAT_LAYER.onDesk, draw: () => this.drawSpentDrink(ctx, finished, at) }] : []),
+			...(finished ? [{ y: homeSeat.y + SEAT_LAYER.onDesk, draw: () => this.drawSpentDrink(ctx, finished, at, paperOf(session)) }] : []),
 		];
 	}
 
@@ -6325,6 +6334,13 @@ export default class Ship {
 	drawSip(ctx, worker, at, neck) {
 		const spot = { x: at.x + 2, y: neck - 1 };
 
+		if (drinkOf(worker.session) === 'warm' && paperOf(worker.session)) {
+			// Tipped up to its mouth, lid first, its sleeve round the middle
+			for (let step = 0; step < 3; step++)
+				rect(ctx, spot.x + step, spot.y - step, 3, 3, [PAPER.cup, PAPER.sleeve, PALETTE.k][step]);
+
+			return;
+		}
 		if (drinkOf(worker.session) === 'warm') {
 			for (let step = 0; step < 3; step++)
 				rect(ctx, spot.x + step, spot.y - step, 3, 3, step === 1 ? '#e8e2d6' : PALETTE.k);
@@ -6413,12 +6429,14 @@ export default class Ship {
 
 		const serving = this.serving(worker);
 		const kind = serving ? (serving.give ?? serving.take) : drinkOf(worker.session);
+		const paper = serving ? serving.paper : paperOf(worker.session);
 		const spot = { x: at.x + 12, y: at.y - 7 };
 		// The cup stands back on the desk's top, behind the mug's place at its front edge; each one's top, where the
-		// nozzle holds it
-		const drink = kind === 'warm' ? { x: spot.x, top: spot.y - 6 } : { x: spot.x + 3, top: spot.y - 16 };
+		// nozzle holds it: the paper cup's is its lid
+		const drink =
+			kind === 'warm' ? { x: spot.x, top: spot.y - (paper ? 9 : 6) } : { x: spot.x + 3, top: spot.y - 16 };
 
-		if (!serving) return this.drawDrink(ctx, worker, kind, spot, 0);
+		if (!serving) return this.drawDrink(ctx, worker, kind, spot, 0, paper);
 
 		const ceiling = this.pipeFrom(worker.seat)[0].y;
 		const t = (this.time - serving.at) / SERVE_SECONDS;
@@ -6431,7 +6449,7 @@ export default class Ship {
 		ctx.beginPath();
 		ctx.rect(drink.x - 20, ceiling, 40, at.y - ceiling + 4);
 		ctx.clip();
-		this.drawDrink(ctx, worker, kind, spot, held ? mouth + 1 - drink.top : 0);
+		this.drawDrink(ctx, worker, kind, spot, held ? mouth + 1 - drink.top : 0, paper);
 		ctx.restore();
 		this.drawNozzle(ctx, drink.x, ceiling, mouth);
 	}
@@ -6441,10 +6459,19 @@ export default class Ship {
 	// What a session kept until its time ran out leaves on its console, `at` its seat's desk: kept warm, its mug drained,
 	// a ring of coffee dried in the bottom and no steam off it; kept going, its giant cup tipped over on its side, the
 	// lid come off beside it and the last of it spilt
-	drawSpentDrink(ctx, kind, at) {
+	drawSpentDrink(ctx, kind, at, paper = false) {
 		const spot = { x: at.x + 12, y: at.y - 7 };
 		const { x, y } = spot;
 
+		// Kept warm to go: the paper cup drained, its lid off and dropped on the desk beside it
+		if (kind === 'warm' && paper) {
+			this.drawPaperCup(ctx, x, y);
+			rect(ctx, x - 2, y - 6, 5, 1, PAPER.dregs);
+			rect(ctx, x + 4, y - 1, 6, 2, PALETTE.k);
+			rect(ctx, x + 5, y - 1, 4, 1, PAPER.cup);
+
+			return;
+		}
 		if (kind === 'warm') {
 			rect(ctx, x - 3, y - 6, 7, 7, PALETTE.k);
 			rect(ctx, x - 2, y - 5, 5, 5, '#e8e2d6');
@@ -6485,11 +6512,33 @@ export default class Ship {
 		rect(ctx, left + 13, floor - 2, 5, 1, CUP.straw);
 	}
 
-	drawDrink(ctx, worker, kind, spot, lift) {
+	// A paper cup of coffee, `x, y` the middle of its foot: narrowing to the foot, a sleeve round it, no lid
+	drawPaperCup(ctx, x, y) {
+		rect(ctx, x - 3, y - 6, 7, 3, PALETTE.k);
+		rect(ctx, x - 2, y - 3, 5, 4, PALETTE.k);
+		rect(ctx, x - 2, y - 6, 5, 2, PAPER.cup);
+		rect(ctx, x - 1, y - 3, 3, 3, PAPER.cup);
+		rect(ctx, x - 2, y - 4, 5, 1, PAPER.sleeve);
+		rect(ctx, x - 1, y - 3, 3, 1, PAPER.sleeve);
+	}
+
+	drawDrink(ctx, worker, kind, spot, lift, paper = false) {
 		const { x } = spot;
 		const y = spot.y + lift;
 
 		if (kind !== 'warm') return this.drawCup(ctx, { x: x + 3, y: y - 6 }, { straw: !lift });
+		if (paper) {
+			this.drawPaperCup(ctx, x, y);
+			// Its lid, a sip hole to one side, where the steam comes off
+			rect(ctx, x - 4, y - 8, 9, 2, PALETTE.k);
+			rect(ctx, x - 3, y - 9, 7, 1, PALETTE.k);
+			rect(ctx, x - 3, y - 8, 7, 1, PAPER.cup);
+			rect(ctx, x + 1, y - 8, 1, 1, PAPER.hole);
+			if (lift) return;
+			this.drawSteam(ctx, worker, x + 1, y - 10);
+
+			return;
+		}
 
 		rect(ctx, x - 3, y - 6, 7, 7, PALETTE.k);
 		rect(ctx, x - 2, y - 5, 5, 5, '#e8e2d6');
@@ -6498,10 +6547,15 @@ export default class Ship {
 		rect(ctx, x + 4, y - 3, 1, 1, '#e8e2d6');
 		if (lift) return;
 
+		this.drawSteam(ctx, worker, x, y - 8);
+	}
+
+	// A wisp rising off a hot drink from `x, y`, fading as it goes
+	drawSteam(ctx, worker, x, y) {
 		const rise = (this.time * 0.9 + worker.seed) % 1;
 
 		ctx.globalAlpha = 0.7 * (1 - rise);
-		rect(ctx, x + (Math.floor(rise * 3) % 2), y - 8 - Math.round(rise * 6), 1, 2, PALETTE.W);
+		rect(ctx, x + (Math.floor(rise * 3) % 2), y - Math.round(rise * 6), 1, 2, PALETTE.W);
 		ctx.globalAlpha = 1;
 	}
 

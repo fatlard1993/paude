@@ -14,6 +14,9 @@ import { noteCrew } from './crew';
 export const PING_AFTER_MS = 50 * 60 * 1000;
 export const DEFAULT_HOURS = 12;
 export const MAX_HOURS = 48;
+// Kept warm to go: what Claude itself puts on before a task that may outlast the cache's hour, without asking anyone,
+// so it's kept short. The person keeping a session warm on their own is the long one.
+export const TO_GO_HOURS = 3;
 const CHECK_MS = 60 * 1000;
 export const PING = 'keep-warm ping from paude: reply with only "·" and no tool calls';
 // What a session that keeps going is sent after each turn that doesn't need the person: what to do next toward their
@@ -157,7 +160,7 @@ const letGo = id => {
 	if (monitor) forgetMonitor(monitor).catch(() => {});
 };
 
-export const keepWarm = async (id, hours, now = Date.now(), { going = false, fabled = false } = {}) => {
+export const keepWarm = async (id, hours, now = Date.now(), { going = false, fabled = false, toGo = false } = {}) => {
 	// Kept again, or switched off by hand: what its last keeping left behind is cleared away
 	if (id in spent) {
 		delete spent[id];
@@ -171,6 +174,7 @@ export const keepWarm = async (id, hours, now = Date.now(), { going = false, fab
 			hours: kept,
 			until: now + kept * HOUR_MS,
 			...((going || fabled) && { going: true }),
+			...(toGo && !going && !fabled && { toGo: true }),
 			...(fabled && { fabled: true, monitor: monitor ?? crypto.randomUUID() }),
 			...(!fabled && monitor && { monitor }),
 			...(monitor && seen && { seen }),
@@ -180,12 +184,27 @@ export const keepWarm = async (id, hours, now = Date.now(), { going = false, fab
 		if (!lastTurnAt.has(id)) lastTurnAt.set(id, now);
 	} else letGo(id);
 	console.log(
-		`Keep ${(fabled && 'fabled') || (going && 'going') || 'warm'} ${id}: ${hours > 0 ? `on until ${new Date(warm[id].until).toISOString()}` : 'off'}`,
+		`Keep ${(fabled && 'fabled') || (going && 'going') || (toGo && 'warm to go') || 'warm'} ${id}: ${hours > 0 ? `on until ${new Date(warm[id].until).toISOString()}` : 'off'}`,
 	);
 	if (file) await save();
 
 	return warmUntil(id, now);
 };
+
+// Kept warm to go, as Claude asks before a long task: TO_GO_HOURS, unless it's kept already, which is left as it is.
+// { warmUntil, kept, already }, kept 'to-go', 'warm', 'going' or 'fabled'
+export const keepToGo = async (id, now = Date.now()) => {
+	const kept = keptOf(id, now);
+
+	if (kept)
+		return { warmUntil: warmUntil(id, now), kept: kept === 'warm' && warm[id].toGo ? 'to-go' : kept, already: true };
+
+	return { warmUntil: await keepWarm(id, TO_GO_HOURS, now, { toGo: true }), kept: 'to-go', already: false };
+};
+
+// Whether its drink is the paper cup: kept warm to go now, or kept so until that ran out and not kept since
+export const toGoOf = (id, now = Date.now()) =>
+	warmUntil(id, now) ? Boolean(warm[id].toGo) : Boolean(spent[id]?.toGo);
 
 export const stopKeepingWarm = async id => {
 	lastTurnAt.delete(id);
@@ -339,7 +358,11 @@ export const checkWarm = async (sessionOf, now = Date.now(), { pause = () => Bun
 			console.log(`Keep warm ${id}: off, ${session ? 'past its cutoff' : 'not running'}`);
 			// Run out to its cutoff, not stopped short: remembered as spent
 			if (until <= now) {
-				spent[id] = { kind: (warm[id].fabled && 'fabled') || (warm[id].going && 'going') || 'warm', at: now };
+				spent[id] = {
+					kind: (warm[id].fabled && 'fabled') || (warm[id].going && 'going') || 'warm',
+					at: now,
+					...(warm[id].toGo && { toGo: true }),
+				};
 				ranOut = true;
 			}
 			letGo(id);

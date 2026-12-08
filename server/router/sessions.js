@@ -182,7 +182,7 @@ const arcadeDefaultOf = async name => {
 };
 
 // A new session, kept warm, kept going, fabled or short-lived from the start when asked, on the model asked for: mode
-// is 'warm', 'going', 'fabled', 'brief' or anything else for none, model one of MODEL_NAMES or anything else for the default.
+// is 'warm', 'to-go', 'going', 'fabled', 'brief' or anything else for none, model one of MODEL_NAMES or anything else for the default.
 // Whoever starts it watches its project from then on, unless they turned that off themselves
 export const startWith = async (folder, text, { mode, model, identity, project = projectOf(folder), arcade } = {}) => {
 	await assertClaudeLoggedIn();
@@ -972,7 +972,7 @@ const sessionsRoutes = async (request, server) => {
 
 		const { lifetime } = await request.json();
 
-		if (!LIFETIMES.includes(lifetime)) return new Response('Ordinary, warm, going, fabled or brief', { status: 400 });
+		if (!LIFETIMES.includes(lifetime)) return new Response('Ordinary, warm, to-go, going, fabled or brief', { status: 400 });
 		if (WARM_LIFETIMES.includes(lifetime) && !runningSession(match.id))
 			return new Response('Only a running session stays warm, keeps going or is fabled', { status: 409 });
 

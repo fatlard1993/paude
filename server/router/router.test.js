@@ -19,6 +19,7 @@ import { setPublicUrl, setServerName } from '../serverSettings';
 import { initShares, shareNamed } from '../shares';
 import { modelOf, setModel } from '../sessionModels';
 import { arcadeModeOf, setArcadeMode } from '../arcadeMode';
+import { TO_GO_HOURS, keepWarm, keptOf, toGoOf } from '../keepWarm';
 import { MODEL_NAMES } from '../../shared/models';
 import { initSessionStarts, originPrompt, recordStart, startToken } from '../sessionStarts';
 import { readAnswers } from '../../cli/sessionStart';
@@ -513,6 +514,28 @@ test("what a session made is edited wherever it landed, within what the owner ma
 	expect((await save({ path: plan, text: 'x\n', hash: hashOf('the plan\n') }, reviewer)).status).toBe(403);
 	expect((await save({ path: plan, text: 'the plan, paired\n', hash: hashOf('the plan\n') }, pair)).status).toBe(200);
 	expect(await Bun.file(plan).text()).toBe('the plan, paired\n');
+});
+
+test('a session keeps itself warm to go at its own address, asking no one, and leaves a longer keeping as it is', async () => {
+	const at = id => `${server.url}api/session-starts/${session.id}/${startToken(hookSecret, id)}/to-go`;
+	const before = Date.now();
+
+	expect((await fetch(at(other.id), { method: 'POST' })).status).toBe(404);
+
+	const kept = await (await fetch(at(session.id), { method: 'POST' })).json();
+
+	expect(kept).toMatchObject({ kept: 'to-go', already: false });
+	expect(kept.warmUntil).toBeGreaterThanOrEqual(before + TO_GO_HOURS * 60 * 60 * 1000);
+	expect(toGoOf(session.id)).toBe(true);
+	expect(await (await fetch(at(session.id), { method: 'POST' })).json()).toMatchObject({ already: true });
+
+	await keepWarm(session.id, 12, Date.now(), { going: true });
+	expect(await (await fetch(at(session.id), { method: 'POST' })).json()).toMatchObject({
+		kept: 'going',
+		already: true,
+	});
+	expect(keptOf(session.id)).toBe('going');
+	await keepWarm(session.id, 0);
 });
 
 test('a session asks to start another at its own address, its people are asked, and a yes from one who types starts it', async () => {

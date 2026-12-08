@@ -10,6 +10,7 @@ import { projectOf, projectPath } from '../projects';
 import { remoteCall, remoteNamed, remoteServer, remoteWithId } from '../remotes';
 import { serverName, serverSettings } from '../serverSettings';
 import { askClaude } from '../claudeInbox';
+import { keepToGo } from '../keepWarm';
 import {
 	askToStart,
 	inLineage,
@@ -507,6 +508,16 @@ const sessionStartsRoutes = async request => {
 	const forwarded = await forwardedRoutes(request);
 
 	if (forwarded) return forwarded;
+
+	// Kept warm to go, as Claude asks before a long task: short, so nobody is asked
+	const toGo = requestMatch('POST', '/api/session-starts/:session/:token/to-go', request);
+
+	if (toGo) {
+		if (toGo.token !== startToken(hookSecret, toGo.session)) return new Response('Not Found', { status: 404 });
+		if (!runningSession(toGo.session)) return new Response('Only a running session stays warm', { status: 409 });
+
+		return Response.json(await keepToGo(toGo.session));
+	}
 
 	const match =
 		requestMatch('POST', '/api/session-starts/:session/:token', request) ||

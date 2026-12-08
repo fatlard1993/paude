@@ -1,12 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
 
-import { fabledOn, goingOn, monitorOf, warmUntil } from './keepWarm';
+import { DEFAULT_HOURS, TO_GO_HOURS, fabledOn, goingOn, monitorOf, warmUntil } from './keepWarm';
 import { HOURS as FABLED_HOURS } from './fabled';
 import { UNDO_MS, WARM_LIFETIMES, lastSwitch, lifetimeOf, switchLifetime } from './lifetime';
 
 // Every test file in a run shares briefSessions; a session left brief here gets swept in its tests
 afterAll(() =>
-	Promise.all(['switched', 'walked-back', 'unchanged', 'going', 'fabled'].map(id => switchLifetime(id, 'ordinary'))),
+	Promise.all(['switched', 'walked-back', 'unchanged', 'going', 'fabled', 'to-go'].map(id => switchLifetime(id, 'ordinary'))),
 );
 
 test('a switch by hand keeps what it was for an hour, to put back', async () => {
@@ -67,4 +67,18 @@ test('fabled keeps going with a monitor of its own, for longer; switching to goi
 	await switchLifetime('fabled', 'ordinary');
 	expect(lifetimeOf('fabled')).toBe('ordinary');
 	expect(monitorOf('fabled')).toBeNull();
+});
+
+test('to go is kept warm for TO_GO_HOURS, and switching to warm makes it the long keeping', async () => {
+	const before = Date.now();
+
+	await switchLifetime('to-go', 'to-go');
+	expect(lifetimeOf('to-go')).toBe('to-go');
+	expect(WARM_LIFETIMES).toContain('to-go');
+	expect(warmUntil('to-go')).toBeGreaterThanOrEqual(before + TO_GO_HOURS * 60 * 60 * 1000);
+	expect(warmUntil('to-go')).toBeLessThan(before + (TO_GO_HOURS + 1) * 60 * 60 * 1000);
+
+	await switchLifetime('to-go', 'warm');
+	expect(lifetimeOf('to-go')).toBe('warm');
+	expect(warmUntil('to-go')).toBeGreaterThanOrEqual(before + DEFAULT_HOURS * 60 * 60 * 1000);
 });

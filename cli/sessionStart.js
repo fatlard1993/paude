@@ -18,7 +18,11 @@ paude ask [<paude>:]<session-id> [--] <prompt...>
   from it. Waits for the answer, as paude start does. With no prompt words, the prompt is read from stdin.
 paude lineage
   From inside a paude session: the session it was started from and the sessions it started, on this paude or another,
-  with each one's status, transcript and page.`;
+  with each one's status, transcript and page.
+paude to-go
+  From inside a paude session: keep it warm for the next 3 hours (counted from the last real prompt), the paper cup
+  on its console, so a long task outlasting the cache's hour comes back to it whole. Asks no one. A session kept warm
+  already is left as it is.`;
 
 const OPTIONS = { '--project': 'project', '--worktree': 'worktree', '--model': 'model' };
 
@@ -46,7 +50,7 @@ export const parseStart = args => {
 
 const outside = () =>
 	new Error(
-		'paude start, paude ask and paude lineage work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
+		'paude start, paude ask, paude lineage and paude to-go work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
 	);
 
 const address = () => {
@@ -135,6 +139,22 @@ export const lineage = async () => {
 	);
 	console.log(
 		started.length ? `\nStarted from here:\n${started.map(shown).join('\n')}` : '\nStarted from here: none yet.',
+	);
+};
+
+const clock = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+export const toGo = async () => {
+	const response = await fetch(`${address()}/to-go`, { method: 'POST' });
+
+	if (!response.ok) throw await failed(response);
+
+	const { warmUntil, kept, already } = await response.json();
+
+	console.log(
+		already
+			? `${{ 'to-go': 'Warm to go', warm: 'Kept warm', going: 'Keeps going', fabled: 'Fabled' }[kept] ?? 'Kept'} already, until ${clock(warmUntil)}: left as it is.`
+			: `🥤 to go: warm until ${clock(warmUntil)}.`,
 	);
 };
 

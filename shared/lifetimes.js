@@ -7,6 +7,12 @@ export const LIFETIMES = {
 		mark: '☕',
 		detail: 'pinged while you are away so it comes back cached, 12 hours from your last message',
 	},
+	'to-go': {
+		label: 'Warm to go',
+		icon: 'mug-saucer',
+		mark: '🥤',
+		detail: 'kept warm, as Claude puts on itself before a long task, 3 hours from your last message',
+	},
 	going: {
 		label: 'Keeps going',
 		icon: 'forward',
@@ -30,6 +36,6 @@ export const LIFETIMES = {
 };
 
 // Those kept warm while you're away
-export const WARM_LIFETIMES = ['warm', 'going', 'fabled'];
+export const WARM_LIFETIMES = ['warm', 'to-go', 'going', 'fabled'];
 
 export const clockTime = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

@@ -6,18 +6,21 @@ import {
 	PING,
 	PING_AFTER_MS,
 	QUESTION_PING,
+	TO_GO_HOURS,
 	boostOf,
 	noteAsking,
 	readingOf,
 	checkWarm,
 	claudeActive,
 	forgetMonitorsWith,
+	keepToGo,
 	keepWarm,
 	keptOf,
 	monitorOf,
 	noteMonitor,
 	spentOf,
 	stopKeepingWarm,
+	toGoOf,
 	nudgeWith,
 	typeWhenIdle,
 	warmMonitorsWith,
@@ -314,4 +317,29 @@ test('a session left on a question is pinged through its field for words, to ask
 	expect(session.typed).toEqual([]);
 	expect(answered).toEqual([['What next?', '4', QUESTION_PING]]);
 	expect(boostOf('asking', PING_AFTER_MS)?.kind).toBe('warm');
+});
+
+test('kept warm to go for TO_GO_HOURS, its cup paper, and left paper once it runs out', async () => {
+	const session = fakeSession();
+
+	expect(await keepToGo('to-go', 0)).toEqual({ warmUntil: TO_GO_HOURS * HOUR, kept: 'to-go', already: false });
+	expect(await keepToGo('to-go', 0)).toMatchObject({ kept: 'to-go', already: true });
+	expect(keptOf('to-go', 0)).toBe('warm');
+	expect(toGoOf('to-go', 0)).toBe(true);
+
+	await checkWarm(only('to-go', session), TO_GO_HOURS * HOUR);
+	expect(warmUntil('to-go', TO_GO_HOURS * HOUR)).toBeNull();
+	expect(spentOf('to-go')).toBe('warm');
+	expect(toGoOf('to-go', TO_GO_HOURS * HOUR)).toBe(true);
+
+	await keepWarm('to-go', 12, TO_GO_HOURS * HOUR);
+	expect(toGoOf('to-go', TO_GO_HOURS * HOUR)).toBe(false);
+	await keepWarm('to-go', 0, 0);
+});
+
+test('to go leaves a session kept already as it is', async () => {
+	await keepWarm('kept-long', 12, 0, { going: true });
+	expect(await keepToGo('kept-long', 0)).toEqual({ warmUntil: 12 * HOUR, kept: 'going', already: true });
+	expect(toGoOf('kept-long', 0)).toBe(false);
+	await keepWarm('kept-long', 0, 0);
 });

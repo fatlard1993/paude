@@ -4,14 +4,15 @@ import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { isBrief, keepSession, markBrief } from './briefSessions';
 import { HOURS as FABLED_HOURS } from './fabled';
-import { DEFAULT_HOURS, fabledOn, goingOn, keepWarm, warmUntil } from './keepWarm';
+import { DEFAULT_HOURS, TO_GO_HOURS, fabledOn, goingOn, keepWarm, toGoOf, warmUntil } from './keepWarm';
 
-// How long a session lasts: 'ordinary' (until it's deleted), 'warm' (kept warm while you're away), 'going' (kept warm,
+// How long a session lasts: 'ordinary' (until it's deleted), 'warm' (kept warm while you're away), 'to-go' (kept warm
+// for a few hours, what Claude puts on itself before a long task), 'going' (kept warm,
 // and nudged on while its replies leave work undone: keepGoing), 'fabled' (kept going by a Fable monitor of its own,
 // with more room and for longer: fabled), or 'brief' (deleted once its cache lets go with nobody in it). Set when it
 // starts, and changed whenever.
-export const LIFETIMES = ['ordinary', 'warm', 'going', 'fabled', 'brief'];
-export const WARM_LIFETIMES = ['warm', 'going', 'fabled'];
+export const LIFETIMES = ['ordinary', 'warm', 'to-go', 'going', 'fabled', 'brief'];
+export const WARM_LIFETIMES = ['warm', 'to-go', 'going', 'fabled'];
 // A switch made by hand stays on show this long, to be put back: the hour Claude's cache holds a conversation, inside
 // which putting it back finds things as they were. { [sessionId]: { was, at } }
 export const UNDO_MS = 60 * 60 * 1000;
@@ -27,7 +28,7 @@ export const initLifetime = async dataDir => {
 };
 
 export const lifetimeOf = id => {
-	if (warmUntil(id)) return (fabledOn(id) && 'fabled') || (goingOn(id) && 'going') || 'warm';
+	if (warmUntil(id)) return (fabledOn(id) && 'fabled') || (goingOn(id) && 'going') || (toGoOf(id) && 'to-go') || 'warm';
 
 	return isBrief(id) ? 'brief' : 'ordinary';
 };
@@ -42,11 +43,15 @@ export const lastSwitch = (id, now = Date.now()) => {
 export const setLifetime = async (id, lifetime) => {
 	await keepWarm(
 		id,
-		(lifetime === 'fabled' && FABLED_HOURS) || (WARM_LIFETIMES.includes(lifetime) && DEFAULT_HOURS) || 0,
+		(lifetime === 'fabled' && FABLED_HOURS) ||
+			(lifetime === 'to-go' && TO_GO_HOURS) ||
+			(WARM_LIFETIMES.includes(lifetime) && DEFAULT_HOURS) ||
+			0,
 		Date.now(),
 		{
 			going: lifetime === 'going',
 			fabled: lifetime === 'fabled',
+			toGo: lifetime === 'to-go',
 		},
 	);
 	if (lifetime === 'brief') await markBrief(id);
