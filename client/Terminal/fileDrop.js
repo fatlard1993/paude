@@ -3,8 +3,8 @@ import { Notify } from '@vanilla-bean/components';
 import { attachFile } from '../api';
 
 // Files saved on the server for the session and their paths handed to `paste`, for Claude's prompt (`base` for another
-// paude's session, through this one); an image's path becomes an attached image
-export const attachFiles = async (files, sessionId, paste, base = '') => {
+// paude's session, through this one, else the route the session is known by); an image's path becomes an attached image
+export const attachFiles = async (files, sessionId, paste, base) => {
 	const paths = [];
 
 	for (const file of files) {
@@ -28,7 +28,7 @@ export const pickFiles = onFiles => {
 };
 
 // Files dropped or pasted onto a terminal's screen are attached; a text paste still goes through as typing
-export const acceptFiles = (screen, sessionId, paste, base = '') => {
+export const acceptFiles = (screen, sessionId, paste, base) => {
 	const carriesFiles = event => event.dataTransfer?.types.includes('Files');
 	const attach = files => attachFiles(files, sessionId, paste, base);
 
