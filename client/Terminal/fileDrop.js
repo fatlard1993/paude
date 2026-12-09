@@ -47,12 +47,19 @@ export const acceptFiles = (screen, sessionId, paste, base) => {
 	screen.addEventListener(
 		'paste',
 		event => {
-			const files = [...(event.clipboardData?.files ?? [])];
+			const { files = [], items = [] } = event.clipboardData ?? {};
+			// An image copied from a screenshot can come as an item only, with no file listed for it
+			const pasted = files.length
+				? [...files]
+				: [...items]
+						.filter(item => item.kind === 'file')
+						.map(item => item.getAsFile())
+						.filter(Boolean);
 
-			if (!files.length) return;
+			if (!pasted.length) return;
 			event.preventDefault();
 			event.stopPropagation();
-			attach(files);
+			attach(pasted);
 		},
 		true,
 	);

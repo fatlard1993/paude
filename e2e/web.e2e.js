@@ -824,6 +824,44 @@ test(
 );
 
 test(
+	"Ctrl+V in a session's terminal pastes this device's clipboard: an image attached to Claude's prompt, text typed in",
+	async () => {
+		const { browser, page } = await openSession('dom', servers.turns);
+		const attached = [];
+		// A key pressed for real carries the browser's paste with it, which runs only if the key isn't taken
+		const ctrlV = async () => {
+			await page.keyboard.down('Control');
+			await page.keyboard.down('KeyV', { commands: ['Paste'] });
+			await page.keyboard.up('KeyV');
+			await page.keyboard.up('Control');
+		};
+		const screenText = () => page.$eval('.xterm-rows', rows => rows.textContent.replace(/\s+/g, ''));
+
+		page.on('request', request => request.url().includes('/attachments') && attached.push(request.method()));
+		try {
+			await page.click('.xterm-screen');
+			await page.evaluate(async () => {
+				const canvas = Object.assign(document.createElement('canvas'), { width: 8, height: 8 });
+				const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+
+				await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]);
+			});
+			await ctrlV();
+			await eventually(async () => {
+				expect(attached).toEqual(['POST']);
+				expect(await screenText()).toContain('image.png');
+			});
+			await page.evaluate(() => navigator.clipboard.writeText('pastedtext'));
+			await ctrlV();
+			await eventually(async () => expect(await screenText()).toContain('pastedtext'));
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);
+
+test(
 	"on a phone the universe's drawer drags up over the bar, as far as where the bar's buttons start",
 	async () => {
 		const server = servers.turns;
