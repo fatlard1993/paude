@@ -824,6 +824,51 @@ test(
 );
 
 test(
+	"on a phone the universe's drawer drags up over the bar, as far as where the bar's buttons start",
+	async () => {
+		const server = servers.turns;
+		const { browser, page } = await openBrowser('dom');
+
+		try {
+			await page.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
+			await page.goto(await server.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/universe'));
+			await page.waitForSelector('.drawer .focus-card', { visible: true, timeout: 20_000 });
+			await page.keyboard.press('n');
+			await page.waitForSelector('.drawer .reply-card textarea', { visible: true });
+			await page.evaluate(() => document.activeElement?.blur());
+
+			const grip = await page.$eval('.drawer > .grip', each => {
+				const { left, width, top, height } = each.getBoundingClientRect();
+
+				return { x: left + width / 2, y: top + height / 2 };
+			});
+
+			await page.mouse.move(grip.x, grip.y);
+			await page.mouse.down();
+			await page.mouse.move(grip.x, 0, { steps: 8 });
+			await page.mouse.up();
+			await eventually(async () => {
+				const reach = await page.evaluate(() => {
+					const bar = document.querySelector('.variant-bar');
+
+					return {
+						drawer: document.querySelector('.drawer').getBoundingClientRect().top,
+						buttons: bar.getBoundingClientRect().top + parseFloat(getComputedStyle(bar).paddingTop),
+					};
+				});
+
+				expect(Math.abs(reach.drawer - reach.buttons)).toBeLessThanOrEqual(1);
+			});
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);
+
+test(
 	"on a phone a session's terminal in the universe's drawer fits its width at a readable font, nothing cut off at the right",
 	async () => {
 		const server = servers.turns;

@@ -214,8 +214,8 @@ const resizable = card => {
 };
 
 // On a phone one drawer up from the bottom holds the card, the dock and the reply cards; a handle along its top drags
-// it taller or shorter (the stage's --drawer), and the height is kept apart from the width kept for wide windows. The
-// handle, to be put in the drawer.
+// it taller or shorter (the stage's --drawer), as far up as over the bar (the stage's --over), and the height is kept
+// apart from the width kept for wide windows. The handle, to be put in the drawer.
 const drawerHandle = (card, stage) => {
 	const grip = element('div', 'grip');
 
@@ -225,7 +225,7 @@ const drawerHandle = (card, stage) => {
 		grip.setPointerCapture(down.pointerId);
 
 		const bottom = card.getBoundingClientRect().bottom;
-		const most = stage.clientHeight - 24;
+		const most = stage.clientHeight + (parseFloat(stage.style.getPropertyValue('--over')) || 0);
 		const move = event => {
 			const height = Math.round(Math.max(DOCK_SHORTEST, Math.min(most, bottom - event.clientY)));
 
@@ -337,8 +337,20 @@ export default class Universe extends View {
 				this.drawerWide = this.drawer.offsetWidth;
 			});
 
+			// How far over the bar it can be dragged: up to where the bar's buttons start, past the phone's notch
+			const reach = new ResizeObserver(() => {
+				const top = bar.elem.getBoundingClientRect().top + parseFloat(getComputedStyle(bar.elem).paddingTop);
+
+				this.stage.elem.style.setProperty('--over', `${Math.max(0, this.stage.elem.getBoundingClientRect().top - top)}px`);
+			});
+
 			measure.observe(this.drawer);
-			this.addCleanup('drawer', () => measure.disconnect());
+			reach.observe(bar.elem);
+			reach.observe(this.stage.elem);
+			this.addCleanup('drawer', () => {
+				measure.disconnect();
+				reach.disconnect();
+			});
 		}
 		this.stage.elem.append(this.canvas, this.drawer ?? this.focus, this.tip);
 		// A ship for each subscription; `aboard` the one on the stage
@@ -2000,7 +2012,8 @@ export default class Universe extends View {
 
 		const opens = parseFloat(this.stage.elem.style.getPropertyValue('--drawer')) || height * DRAWER_OPENS;
 
-		if (!folded) return ship.keepClear({ aside: 0, below: this.drawerTall ?? 0 });
+		// Over the bar, it covers none of the stage
+		if (!folded) return ship.keepClear({ aside: 0, below: Math.min(this.drawerTall ?? 0, height) });
 
 		return ship.keepClear({ aside: 0, below: ship.tight ? Math.min(opens, height - 24) : 0 });
 	}

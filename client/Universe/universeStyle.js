@@ -844,6 +844,11 @@ export const Stage = styled(
 		/* On a phone one drawer up from the bottom holds the card, the dock and the reply cards, whichever are up: the
 		   dock's glass with a rounded top edge and a handle along it, each thing inside a plain block */
 		@media ${media.phone} {
+			/* The drawer dragged up over the bar, not cut off at the stage's top */
+			& {
+				overflow: visible;
+			}
+
 			.drawer {
 				position: absolute;
 				right: 0;
@@ -854,7 +859,7 @@ export const Stage = styled(
 				flex-direction: column;
 				gap: ${space.sm};
 				height: var(--drawer, ${DRAWER_OPENS * 100}%);
-				max-height: calc(100% - 24px);
+				max-height: calc(100% + var(--over, 0px));
 				padding: ${space.lg} ${space.md} calc(${space.sm} + env(safe-area-inset-bottom, 0px));
 				box-sizing: border-box;
 				border: 1px solid ${colors.border};
@@ -870,7 +875,7 @@ export const Stage = styled(
 			/* Holding only the panel about what's looked at: no taller than that, so the ship has the rest */
 			.drawer.fits {
 				height: auto;
-				max-height: min(var(--drawer, ${DRAWER_OPENS * 100}%), calc(100% - 24px));
+				max-height: min(var(--drawer, ${DRAWER_OPENS * 100}%), calc(100% + var(--over, 0px)));
 			}
 
 			.drawer > .grip {
