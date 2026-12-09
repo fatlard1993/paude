@@ -116,7 +116,7 @@ export const dockCard = ({ session, live = false, open = 'git', onOpen, onClose,
 		},
 	);
 	for (const { key, tab: name, label, icon, title, hotkey } of tabsFor(verbs)) {
-		const tab = button(label, () => card.show(lastSection[name] ?? key), {
+		const tab = button(element('span', 'label', label), () => card.show(lastSection[name] ?? key), {
 			icon,
 			className: 'variant-flat',
 			title: `${title} (${hotkey})`,

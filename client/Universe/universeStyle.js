@@ -369,9 +369,31 @@ export const Stage = styled(
 			display: flex;
 		}
 
+		/* How the connection stands, said only while it isn't live, as on the session's page: a pill over the terminal's
+		   corner rather than a line of its own; a login to renew stays in a line, its command there to copy */
 		.docked-terminal .about {
+			position: absolute;
+			top: ${space.xs};
+			right: ${space.xs};
+			z-index: 2;
+			padding: 0 ${space.sm};
+			border-radius: ${radius.pill};
+			background: ${colors.alpha(colors.black, 0.75)};
 			color: ${colors.muted};
+			font-size: 0.8em;
+			pointer-events: none;
+		}
+
+		.docked-terminal .about[data-state='connected'] {
+			display: none;
+		}
+
+		.docked-terminal .about[data-state='unauthorized'] {
+			position: static;
+			padding: 0;
+			background: none;
 			font-size: 0.85em;
+			pointer-events: auto;
 		}
 
 		/* The terminal see-through over a tint dark enough to read it by, the glass showing past its rows; sized to fit,
@@ -961,6 +983,25 @@ export const Stage = styled(
 
 			.drawer .dock > .grip {
 				display: none;
+			}
+
+			/* The tabs in one row as their icons, shared out evenly; each named by its title */
+			.drawer .dock > .tabs {
+				flex-wrap: nowrap;
+			}
+
+			.drawer .dock > .tabs button {
+				flex: 1 1 0;
+				min-width: 0;
+				padding: ${space.xs} 0;
+			}
+
+			.drawer .dock > .tabs button .label {
+				display: none;
+			}
+
+			.drawer .dock > .tabs button i {
+				margin-right: 0 !important;
 			}
 
 			.drawer .reply-card {

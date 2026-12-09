@@ -40,6 +40,7 @@ export default class TerminalPanel {
 		this.onForked = onForked;
 		this.elem = element('div', ['docked-terminal', ...addClass].join(' '));
 		this.state = element('div', 'about', 'connecting…');
+		this.state.dataset.state = 'connecting';
 		this.screen = element('div', 'screen');
 
 		const here = !session.engine.remote;
@@ -260,6 +261,7 @@ export default class TerminalPanel {
 				} else if (message.type === 'notice') new Notify({ intent: 'warning', content: message.text });
 			},
 			onState: value => {
+				this.state.dataset.state = value;
 				this.state.textContent =
 					{
 						connected: 'live',
