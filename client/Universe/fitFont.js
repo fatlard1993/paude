@@ -1,6 +1,11 @@
 // `room`, the size the panel's terminal is laid out for when it's driving
 export const FONT = { most: 14, least: 8, tiny: 6, room: 13 };
 
+// What's left clear beside the terminal across its room: the screen's 2px padding either side and a little for the
+// estimate of a cell at a font not yet drawn. A wider margin was a strip at the right that read as the terminal falling
+// short of its panel.
+export const MARGIN = 8;
+
 // The docked terminal's font for the room it has, `drawn` its size drawn at `size` now: as large as lets its columns
 // across and its rows down both fit, never one found too big for this room (`tooBig`, kept by the caller for as long as
 // the room stays the same), so a font whose drawn width doesn't grow in step with its size can't swing between two
@@ -8,9 +13,10 @@ export const FONT = { most: 14, least: 8, tiny: 6, room: 13 };
 // small as `sized` at most: shrunk to fit its rows too in a drawer that short, it was too small to read; its oldest rows
 // go off the top instead, its prompt kept at the foot. { font, tooBig }
 export const fitFont = ({ size, drawn, room, height, sized = false, narrow = false, tooBig = Infinity }) => {
-	const overflows = drawn.width > room - 24 || (!narrow && drawn.height > height - 8);
+	const width = room - MARGIN;
+	const overflows = drawn.width > width || (!narrow && drawn.height > height - 8);
 	const known = overflows ? Math.min(tooBig, size) : tooBig;
-	const across = Math.floor((size * (room - 24)) / drawn.width);
+	const across = Math.floor((size * width) / drawn.width);
 	const down = narrow ? Infinity : Math.floor((size * (height - 8)) / drawn.height);
 
 	return {
@@ -30,7 +36,7 @@ export const roomFor = ({ stage, sized = false, narrow = false, width, least, ch
 	const [cols, rows] = narrow ? [20, 8] : [80, 24];
 
 	return {
-		cols: Math.max(cols, Math.floor((across - chrome - 24) / (cell.width * scale))),
+		cols: Math.max(cols, Math.floor((across - chrome - MARGIN) / (cell.width * scale))),
 		rows: Math.max(rows, Math.floor((height - 8) / (cell.height * scale))),
 	};
 };

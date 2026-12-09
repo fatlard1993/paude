@@ -869,7 +869,7 @@ test(
 );
 
 test(
-	"on a phone a session's terminal in the universe's drawer fits its width at a readable font, nothing cut off at the right",
+	"on a phone a session's terminal in the universe's drawer fills its width at a readable font, nothing cut off at the right",
 	async () => {
 		const server = servers.turns;
 		const { browser, page } = await openBrowser('dom');
@@ -900,6 +900,8 @@ test(
 				}));
 
 				expect(fit.drawn).toBeLessThanOrEqual(fit.screen);
+				// Filling it but for its padding and less than a character: a wide screen's margin read as too short
+				expect(fit.screen - fit.drawn).toBeLessThan(16);
 				expect(fit.font).toBeGreaterThanOrEqual(10);
 			});
 		} finally {

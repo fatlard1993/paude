@@ -19,7 +19,7 @@ import xtermOptions, { loadSymbolsFor, redrawWhenSymbolsLoad } from '../Terminal
 import { button, element } from '../dom';
 import { phoneTyping } from '../Terminal/phoneTyping';
 import withoutPointerReporting from '../../shared/pointerReporting';
-import { FONT, fitFont, roomFor } from './fitFont';
+import { FONT, MARGIN, fitFont, roomFor } from './fitFont';
 
 // The dock's own width, the least it narrows to for a small terminal
 const DOCK_LEAST = 620;
@@ -348,7 +348,7 @@ export default class TerminalPanel {
 			// In a phone's drawer, the dock is the drawer's width
 			if (this.elem.hidden || sized || narrow) return;
 
-			const width = `${Math.min(dock.parentElement.clientWidth - 32, Math.max(DOCK_LEAST, drawn.offsetWidth + chrome + 24))}px`;
+			const width = `${Math.min(dock.parentElement.clientWidth - 32, Math.max(DOCK_LEAST, drawn.offsetWidth + chrome + MARGIN))}px`;
 
 			// Written only when it changes, so the panel resizing under it doesn't fit it again for nothing
 			if (dock.style.width !== width) dock.style.width = width;
