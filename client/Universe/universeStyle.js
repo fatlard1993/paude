@@ -428,6 +428,11 @@ export const Stage = styled(
 			display: none;
 		}
 
+		/* xterm's own scrollbar, laid over its last columns while it scrolls */
+		.docked-terminal .xterm-scrollable-element > .scrollbar {
+			display: none;
+		}
+
 		/* As wide as the session's columns draw, as tall as its rows; pulled up by however much they overflow the screen
 		   (the panel's fit sets it), so its oldest rows are cut off at the top and never its prompt at the bottom */
 		.dock .docked-terminal .screen > .xterm {

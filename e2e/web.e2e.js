@@ -897,11 +897,15 @@ test(
 					screen: document.querySelector('.docked-terminal .screen').getBoundingClientRect().right,
 					drawn: document.querySelector('.docked-terminal .xterm-screen').getBoundingClientRect().right,
 					font: parseFloat(getComputedStyle(document.querySelector('.docked-terminal .xterm-rows')).fontSize),
+					// xterm's own scrollbar, shown while scrolling, laid over the rows' right edge
+					scrollbar: getComputedStyle(document.querySelector('.docked-terminal .xterm-scrollable-element > .scrollbar'))
+						.display,
 				}));
 
 				expect(fit.drawn).toBeLessThanOrEqual(fit.screen);
 				// Filling it but for its padding and less than a character: a wide screen's margin read as too short
 				expect(fit.screen - fit.drawn).toBeLessThan(16);
+				expect(fit.scrollbar).toBe('none');
 				expect(fit.font).toBeGreaterThanOrEqual(10);
 			});
 		} finally {
