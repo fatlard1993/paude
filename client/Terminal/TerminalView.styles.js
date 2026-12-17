@@ -5,6 +5,10 @@ import { Bar, CRAMPED } from '../Bar';
 // Below this the side panels cover the whole terminal
 export const NARROW = '(max-width: 800px)';
 
+// How far a phone's home bar reaches over the page's foot, as the key bar keeps clear of it: none once the keyboard
+// covers it
+const overHomeBar = ({ safeArea }) => `calc(${safeArea.bottom} - (100dvh - var(--visible-height, 100dvh)))`;
+
 export const Body = styled.Component`
 	flex: 1;
 	min-height: 0;
@@ -113,7 +117,9 @@ export const Body = styled.Component`
 	.shell {
 		position: absolute;
 		top: 8px;
-		bottom: 8px;
+		bottom: max(8px, ${overHomeBar});
+		/* As tall as top and bottom leave it, over the 100% a panel's own style gives it */
+		height: auto;
 		z-index: 2;
 		box-sizing: border-box;
 		border-radius: ${({ radius }) => radius.lg};
@@ -183,7 +189,8 @@ export const Body = styled.Component`
 	}
 
 	.files.fullscreen {
-		inset: 8px calc(8px + ${({ safeArea }) => safeArea.right}) 8px calc(8px + ${({ safeArea }) => safeArea.left});
+		inset: 8px calc(8px + ${({ safeArea }) => safeArea.right}) max(8px, ${overHomeBar})
+			calc(8px + ${({ safeArea }) => safeArea.left});
 		width: auto;
 	}
 
@@ -258,7 +265,7 @@ export const Body = styled.Component`
 			border: none;
 		}
 
-		/* Full screen, clear of a phone's home bar as the key bar is: the room given back as the keyboard covers it */
+		/* Full screen, clear of a phone's home bar */
 		.notes,
 		.git,
 		.shares,
@@ -267,10 +274,7 @@ export const Body = styled.Component`
 		.links,
 		.files,
 		.shell {
-			padding-bottom: max(
-				0px,
-				calc(${({ safeArea }) => safeArea.bottom} - (100dvh - var(--visible-height, 100dvh)))
-			);
+			padding-bottom: max(0px, ${overHomeBar});
 		}
 
 		/* Full screen over Claude's own key bar, which would show through the glass */

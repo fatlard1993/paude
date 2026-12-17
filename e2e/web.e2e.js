@@ -4156,3 +4156,41 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"a session's side panels end 8px over the page's foot, rather than past it, and on a phone on its side over its home bar",
+	async () => {
+		const server = servers.turns;
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const cdp = await page.createCDPSession();
+		const gap = () =>
+			page.$eval('.notes.open', panel => Math.round(window.innerHeight - panel.getBoundingClientRect().bottom));
+		const openChat = async () => {
+			await page.waitForSelector('.xterm-screen');
+			await wait(1500);
+			// Left open, it opens with the page again
+			await page.evaluate(() => {
+				if (!document.querySelector('.notes.open'))
+					[...document.querySelectorAll('.variant-bar button.tool')].find(tool => tool.title.startsWith('Chat')).click();
+			});
+			await page.waitForSelector('.notes.open');
+			await wait(500);
+		};
+
+		try {
+			await page.goto(await server.loginLink(`/sessions/${id}`));
+			await openChat();
+			expect(await gap()).toBe(8);
+
+			await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, isLandscape: true });
+			await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 21, left: 47, right: 47 } });
+			await page.reload();
+			await openChat();
+			expect(await gap()).toBe(21);
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);
