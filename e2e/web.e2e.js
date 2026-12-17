@@ -4068,3 +4068,41 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"on a phone, upright or on its side, the arcade's talk keeps its controls inside it, wrapped under its words when they don't fit beside them",
+	async () => {
+		const server = servers.turns;
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const row = () =>
+			page.evaluate(() => {
+				const lamp = document.querySelector('.lamp');
+				const { right } = lamp.getBoundingClientRect();
+
+				return {
+					past: [...lamp.children].filter(child => child.getBoundingClientRect().right > right + 1).length,
+					words: document.querySelector('.lamp .words').getBoundingClientRect().width > 60,
+				};
+			});
+
+		try {
+			await page.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
+			await page.goto(await server.loginLink(`/arcade/${id}`));
+			await page.waitForSelector('.lamp .words');
+			await wait(1500);
+			for (const [width, height] of [
+				[360, 740],
+				[390, 760],
+				[844, 390],
+			]) {
+				await page.setViewport({ width, height, isMobile: true, hasTouch: true, isLandscape: width > height });
+				await wait(800);
+				expect({ width, ...(await row()) }).toEqual({ width, past: 0, words: true });
+			}
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);

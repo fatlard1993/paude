@@ -15,8 +15,10 @@ const Talk = styled(
 		font-size: calc(1.15rem * var(--arcade-scale));
 		line-height: 1.45;
 
+		/* Its controls wrap under the words when a narrow talk hasn't room for both */
 		.lamp {
 			display: flex;
+			flex-wrap: wrap;
 			align-items: center;
 			gap: ${space.sm};
 			padding: ${space.sm} ${space.md};
@@ -30,7 +32,7 @@ const Talk = styled(
 		}
 
 		.lamp .words {
-			flex: 1;
+			flex: 1 1 6em;
 			min-width: 0;
 			overflow: hidden;
 			text-overflow: ellipsis;
