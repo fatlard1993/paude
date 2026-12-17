@@ -10,6 +10,8 @@ export const Body = styled.Component`
 	min-height: 0;
 	display: flex;
 	position: relative;
+	/* Clear of a phone's notch on its side; the panels, placed from the padding's outer edge, add it themselves */
+	padding-inline: ${({ safeArea }) => `${safeArea.left} ${safeArea.right}`};
 
 	.terminal-column {
 		flex: 1;
@@ -147,7 +149,7 @@ export const Body = styled.Component`
 	.activity,
 	.tasks,
 	.links {
-		right: 8px;
+		right: calc(8px + ${({ safeArea }) => safeArea.right});
 		width: min(var(--notes-width, 360px), calc(100% - 16px));
 		transform: translateX(12px);
 	}
@@ -167,21 +169,21 @@ export const Body = styled.Component`
 	}
 
 	.files {
-		left: 8px;
+		left: calc(8px + ${({ safeArea }) => safeArea.left});
 		width: min(var(--files-width, 62%), calc(100% - 16px));
 		transform: translateX(-12px);
 	}
 
 	.shell {
 		top: auto;
-		left: 8px;
-		right: 8px;
+		left: calc(8px + ${({ safeArea }) => safeArea.left});
+		right: calc(8px + ${({ safeArea }) => safeArea.right});
 		height: min(var(--shell-height, 100%), calc(100% - 16px));
 		transform: translateY(12px);
 	}
 
 	.files.fullscreen {
-		inset: 8px;
+		inset: 8px calc(8px + ${({ safeArea }) => safeArea.right}) 8px calc(8px + ${({ safeArea }) => safeArea.left});
 		width: auto;
 	}
 
@@ -254,6 +256,21 @@ export const Body = styled.Component`
 			height: auto;
 			border-radius: 0;
 			border: none;
+		}
+
+		/* Full screen, clear of a phone's home bar as the key bar is: the room given back as the keyboard covers it */
+		.notes,
+		.git,
+		.shares,
+		.activity,
+		.tasks,
+		.links,
+		.files,
+		.shell {
+			padding-bottom: max(
+				0px,
+				calc(${({ safeArea }) => safeArea.bottom} - (100dvh - var(--visible-height, 100dvh)))
+			);
 		}
 
 		/* Full screen over Claude's own key bar, which would show through the glass */

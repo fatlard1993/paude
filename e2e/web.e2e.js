@@ -4005,3 +4005,66 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"on an iPhone, a session's panels stand clear of its home bar, and on its side the pages stand clear of its notch",
+	async () => {
+		const server = servers.turns;
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const cdp = await page.createCDPSession();
+		const inset = insets => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+		// Where each thing named stands: its sides and its foot
+		const boxes = selectors =>
+			page.evaluate(
+				names =>
+					names.map(name => {
+						const box = document.querySelector(name).getBoundingClientRect();
+
+						return { name, left: box.left, right: box.right, bottom: box.bottom };
+					}),
+				selectors,
+			);
+
+		try {
+			await page.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
+			await inset({ top: 47, bottom: 34, left: 0, right: 0 });
+			await page.goto(await server.loginLink(`/sessions/${id}`));
+			await page.waitForSelector('.xterm-screen');
+			await wait(1500);
+			await page.tap('button.tools');
+			await page.waitForSelector('[role=menu] li');
+			await page.evaluate(() =>
+				[...document.querySelectorAll('[role=menu] li')].find(item => item.innerText.trim() === 'Chat').click(),
+			);
+			await page.waitForSelector('.notes.open');
+			await wait(500);
+
+			const [composer] = await boxes(['.notes.open .composer']);
+
+			expect(composer.bottom).toBeLessThanOrEqual(760 - 34);
+
+			await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, isLandscape: true });
+			await inset({ top: 0, bottom: 21, left: 47, right: 47 });
+			await wait(800);
+
+			const clear = async selectors => {
+				for (const { name, left, right } of await boxes(selectors))
+					expect({ name, clear: left >= 47 && right <= 844 - 47 }).toEqual({ name, clear: true });
+			};
+
+			await clear(['.xterm-screen', '.terminal-column > :last-child', '.notes.open']);
+			await page.evaluate(() => (window.location.hash = '#/'));
+			await page.waitForSelector('textarea');
+			await wait(800);
+			await clear(['textarea', '.footer .actions']);
+			await page.evaluate(to => (window.location.hash = to), `#/arcade/${id}`);
+			await page.waitForSelector('.stage > .arcade-game');
+			await wait(1500);
+			await clear(['.stage > .arcade-game']);
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);

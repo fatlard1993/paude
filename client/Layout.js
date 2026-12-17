@@ -18,7 +18,8 @@ export class Scroll extends styled(
 		gap: ${theme.space.sm};
 		margin: 0;
 		padding: ${theme.space.md} ${theme.space.lg} calc(${theme.space.xl} + ${theme.safeArea.bottom});
-		--content-gutter: ${theme.space.lg};
+		/* Each side clear of a phone's notch on its side, wherever it is */
+		--content-gutter: calc(${theme.space.lg} + max(${theme.safeArea.left}, ${theme.safeArea.right}));
 	`,
 ) {
 	static schema = {

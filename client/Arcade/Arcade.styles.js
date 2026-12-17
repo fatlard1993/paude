@@ -3,16 +3,18 @@ import { Elem, styled } from '@vanilla-bean/components';
 // The arcade page: the game large, the talk with Claude beside it; on a phone one over the other
 const ArcadePage = styled(
 	Elem,
-	({ colors, media, radius, space }) => `
+	({ colors, media, radius, safeArea, space }) => `
 		display: flex;
 		flex-direction: column;
 		flex: 1;
 		min-height: 0;
 
+		/* Clear of a phone's notch on its side */
 		.stage {
 			display: flex;
 			flex: 1;
 			min-height: 0;
+			padding-inline: ${safeArea.left} ${safeArea.right};
 		}
 
 		.stage > .arcade-game {
