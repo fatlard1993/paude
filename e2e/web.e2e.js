@@ -4194,3 +4194,55 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"on a touch screen Enter puts a new line in the chat and its Send button sends; with a mouse Enter sends",
+	async () => {
+		const server = servers.turns;
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const box = '.notes .composer textarea';
+		const openChat = async () => {
+			await page.waitForSelector('.xterm-screen');
+			await wait(1000);
+			await page.evaluate(() => {
+				if (document.querySelector('.notes.open')) return;
+				const tool = [...document.querySelectorAll('.variant-bar button.tool')].find(b => b.title.startsWith('Chat'));
+
+				if (tool?.offsetWidth) return tool.click();
+				document.querySelector('button.tools').click();
+			});
+			if (!(await page.$('.notes.open'))) {
+				await page.waitForSelector('[role=menu] li');
+				await page.evaluate(() =>
+					[...document.querySelectorAll('[role=menu] li')].find(item => item.innerText.trim().startsWith('Chat')).click(),
+				);
+			}
+			await page.waitForSelector(box);
+		};
+
+		try {
+			await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+			await page.goto(await server.loginLink(`/sessions/${id}`));
+			await openChat();
+			await page.type(box, 'one');
+			await page.keyboard.press('Enter');
+			await page.type(box, 'two');
+			expect(await page.$eval(box, field => field.value)).toBe('one\ntwo');
+			await page.evaluate(() =>
+				[...document.querySelectorAll('.notes .composer button')].find(b => b.textContent.trim() === 'Send').click(),
+			);
+			await eventually(async () => expect(await page.$eval(box, field => field.value)).toBe(''));
+
+			await page.setViewport({ width: 1300, height: 800, isMobile: false, hasTouch: false });
+			await page.reload();
+			await openChat();
+			await page.type(box, 'three');
+			await page.keyboard.press('Enter');
+			await eventually(async () => expect(await page.$eval(box, field => field.value)).toBe(''));
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);

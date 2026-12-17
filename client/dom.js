@@ -24,6 +24,13 @@ export const element = (tag, className, text) => {
 
 export const icon = name => element('i', `fa-solid fa-${name}`);
 
+const touch = window.matchMedia(theme.media.touch);
+
+// Whether Enter sends a box that takes new lines too. Not on a touch screen, whose keyboard has no Shift+Enter: there
+// Enter is the new line, and the box's Send button sends (Ctrl+Enter still does, from a keyboard)
+export const sendsOnEnter = event =>
+	event.key === 'Enter' && !event.shiftKey && (!touch.matches || event.ctrlKey || event.metaKey);
+
 // A field for what's typed exactly as meant (a path, a branch, a pattern): a phone's keyboard neither capitalizes,
 // corrects nor underlines it
 export const literal = field => {

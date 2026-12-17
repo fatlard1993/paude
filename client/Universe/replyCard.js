@@ -5,7 +5,7 @@ import { marked } from 'marked';
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 import { sendPrompt, sendRemotePrompt } from '../api';
 import { AskingCard, showAsking } from '../Asking';
-import { button, element } from '../dom';
+import { button, element, sendsOnEnter } from '../dom';
 import { intoBox, micButton } from '../micButton';
 import { promptPlan } from '../../shared/promptPlan';
 import { arcadePicker, HOME_PROMPT_KEY, placePrompt, sendLabel, sessionChoices, startSessionIn } from '../PromptHome';
@@ -64,7 +64,7 @@ const composer = ({ placeholder, send, actions, keep, session }) => {
 	text.rows = 2;
 	text.addEventListener('input', () => (text.value ? remember(keep, text.value) : forget(keep)));
 	text.addEventListener('keydown', event => {
-		if (event.key === 'Enter' && !event.shiftKey) {
+		if (sendsOnEnter(event)) {
 			event.preventDefault();
 			submit();
 		}

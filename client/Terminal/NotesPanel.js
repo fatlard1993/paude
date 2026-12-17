@@ -8,7 +8,7 @@ import { anchorPlace, attachCommentText, attachCommentsText } from '../../shared
 import { applyNote } from '../../shared/protocol';
 import { REACTION_PALETTE } from '../../shared/reactions';
 import { canNote, canType, identity, identityKey } from '../identity';
-import { closeButton, element, icon } from '../dom';
+import { closeButton, element, icon, sendsOnEnter } from '../dom';
 import { intoBox, micButton } from '../micButton';
 import Panel from './NotesPanel.styles';
 
@@ -53,7 +53,7 @@ const composer = ({ placeholder, label, onSend, onAsk, drafts, draftKey, session
 	};
 
 	input.addEventListener('keydown', event => {
-		if (event.key === 'Enter' && !event.shiftKey) {
+		if (sendsOnEnter(event)) {
 			event.preventDefault();
 			send(ask && (event.ctrlKey || event.metaKey) ? onAsk : onSend);
 		}
