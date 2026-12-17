@@ -459,15 +459,18 @@ export const ensureLocalToken = async dataDir => {
 const HANDOFF_MS = 60_000;
 const handoffs = new Map();
 
-export const createHandoff = identity => {
+// A phone's code waits while it's taken through trusting paude's certificate first; its login is never this machine's own
+export const PHONE_HANDOFF_MS = 10 * 60_000;
+
+export const createHandoff = (identity, { lifetime = HANDOFF_MS, phone = false } = {}) => {
 	const code = randomToken();
 	const now = Date.now();
 
 	for (const [stale, { expires }] of handoffs) if (expires < now) handoffs.delete(stale);
 	handoffs.set(code, {
-		expires: now + HANDOFF_MS,
+		expires: now + lifetime,
 		inviteId: identity.owner ? null : identity.inviteId,
-		local: Boolean(identity.local),
+		local: !phone && Boolean(identity.local),
 	});
 
 	return code;

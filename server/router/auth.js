@@ -5,6 +5,7 @@ import { mayListRemotes, ownerName, serverName, serverSettings } from '../server
 import {
 	checkPassword,
 	createHandoff,
+	PHONE_HANDOFF_MS,
 	getServerId,
 	createInvite,
 	createLogin,
@@ -29,6 +30,7 @@ import { READING } from '../../shared/arcade';
 import { caddyRoot } from '../caddyRoot';
 import { ROLES, guestMayRequest } from '../permissions';
 import { publicOrigin } from '../publicOrigin';
+import { phoneOrigin, throughTrust } from '../trustSite';
 import { signInAgain } from '../sessions/attachSocket';
 
 const OPEN_ROUTES = new Set(['/api/auth', '/api/login', '/api/tokens', '/api/join', '/api/handoff/redeem']);
@@ -111,6 +113,22 @@ const authRoutes = async request => {
 	// A one-time code a logged-in client trades for a browser login: paude web, or another paude opening a session here
 	if (requestMatch('POST', '/api/handoff', request)) {
 		return Response.json({ code: createHandoff(identityOf(credentialOf(request))) });
+	}
+
+	// This page opened on a phone, by a QR code: logged in as whoever asks (never as this machine's own login), at the
+	// page asked for, by way of paude's certificate when the phone has yet to trust it
+	if (requestMatch('POST', '/api/phone-link', request)) {
+		const identity = identityOf(credentialOf(request));
+		const origin = await phoneOrigin(request, await serverSettings());
+
+		if (!identity.owner) return new Response('Only the owner opens paude on a phone', { status: 403 });
+		if (!origin) return new Response('No address a phone can reach paude at: see the README on HTTPS', { status: 409 });
+
+		const code = createHandoff(identity, { lifetime: PHONE_HANDOFF_MS, phone: true });
+		const { to = '' } = await request.json();
+		const page = /^\/(sessions|arcade|projects)\/[^/]+$/.test(to) ? to : '';
+
+		return Response.json({ link: await throughTrust(`${origin}/#/handoff/${code}${page}`) });
 	}
 
 	if (requestMatch('POST', '/api/handoff/redeem', request)) {
@@ -197,7 +215,7 @@ const authRoutes = async request => {
 			role: given,
 			expires: invite.expires,
 			token,
-			link: `${publicOrigin(request, await serverSettings())}/#/join/${token}`,
+			link: await throughTrust(`${publicOrigin(request, await serverSettings())}/#/join/${token}`),
 		});
 	}
 
@@ -220,7 +238,7 @@ const authRoutes = async request => {
 			id: invite.id,
 			name: invite.name,
 			reading,
-			link: `${publicOrigin(request, await serverSettings())}/#/join/${token}`,
+			link: await throughTrust(`${publicOrigin(request, await serverSettings())}/#/join/${token}`),
 		});
 	}
 
@@ -253,7 +271,9 @@ const authRoutes = async request => {
 
 		if (!token) return new Response('No such invite', { status: 404 });
 
-		return Response.json({ link: `${publicOrigin(request, await serverSettings())}/#/join/${token}` });
+		return Response.json({
+			link: await throughTrust(`${publicOrigin(request, await serverSettings())}/#/join/${token}`),
+		});
 	}
 
 	match = requestMatch('DELETE', '/api/sessions/:session/invites/:id', request);

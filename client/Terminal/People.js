@@ -82,9 +82,22 @@ const linkToSend = (link, about) => {
 		copy.lastChild.textContent = (await copyToClipboard(link)) ? 'Copied' : 'Select and copy it';
 	});
 
+	// For someone in the room: their phone's camera opens it, by way of paude's certificate if the link goes there first
+	const qr = button('QR code', () => {
+		const code = Object.assign(element('img'), {
+			src: `/api/qr?text=${encodeURIComponent(link)}`,
+			alt: 'The invite link as a QR code',
+			width: 200,
+			height: 200,
+		});
+
+		code.style.cssText = 'display: block; margin-top: 8px; border-radius: 8px;';
+		qr.replaceWith(code);
+	});
+
 	shown.setAttribute('aria-label', 'The invite link');
 	shown.addEventListener('focus', () => shown.select());
-	wrap.append(element('div', 'meta', about), shown, copy);
+	wrap.append(element('div', 'meta', about), shown, copy, qr);
 
 	return wrap;
 };

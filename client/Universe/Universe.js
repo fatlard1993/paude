@@ -26,6 +26,7 @@ import { certificateSteps } from '../../shared/certificateSteps';
 import { certificateUrl, identity, serverName } from '../identity';
 import { hueOf, onServersChange, setServers } from '../servers';
 import { openMenu } from '../menu';
+import { openOnPhone } from '../phoneDialog';
 import { LIFETIMES, WARM_LIFETIMES } from '../../shared/lifetimes';
 import tokenCount from '../../shared/tokenCount';
 import confirmDialog, { confirmDeleteSession } from '../confirmDialog';
@@ -1475,6 +1476,7 @@ export default class Universe extends View {
 			...(!remote && certificateUrl()
 				? [{ label: 'Certificate', hotkey: 'c', run: () => this.downloadCertificate() }]
 				: []),
+			...(!remote && identity()?.owner ? [{ label: 'Open on phone', hotkey: 'p', run: () => openOnPhone() }] : []),
 			...(remote
 				? [
 						{ label: 'Sessions', hotkey: 'h', run: () => this.openShipDock('sessions', [remote], engine.name) },

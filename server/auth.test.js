@@ -24,6 +24,7 @@ import {
 	revokeToken,
 	setPassword,
 	createHandoff,
+	PHONE_HANDOFF_MS,
 	redeemHandoff,
 	ensureLocalToken,
 	changeInvite,
@@ -347,6 +348,20 @@ describe('handoff and the local token', () => {
 
 		expect(identityOf(credentialOf(request({ cookie: remote })))).toEqual({ owner: true });
 		expect(identityOf(credentialOf(request({ cookie: local })))).toEqual({ owner: true, local: true });
+	});
+
+	test("a phone's code outlasts a minute, and never logs the phone in as this machine", async () => {
+		const realNow = Date.now;
+		const code = createHandoff({ owner: true, local: true }, { lifetime: PHONE_HANDOFF_MS, phone: true });
+
+		Date.now = () => realNow() + 5 * 60_000;
+		try {
+			const phone = await redeemHandoff(code);
+
+			expect(identityOf(credentialOf(request({ cookie: phone })))).toEqual({ owner: true });
+		} finally {
+			Date.now = realNow;
+		}
 	});
 
 	test('a code works once, and not after its invite is revoked', async () => {

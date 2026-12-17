@@ -1,4 +1,5 @@
 import { requestMatch, serveApp } from '@vanilla-bean/components/app';
+import QRCode from 'qrcode';
 
 import { setPeerAddress } from '../auth';
 import { caddyRoot } from '../caddyRoot';
@@ -81,6 +82,18 @@ const router = async (request, server) => {
 
 	response = guard(request);
 	if (response) return response;
+
+	// A link as a QR code, for a phone to open what's on this screen
+	if (requestMatch('GET', '/api/qr', request)) {
+		const text = new URL(request.url).searchParams.get('text') ?? '';
+
+		if (!text || text.length > 2000)
+			return new Response('A QR code needs text, at most 2000 characters', { status: 400 });
+
+		return new Response(await QRCode.toString(text, { type: 'svg', margin: 2 }), {
+			headers: { 'content-type': 'image/svg+xml', 'cache-control': 'private, max-age=600' },
+		});
+	}
 
 	response = await authRoutes(request);
 	if (response) return response;

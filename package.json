@@ -52,6 +52,7 @@
 		"highlight.js": "^11.12.0",
 		"marked": "^18.2.0",
 		"puppeteer-core": "^25.17.0",
+		"qrcode": "^1.5.4",
 		"web-game-mother-hub": "github:fatlard1993/web-game-mother-hub#19820b0"
 	},
 	"devDependencies": {

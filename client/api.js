@@ -82,6 +82,9 @@ export const joinInvite = async token => await POST('/api/join', { body: { token
 
 export const redeemHandoff = async code => await POST('/api/handoff/redeem', { body: { code } });
 
+// { link } that opens this paude on a phone, logged in, at `to` (/sessions/<id> and the like)
+export const phoneLink = async to => await POST('/api/phone-link', { body: { to } });
+
 export const getProjects = async options =>
 	await GET('/api/projects', { apiId: 'projects', invalidateAfter: 0, ...options });
 

@@ -2,6 +2,8 @@ import { Notify } from '@vanilla-bean/components';
 
 import { archiveSessions, deleteSession, nameSession, setWatching } from './api';
 import confirmDialog, { confirmDeleteSession, nameDialog } from './confirmDialog';
+import { identity } from './identity';
+import { openOnPhone } from './phoneDialog';
 import { copyWithNotice } from './Terminal/copySelection';
 
 const UNDO_MS = 8000;
@@ -70,6 +72,7 @@ export const sessionMenu = (session, changed) => [
 		label: 'Copy link',
 		onPress: () => copyWithNotice(`${location.origin}${location.pathname}#/sessions/${session.id}`, 'Link copied'),
 	},
+	...(identity()?.owner ? [{ label: 'Open on phone...', onPress: () => openOnPhone(`/sessions/${session.id}`) }] : []),
 	{
 		label: 'Delete...',
 		onPress: async () => (await confirmDeleteSession(session, deleteSession)) && changed(),
