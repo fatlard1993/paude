@@ -3222,6 +3222,67 @@ test(
 );
 
 test(
+	"on a phone the cards over a session's terminal keep clear of its key bar, and the catch-up tour's stays a card",
+	async () => {
+		const server = await startServer();
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const boxOf = selector =>
+			page.$eval(selector, shown => {
+				const { top, bottom, height } = shown.getBoundingClientRect();
+
+				return { top, bottom, height };
+			});
+
+		try {
+			await page.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
+			await page.goto(await server.loginLink(`/sessions/${id}`));
+			await page.waitForSelector('.xterm-screen');
+			await wait(1500);
+
+			// The asking card sits over the bottom of the terminal, all of it above the keys
+			fetch(await server.startAddress(id), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ prompt: 'write the release notes' }),
+			}).catch(() => {});
+			await page.waitForSelector('.asking-overlay.shown');
+			await wait(500);
+
+			const keys = await boxOf('.terminal-column > :last-child');
+			const asking = await boxOf('.asking-overlay');
+
+			expect(keys.height).toBeGreaterThan(30);
+			expect(asking.bottom).toBeLessThanOrEqual(keys.top);
+
+			// The tour's card, a card at the top: not stretched down over the whole terminal
+			await page.tap('button.tools');
+			await page.waitForSelector('[role=menu] li');
+			await page.evaluate(() =>
+				[...document.querySelectorAll('[role=menu] li')].find(item => item.innerText.startsWith('Catch me up')).click(),
+			);
+			await eventually(async () =>
+				expect(await page.$eval('body', body => body.innerText)).toContain('Catch up on this session?'),
+			);
+			await page.evaluate(() =>
+				[...document.querySelectorAll('button')].find(button => button.innerText.trim() === 'Take the tour').click(),
+			);
+			await page.waitForSelector('.limit-overlay.tour.shown');
+			await wait(500);
+
+			const column = await boxOf('.terminal-column');
+			const tour = await boxOf('.limit-overlay.tour.shown');
+
+			expect(tour.height).toBeLessThan(column.height / 2);
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS,
+);
+
+test(
 	'the editor: Ctrl+D picks each occurrence to type over at once, Ctrl+H replaces, Ctrl+Z undoes, Ctrl+S saves',
 	async () => {
 		const server = await startServer();

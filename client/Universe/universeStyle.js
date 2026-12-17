@@ -352,7 +352,7 @@ export const Stage = styled(
 			position: absolute;
 			left: 8px;
 			right: 8px;
-			bottom: 60px;
+			bottom: calc(8px + var(--key-bar-height, 0px));
 			z-index: 2;
 			max-height: 70%;
 			overflow: auto;

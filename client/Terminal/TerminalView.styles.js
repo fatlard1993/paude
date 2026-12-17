@@ -24,7 +24,7 @@ export const Body = styled.Component`
 		position: absolute;
 		left: 8px;
 		right: 8px;
-		bottom: 8px;
+		bottom: calc(8px + var(--key-bar-height, 0px));
 		z-index: 2;
 		max-height: 70%;
 		overflow: auto;
@@ -63,14 +63,6 @@ export const Body = styled.Component`
 	.limit-overlay.tour {
 		margin-left: 0;
 		margin-right: auto;
-	}
-
-	/* Above the phone's key bar */
-	@media ${({ media }) => media.touch} {
-		.asking-overlay,
-		.limit-overlay {
-			bottom: 60px;
-		}
 	}
 
 	/* Over the terminal, holding only the buttons beside Claude's done lines */
