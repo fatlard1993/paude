@@ -4106,3 +4106,53 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"the universe's canvas follows the screen's density when it changes at the same size, as a window moved to another screen does",
+	async () => {
+		const server = servers.turns;
+		const { browser, page } = await openBrowser('dom');
+		// The canvas's width in device pixels, against the stage's in CSS pixels
+		const density = () =>
+			page.$eval('canvas', canvas => Math.round(canvas.width / canvas.getBoundingClientRect().width));
+
+		// Chrome's emulated density changes the density but tells no one: the change a real screen's would announce, told
+		// to every density query the page made
+		const moved = async deviceScaleFactor => {
+			await page.setViewport({ width: 1000, height: 700, deviceScaleFactor });
+			await page.evaluate(() => {
+				// Those made so far: one made on hearing it waits for the next change
+				for (const query of [...window.densityQueries]) query.dispatchEvent(new Event('change'));
+			});
+		};
+
+		try {
+			await page.evaluateOnNewDocument(() => {
+				const matchMedia = window.matchMedia.bind(window);
+
+				window.densityQueries = [];
+				window.matchMedia = query => {
+					const list = matchMedia(query);
+
+					if (query.includes('resolution')) window.densityQueries.push(list);
+
+					return list;
+				};
+			});
+			await page.setViewport({ width: 1000, height: 700, deviceScaleFactor: 1 });
+			await page.goto(await server.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/universe'));
+			await page.waitForSelector('canvas');
+			await eventually(async () => expect(await density()).toBe(1));
+
+			await moved(2);
+			await eventually(async () => expect(await density()).toBe(2));
+			await moved(3);
+			await eventually(async () => expect(await density()).toBe(3));
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);

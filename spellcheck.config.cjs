@@ -8,6 +8,7 @@ module.exports = {
 		'nul',
 		'pathspec',
 		'pathspecs',
+		'dppx',
 		'autosquash',
 		'autostash',
 		'codebase',

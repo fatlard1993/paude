@@ -676,7 +676,7 @@ export default class Universe extends View {
 	}
 
 	watchSize() {
-		const observer = new ResizeObserver(() => {
+		const fit = () => {
 			const { width, height } = this.stage.elem.getBoundingClientRect();
 			// Device pixels, so every art pixel is a whole number of them however dense the screen
 			const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
@@ -688,10 +688,27 @@ export default class Universe extends View {
 				ship.ratio = ratio;
 				ship.resize(width, height);
 			}
-		});
+		};
+		const observer = new ResizeObserver(fit);
+		// The screen's density changing at the same size (the window moved to another screen) resizes nothing, but each
+		// frame is drawn at the new density: the canvas fits it again, and waits for the next change from there
+		let density;
+		const watchDensity = () => {
+			density?.removeEventListener('change', densityChanged);
+			density = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+			density.addEventListener('change', densityChanged);
+		};
+		const densityChanged = () => {
+			fit();
+			watchDensity();
+		};
 
 		observer.observe(this.stage.elem);
-		this.addCleanup('size', () => observer.disconnect());
+		watchDensity();
+		this.addCleanup('size', () => {
+			observer.disconnect();
+			density.removeEventListener('change', densityChanged);
+		});
 	}
 
 	animate() {
