@@ -57,20 +57,21 @@ const Compose = styled(
 			border-top: 1px solid ${colors.alpha(colors.white, 0.06)};
 		}
 
-		/* What the prompt goes out with: chips a page adds, left of the actions */
+		/* What the prompt goes out with: chips a page adds, left of the actions. A field's width at least, so on a phone
+		   the actions wrap under it rather than its fields spilling under them */
 		.options {
-			flex: 1;
+			flex: 1 1 16em;
 			display: flex;
 			flex-wrap: wrap;
 			align-items: center;
 			gap: ${space.sm};
-			min-width: 0;
+			min-width: min(100%, 16em);
 		}
 
 		/* Where it goes and what a new session is started with: small fields in the row, not each a row of its own */
 		.options select.choice {
 			width: auto;
-			max-width: 16em;
+			max-width: min(16em, 100%);
 			flex: 0 1 auto;
 		}
 

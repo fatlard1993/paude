@@ -3784,3 +3784,46 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"on a phone a prompt box's fields keep out from under its buttons, on the home page and a project's",
+	async () => {
+		const server = servers.turns;
+		const { browser, page } = await openBrowser('dom');
+		// Each field of the row beside the buttons, against each button: how far they cross, both ways
+		const crossings = () =>
+			page.evaluate(() => {
+				const boxes = selector =>
+					[...document.querySelectorAll(selector)]
+						.map(node => node.getBoundingClientRect())
+						.filter(({ width }) => width);
+				const buttons = boxes('.footer .actions > *');
+
+				return boxes('.footer .options > *').flatMap(field =>
+					buttons
+						.map(button => [
+							Math.min(field.right, button.right) - Math.max(field.left, button.left),
+							Math.min(field.bottom, button.bottom) - Math.max(field.top, button.top),
+						])
+						.filter(([across, down]) => across > 0 && down > 0),
+				);
+			});
+
+		try {
+			await page.goto(await server.loginLink('/projects/demo'));
+			await page.waitForSelector('.footer .actions button');
+			for (const width of [360, 390]) {
+				await page.setViewport({ width, height: 760, isMobile: true, hasTouch: true });
+				for (const route of ['#/', '#/projects/demo']) {
+					await page.evaluate(to => (window.location.hash = to), route);
+					await page.waitForSelector('.footer .options > *');
+					await wait(500);
+					expect({ width, route, crossings: await crossings() }).toEqual({ width, route, crossings: [] });
+				}
+			}
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);
