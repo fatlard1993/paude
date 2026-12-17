@@ -3,6 +3,7 @@ import { requestMatch, serveApp } from '@vanilla-bean/components/app';
 import { setPeerAddress } from '../auth';
 import { caddyRoot } from '../caddyRoot';
 import { ClaudeLoggedOut } from '../claudeLogin';
+import { trustPage } from '../trustPage';
 import authRoutes, { guard } from './auth';
 import filesRoutes from './files';
 import gitRoutes from './git';
@@ -52,6 +53,12 @@ const router = async (request, server) => {
 					},
 				})
 			: new Response('No Caddy local authority here', { status: 404 });
+	}
+
+	if (requestMatch('GET', '/trust', request)) {
+		const root = await caddyRoot();
+
+		return root ? trustPage(request, root) : new Response('No Caddy local authority here', { status: 404 });
 	}
 
 	// The bundler copies the manifest but not the icons it names, so they're served from where they sit

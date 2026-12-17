@@ -22,7 +22,7 @@ import {
 import { Bar, ghostButton } from '../Bar';
 import { breadcrumbs } from '../Breadcrumbs';
 import { button, element } from '../dom';
-import { certificateSteps } from '../certificate';
+import { certificateSteps } from '../../shared/certificateSteps';
 import { certificateUrl, identity, serverName } from '../identity';
 import { hueOf, onServersChange, setServers } from '../servers';
 import { openMenu } from '../menu';

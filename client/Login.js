@@ -1,7 +1,8 @@
 import { Button, Elem, Input, View, styled } from '@vanilla-bean/components';
 
+import { certificateSteps } from '../shared/certificateSteps';
 import { login } from './api';
-import { certificateSteps, installedAsApp } from './certificate';
+import { installedAsApp } from './certificate';
 
 const Card = styled(
 	Elem,
