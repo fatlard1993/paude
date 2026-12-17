@@ -22,3 +22,12 @@ test('it offers the certificate, the way on to paude over HTTPS, and the fingerp
 	expect(page).toContain('href="https://dellbook.local/"');
 	expect(page).toContain(`${digest[0].toString(16).padStart(2, '0').toUpperCase()}:`);
 });
+
+test('its one script runs by the nonce the policy names, and may only load images from paude over HTTPS', async () => {
+	const response = await trustPage(new Request('http://workbook.local/trust'), ROOT);
+	const policy = response.headers.get('content-security-policy');
+	const nonce = policy.match(/'nonce-([^']+)'/)[1];
+
+	expect(await response.text()).toContain(`<script nonce="${nonce}">`);
+	expect(policy).toContain('img-src https://workbook.local:*');
+});

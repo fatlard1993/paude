@@ -11,10 +11,34 @@ const fingerprintOf = async certificate =>
 		.map(byte => byte.toString(16).padStart(2, '0').toUpperCase())
 		.join(':');
 
-// Served over plain HTTP, where a phone that doesn't trust Caddy yet arrives without a warning, so it needs no login
-// and runs no script. HTTP can be tampered with on the way: the fingerprint is there to check against a trusting device.
+// Where a phone goes on to (#to=, a paude link on this same name), and on to at once from a device that trusts paude
+// already: the icon over HTTPS loads only for one that does. Tried again each time the page is back in view, as it is
+// when its person returns from the phone's settings. The link stays in the fragment, which never leaves the phone.
+const ONWARD = `
+const fallback = 'https://' + location.hostname + '/';
+const given = new URLSearchParams(location.hash.slice(1)).get('to');
+let to = fallback;
+try {
+	const url = given && new URL(given);
+	if (url && url.protocol === 'https:' && url.hostname === location.hostname) to = url.href;
+} catch {}
+const onward = document.getElementById('onward');
+onward.href = to;
+if (to !== fallback) onward.textContent = 'Continue to paude';
+const tryOnward = () => {
+	const icon = new Image();
+	icon.onload = () => location.replace(to);
+	icon.src = new URL('/icon-192.png?trusted=' + Date.now(), to).href;
+};
+addEventListener('pageshow', tryOnward);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && tryOnward());
+`;
+
+// Served over plain HTTP, where a phone that doesn't trust Caddy yet arrives without a warning, so it needs no login.
+// HTTP can be tampered with on the way: the fingerprint is there to check against a trusting device.
 export const trustPage = async (request, root) => {
 	const { hostname } = new URL(request.url);
+	const nonce = crypto.randomUUID();
 	const here = deviceOf({ userAgent: request.headers.get('user-agent') ?? '' });
 	const sections = Object.entries(CERTIFICATE_STEPS)
 		.sort(([a], [b]) => (b === here) - (a === here))
@@ -51,8 +75,9 @@ export const trustPage = async (request, root) => {
 <p>paude on ${escape(hostname)} signs its own HTTPS certificate. Once this device trusts it, paude opens without a warning and installs as an app.</p>
 <a class="download" href="/certificate.crt">Download the certificate</a>
 ${sections}
-<p>Then open paude: <a href="https://${escape(hostname)}/">https://${escape(hostname)}</a></p>
+<p>Then open paude: <a id="onward" href="https://${escape(hostname)}/">https://${escape(hostname)}</a></p>
 <p class="fingerprint">SHA-256 ${await fingerprintOf(root)}</p>
+<script nonce="${nonce}">${ONWARD}</script>
 </body>
 </html>
 `,
@@ -61,7 +86,8 @@ ${sections}
 				'content-type': 'text/html; charset=utf-8',
 				'cache-control': 'no-cache',
 				'content-security-policy':
-					"default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'",
+					`default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; ` +
+					`img-src https://${hostname}:*; form-action 'none'; frame-ancestors 'none'`,
 			},
 		},
 	);
