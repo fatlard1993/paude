@@ -4246,3 +4246,46 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"on an upright phone a page's top-bar buttons are a finger's size, and a project's, its tools all on the bar, a finger tall",
+	async () => {
+		const server = servers.turns;
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const sizes = () =>
+			page.$$eval('.variant-bar button', buttons =>
+				buttons
+					.filter(button => button.offsetWidth)
+					.map(button => {
+						const { width, height } = button.getBoundingClientRect();
+
+						return { width: Math.round(width), height: Math.round(height) };
+					}),
+			);
+
+		try {
+			await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+			await page.goto(await server.loginLink(`/sessions/${id}`));
+			await page.waitForSelector('.xterm-screen');
+			for (const hash of [`#/sessions/${id}`, '#/']) {
+				await page.evaluate(to => (window.location.hash = to), hash);
+				await wait(1500);
+				const shown = await sizes();
+
+				expect(shown.length).toBeGreaterThan(0);
+				for (const { width, height } of shown) {
+					expect(width).toBeGreaterThanOrEqual(44);
+					expect(height).toBeGreaterThanOrEqual(44);
+				}
+			}
+
+			await page.evaluate(() => (window.location.hash = '#/projects/demo'));
+			await wait(1500);
+			for (const { height } of await sizes()) expect(height).toBeGreaterThanOrEqual(44);
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);

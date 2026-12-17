@@ -11,7 +11,7 @@ export const CRAMPED = `(max-width: 600px), ${theme.media.sideways}`;
 // through. A page with a color of its own (a project's, a session's) underlines the bar with it.
 export class Bar extends styled(
 	Toolbar,
-	({ colors, radius, safeArea, space }) => `
+	({ colors, media, radius, safeArea, space }) => `
 		&.variant-bar {
 			padding-top: calc(${space.sm} + ${safeArea.top});
 			padding-inline: calc(${space.md} + ${safeArea.left}) calc(${space.md} + ${safeArea.right});
@@ -29,6 +29,19 @@ export class Bar extends styled(
 			min-width: 32px;
 			height: 32px;
 			padding: 0 ${space.sm};
+		}
+
+		/* A finger's size on a phone, upright, a session's tools waiting in its menu there; on its side or a tablet, the
+		   bar holds them all at the size above. A crowded bar, its tools kept on it (a project's), keeps their width, or
+		   they'd leave paude's bucket no room on a narrow phone */
+		@media ${media.touch} and ${media.phone} and (orientation: portrait) {
+			.ghost {
+				height: 44px;
+			}
+
+			&:not(.crowded) .ghost {
+				min-width: 44px;
+			}
 		}
 
 		.ghost:where(:not(.active)) {

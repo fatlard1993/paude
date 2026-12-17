@@ -63,6 +63,8 @@ export default class Project extends View {
 		const { project } = this.options;
 
 		this.bar = new Bar({ appendTo: this });
+		// Its tools stay on it on a phone, so they keep the width a few would take there
+		this.bar.elem.classList.add('crowded');
 		updateTabTitle({ page: project });
 		this.addCleanup('tabTitle', () => updateTabTitle({ page: '' }));
 		breadcrumbs({
