@@ -3,7 +3,7 @@ import { Notify, Tabs } from '@vanilla-bean/components';
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 import { getGit, getVerification, runGit, sessionOf } from '../api';
 import confirmDialog from '../confirmDialog';
-import { button, closeButton, element, icon } from '../dom';
+import { button, closeButton, element, icon, literal } from '../dom';
 import { checkbox } from '../Layout';
 import { canType } from '../identity';
 import Panel from './GitPanel.styles';
@@ -707,7 +707,7 @@ export default class GitPanel extends Panel {
 
 		if (canType()) {
 			const form = element('form', 'new-branch');
-			const name = element('input');
+			const name = literal(element('input'));
 
 			name.placeholder = 'New branch from here';
 			name.setAttribute('aria-label', 'New branch name');

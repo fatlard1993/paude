@@ -34,7 +34,7 @@ import { openMenu } from '../menu';
 import { canNote, canType } from '../identity';
 import { forget, recall, remember } from '../storage';
 import confirmDialog from '../confirmDialog';
-import { button, closeButton, dragHandle, element } from '../dom';
+import { button, closeButton, dragHandle, element, literal } from '../dom';
 import { opensInViewer, viewImage } from '../imageViewer';
 import renderDiffSet from './DiffView';
 import stepThrough from './tour';
@@ -388,7 +388,7 @@ export default class FilesPanel extends Panel {
 		const bar = element('div', 'bar');
 		const search = element('div', 'search');
 
-		this.query = element('input');
+		this.query = literal(element('input'));
 		this.query.addEventListener('input', () => {
 			// As in VS Code's Ctrl+P, a # first looks for a function, class or type instead
 			if (this.mode === 'names' && this.query.value.startsWith('#')) {
@@ -524,7 +524,7 @@ export default class FilesPanel extends Panel {
 	}
 
 	filterInput(key, placeholder) {
-		const input = element('input');
+		const input = literal(element('input'));
 
 		input.placeholder = placeholder;
 		input.setAttribute('aria-label', `Files to ${key}`);
@@ -755,7 +755,7 @@ export default class FilesPanel extends Panel {
 	// Under the contents search: what to put in place of every match, across the project
 	replaceControls() {
 		const row = element('form', 'replace');
-		const replacement = element('input');
+		const replacement = literal(element('input'));
 
 		replacement.placeholder = 'Replace every match with…';
 		replacement.setAttribute('aria-label', 'Replacement');

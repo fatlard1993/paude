@@ -3961,3 +3961,47 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"a phone's keyboard leaves a path, a branch or a file's name as typed: no capital, no correction",
+	async () => {
+		const server = servers.turns;
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const press = async (selector, text) => {
+			const where = await centerOf(page, selector, text);
+
+			await page.mouse.click(where.x, where.y);
+			await wait(800);
+		};
+		const typedAsIs = selector =>
+			page.$$eval(selector, fields =>
+				fields.map(field => [
+					field.getAttribute('aria-label') ?? field.placeholder,
+					field.getAttribute('autocapitalize'),
+					field.getAttribute('autocorrect'),
+					field.spellcheck,
+				]),
+			);
+
+		try {
+			await page.goto(await server.loginLink('/projects/demo'));
+			await page.waitForSelector('.chip-name');
+			expect(await typedAsIs('.chip-name')).toEqual([
+				['Worktree name', 'off', 'off', false],
+				['Start from', 'off', 'off', false],
+			]);
+
+			await page.evaluate(to => (window.location.hash = to), `#/sessions/${id}`);
+			await page.waitForSelector('.xterm-screen');
+			await wait(1500);
+			await press('[title^="Git"]');
+			await press('.git .tabs button', 'Branches');
+			await page.waitForSelector('.git .new-branch input');
+			expect(await typedAsIs('.git .new-branch input')).toEqual([['New branch name', 'off', 'off', false]]);
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);

@@ -27,7 +27,7 @@ import { hueOf, setServers } from './servers';
 import SessionBrowser from './SessionBrowser';
 import { bulkActions, sessionMenu } from './sessionActions';
 import { breadcrumbs } from './Breadcrumbs';
-import { button, element } from './dom';
+import { button, element, literal } from './dom';
 import { Bar, ghostButton } from './Bar';
 import { Empty, Scroll, sessionCard } from './Layout';
 import {
@@ -222,7 +222,7 @@ export default class Home extends View {
 		const card = new AddFolder({});
 		const opener = element('button', 'open-form variant-flat', '+ Add a folder');
 		const form = element('form');
-		const input = element('input');
+		const input = literal(element('input'));
 		const add = element('button', '', 'Add');
 		const close = () => {
 			card.elem.classList.remove('open');

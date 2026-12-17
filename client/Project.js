@@ -19,7 +19,7 @@ import {
 	tidyProject,
 } from './api';
 import confirmDialog from './confirmDialog';
-import { element } from './dom';
+import { element, literal } from './dom';
 import { identity } from './identity';
 import { Bar, ghostButton } from './Bar';
 import { breadcrumbs } from './Breadcrumbs';
@@ -131,8 +131,10 @@ export default class Project extends View {
 		this.startButton = compose.buttons[1];
 		this.startLabel = this.startButton.querySelector('.label');
 		this.checkoutChip = element('button', 'chip variant-chip');
-		this.newName = Object.assign(element('input', 'chip-name'), { placeholder: 'worktree name (from the prompt)' });
-		this.fromInput = Object.assign(element('input', 'chip-name'), {
+		this.newName = Object.assign(literal(element('input', 'chip-name')), {
+			placeholder: 'worktree name (from the prompt)',
+		});
+		this.fromInput = Object.assign(literal(element('input', 'chip-name')), {
 			placeholder: 'branch, tag, commit or PR (#123)',
 		});
 		this.newName.setAttribute('aria-label', 'Worktree name');

@@ -24,6 +24,16 @@ export const element = (tag, className, text) => {
 
 export const icon = name => element('i', `fa-solid fa-${name}`);
 
+// A field for what's typed exactly as meant (a path, a branch, a pattern): a phone's keyboard neither capitalizes,
+// corrects nor underlines it
+export const literal = field => {
+	field.setAttribute('autocapitalize', 'off');
+	field.setAttribute('autocorrect', 'off');
+	field.spellcheck = false;
+
+	return field;
+};
+
 // A button with a label, an icon, or both. The glyph is a child, which Button's own icon spacing doesn't reach, and
 // callers swap it by firstChild
 export const button = (label, onPress, { icon: name, title, className = '' } = {}) => {

@@ -1,5 +1,5 @@
 import { relativeTime } from '@vanilla-bean/components/utils/date';
-import { button, closeButton, element, icon } from '../dom';
+import { button, closeButton, element, icon, literal } from '../dom';
 import { canNote } from '../identity';
 import Panel from './GitPanel.styles';
 import { copyWithNotice } from './copySelection';
@@ -30,7 +30,7 @@ export default class LinksPanel extends Panel {
 		this.links = [];
 		this.bar = element('div', 'bar');
 		this.filters = element('div', 'tabs links-filters');
-		this.search = element('input', 'link-search');
+		this.search = literal(element('input', 'link-search'));
 		this.body = element('div', 'body');
 		this.search.placeholder = 'Find a link';
 		this.search.setAttribute('aria-label', 'Find a link');

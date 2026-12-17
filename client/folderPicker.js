@@ -1,6 +1,6 @@
 import { appendStyles, theme } from '@vanilla-bean/components';
 
-import { element, icon } from './dom';
+import { element, icon, literal } from './dom';
 
 const { colors, space, radius } = theme;
 
@@ -135,7 +135,7 @@ export const folderPicker = ({ list, onPick }) => {
 			return row;
 		}
 
-		const input = element('input');
+		const input = literal(element('input'));
 
 		input.placeholder = 'Its name, then Enter';
 		input.setAttribute('aria-label', 'New folder name');
