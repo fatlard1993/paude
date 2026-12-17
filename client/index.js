@@ -148,7 +148,7 @@ const content = () => {
 			'/sessions/:id': TerminalView,
 			'/arcade/:id': Arcade,
 			'/universe': Universe,
-			// Opened looking at one session's grey, or one project's machine
+			// Still reached from a session's page and a project's, and opened on the bridge like any other way in
 			'/universe/sessions/:session': Universe,
 			'/universe/projects/:project': Universe,
 		},
