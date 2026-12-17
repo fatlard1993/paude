@@ -21,6 +21,16 @@ import { phoneTyping } from '../Terminal/phoneTyping';
 import withoutPointerReporting from '../../shared/pointerReporting';
 import { FONT, MARGIN, fitFont, roomFor } from './fitFont';
 
+// What a dock stands in: the stage, past the drawer that's no box of its own off a phone; or a phone's drawer
+const roomOf = dock => dock.offsetParent ?? dock.parentElement;
+
+// In a phone's drawer, the dock its width whatever's in it
+const inDrawer = dock => {
+	const drawer = dock?.closest('.drawer');
+
+	return Boolean(drawer) && getComputedStyle(drawer).display !== 'contents';
+};
+
 // The dock's own width, the least it narrows to for a small terminal
 const DOCK_LEAST = 620;
 // The screen's padding top and bottom together, in CSS pixels, which a terminal too tall for it is lifted inside of
@@ -280,6 +290,7 @@ export default class TerminalPanel {
 			this.elem,
 			this.elem.closest('.dock'),
 			this.elem.closest('.dock')?.parentElement,
+			this.elem.closest('.drawer')?.parentElement,
 			terminal.element?.querySelector('.xterm-screen'),
 		])
 			if (watched) this.resizing.observe(watched);
@@ -302,8 +313,8 @@ export default class TerminalPanel {
 		// Sized by hand, the terminal fits the dock as it is; on a phone, the drawer's width it has; otherwise the most
 		// the dock can take
 		const sized = dock.dataset.sized === 'true';
-		const narrow = Boolean(this.elem.closest('.drawer'));
-		const room = sized || narrow ? screen.offsetWidth : dock.parentElement.clientWidth - 32 - chrome;
+		const narrow = inDrawer(dock);
+		const room = sized || narrow ? screen.offsetWidth : roomOf(dock).clientWidth - 32 - chrome;
 		const height = screen.offsetHeight;
 		const size = terminal.options.fontSize;
 
@@ -348,7 +359,7 @@ export default class TerminalPanel {
 			// In a phone's drawer, the dock is the drawer's width
 			if (this.elem.hidden || sized || narrow) return;
 
-			const width = `${Math.min(dock.parentElement.clientWidth - 32, Math.max(DOCK_LEAST, drawn.offsetWidth + chrome + MARGIN))}px`;
+			const width = `${Math.min(roomOf(dock).clientWidth - 32, Math.max(DOCK_LEAST, drawn.offsetWidth + chrome + MARGIN))}px`;
 
 			// Written only when it changes, so the panel resizing under it doesn't fit it again for nothing
 			if (dock.style.width !== width) dock.style.width = width;
@@ -362,7 +373,7 @@ export default class TerminalPanel {
 	claimRoom({ drawn, dock, screen, chrome, sized, narrow, height }) {
 		const { terminal } = this;
 		const natural = roomFor({
-			stage: narrow ? screen.offsetWidth + chrome : dock.parentElement.clientWidth,
+			stage: narrow ? screen.offsetWidth + chrome : roomOf(dock).clientWidth,
 			sized,
 			narrow,
 			width: dock.offsetWidth,

@@ -192,7 +192,7 @@ const resizable = card => {
 		grip.setPointerCapture(down.pointerId);
 
 		const right = card.getBoundingClientRect().right;
-		const most = card.parentElement.clientWidth - 32;
+		const most = card.offsetParent.clientWidth - 32;
 		const move = event => {
 			const width = Math.round(Math.max(DOCK_LEAST, Math.min(most, right - event.clientX)));
 
@@ -318,45 +318,52 @@ export default class Universe extends View {
 		this.tip.dataset.augmentedUi = FRAME.small;
 		this.tip.style.display = 'none';
 		this.focus = element('div', 'focus-card');
-		// On a phone the card is a drawer, not a framed card
-		if (!onPhone()) this.focus.dataset.augmentedUi = FRAME.large;
 		this.focus.style.display = 'none';
 		// On a phone, one drawer up from the bottom holds the card, the dock and the reply cards, whichever are up,
-		// dragged taller or shorter by its handle; its height as last dragged
-		if (onPhone()) {
-			this.drawer = element('div', 'drawer');
-			this.drawer.append(drawerHandle(this.drawer, this.stage.elem), this.focus);
-			this.drawer.style.display = 'none';
+		// dragged taller or shorter by its handle; its height as last dragged. Off a phone it's no box of its own (its
+		// style), so turning a phone on its side and back changes which it is without building the page again.
+		this.drawer = element('div', 'drawer');
+		this.drawer.append(drawerHandle(this.drawer, this.stage.elem), this.focus);
+		this.drawer.style.display = 'none';
+		this.framed();
 
-			const drawer = savedDockSize(DOCK_HEIGHT);
+		const phone = window.matchMedia(theme.media.phone);
+		const turned = () => {
+			this.framed();
+			this.paintFocus();
+		};
 
-			if (drawer) this.stage.elem.style.setProperty('--drawer', `${drawer}px`);
+		phone.addEventListener('change', turned);
+		this.addCleanup('turned', () => phone.removeEventListener('change', turned));
 
-			// How tall it stands, 0 while it's away
-			const measure = new ResizeObserver(() => {
-				this.drawerTall = this.drawer.offsetHeight;
-				this.drawerWide = this.drawer.offsetWidth;
-			});
+		const drawer = savedDockSize(DOCK_HEIGHT);
 
-			// How far over the bar it can be dragged: up to where the bar's buttons start, past the phone's notch
-			const reach = new ResizeObserver(() => {
-				const top = bar.elem.getBoundingClientRect().top + parseFloat(getComputedStyle(bar.elem).paddingTop);
+		if (drawer) this.stage.elem.style.setProperty('--drawer', `${drawer}px`);
 
-				this.stage.elem.style.setProperty(
-					'--over',
-					`${Math.max(0, this.stage.elem.getBoundingClientRect().top - top)}px`,
-				);
-			});
+		// How tall it stands, 0 while it's away
+		const measure = new ResizeObserver(() => {
+			this.drawerTall = this.drawer.offsetHeight;
+			this.drawerWide = this.drawer.offsetWidth;
+		});
 
-			measure.observe(this.drawer);
-			reach.observe(bar.elem);
-			reach.observe(this.stage.elem);
-			this.addCleanup('drawer', () => {
-				measure.disconnect();
-				reach.disconnect();
-			});
-		}
-		this.stage.elem.append(this.canvas, this.drawer ?? this.focus, this.tip);
+		// How far over the bar it can be dragged: up to where the bar's buttons start, past the phone's notch
+		const reach = new ResizeObserver(() => {
+			const top = bar.elem.getBoundingClientRect().top + parseFloat(getComputedStyle(bar.elem).paddingTop);
+
+			this.stage.elem.style.setProperty(
+				'--over',
+				`${Math.max(0, this.stage.elem.getBoundingClientRect().top - top)}px`,
+			);
+		});
+
+		measure.observe(this.drawer);
+		reach.observe(bar.elem);
+		reach.observe(this.stage.elem);
+		this.addCleanup('drawer', () => {
+			measure.disconnect();
+			reach.disconnect();
+		});
+		this.stage.elem.append(this.canvas, this.drawer, this.tip);
 		// A ship for each subscription; `aboard` the one on the stage
 		this.ships = new Map([['', this.makeShip()]]);
 		this.aboard = this.ships.get('');
@@ -2003,8 +2010,8 @@ export default class Universe extends View {
 
 	openCard(card, anchor, { focus = true } = {}) {
 		this.closeCard();
-		if (!onPhone()) card.dataset.augmentedUi = FRAME.large;
 		this.card = { card, anchor };
+		this.framed();
 		this.house(card);
 		this.placeCard();
 		card.opened?.();
@@ -2016,7 +2023,7 @@ export default class Universe extends View {
 	// the summary because the ship didn't fit beside it, the drawer is kept clear as big as it opens at most, so the
 	// room made doesn't unfold it again.
 	reserve(ship) {
-		if (!this.drawer) return ship.keepClear({ aside: FOCUS_WIDTH + 32, below: 0 });
+		if (!onPhone()) return ship.keepClear({ aside: FOCUS_WIDTH + 32, below: 0 });
 
 		const { width = 0, height = 0 } = this.stageSize ?? {};
 		const folded = this.drawer.classList.contains('folded');
@@ -2035,16 +2042,21 @@ export default class Universe extends View {
 		return ship.keepClear({ aside: 0, below: ship.tight ? Math.min(opens, height - 24) : 0 });
 	}
 
-	// A dock or a card put on the stage: into the drawer on a phone
+	// A dock or a card put on the stage, in the drawer: a phone's, or no box of its own on a wider screen
 	house(card) {
-		(this.drawer ?? this.stage.elem).append(card);
+		this.drawer.append(card);
 		this.tendDrawer();
+	}
+
+	// The panel about what's looked at and the card open, framed off a phone; on one, plain blocks in its drawer
+	framed() {
+		for (const card of [this.focus, this.card?.card].filter(Boolean))
+			if (onPhone()) delete card.dataset.augmentedUi;
+			else card.dataset.augmentedUi = FRAME.large;
 	}
 
 	// The drawer shows while anything is in it; with only the folded summary, it's a pill in the corner
 	tendDrawer() {
-		if (!this.drawer) return;
-
 		const shown = this.focus.style.display !== 'none';
 
 		this.drawer.style.display = shown || this.dock || this.card ? '' : 'none';
@@ -2480,7 +2492,7 @@ export default class Universe extends View {
 	// No panel while they're still arriving, nor beside a dock; on a phone, whose drawer holds one thing, none under a
 	// card either
 	hidesFocus() {
-		return Boolean(!this.focusedOpen || this.dock || (this.drawer && this.card));
+		return Boolean(!this.focusedOpen || this.dock || (onPhone() && this.card));
 	}
 
 	// The panel beside the room looked at, painted when the room or what's in it changes
@@ -2505,7 +2517,7 @@ export default class Universe extends View {
 		this.paintedTight = this.aboard.tight;
 		// Folded to the summary: too narrow a window unless it's been opened, or closed by hand wherever there's room.
 		// A phone's drawer closed by hand goes altogether: the summary would only sit over the ship.
-		if (whole && focus.kind === 'bridge' && this.drawer && this.bridgeFolded) return this.hideFocus(focus);
+		if (whole && focus.kind === 'bridge' && onPhone() && this.bridgeFolded) return this.hideFocus(focus);
 		if (whole && focus.kind === 'bridge' && (tight ? !this.bridgeOpen : this.bridgeFolded))
 			return this.paintSummary(focus);
 
@@ -2629,7 +2641,7 @@ export default class Universe extends View {
 		if ((focus?.key ?? null) !== (this.focused?.key ?? null) || this.aboard.tight !== this.paintedTight)
 			this.paintFocus();
 		// In the drawer on a phone, placed by its style
-		if (!this.focused || this.drawer) return null;
+		if (!this.focused || onPhone()) return null;
 
 		const area = this.aboard.area(this.focused.room);
 		const { width, height } = this.stageSize ?? this.stage.elem.getBoundingClientRect();

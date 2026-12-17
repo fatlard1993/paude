@@ -954,6 +954,47 @@ test(
 );
 
 test(
+	"a phone turned on its side has the universe's panel framed beside the ship, and turned back has it in the drawer again",
+	async () => {
+		const server = await startServer();
+		const { browser, page } = await openBrowser('dom');
+		const upright = { width: 390, height: 760, isMobile: true, hasTouch: true };
+		const panel = () =>
+			page.evaluate(() => {
+				const card = document.querySelector('.focus-card');
+				const { left, right, top, bottom } = card.getBoundingClientRect();
+
+				return {
+					drawer: getComputedStyle(document.querySelector('.drawer')).display,
+					framed: Boolean(card.dataset.augmentedUi),
+					inside: left >= 0 && right <= window.innerWidth && top >= 0 && bottom <= window.innerHeight,
+				};
+			});
+
+		try {
+			await page.setViewport(upright);
+			await page.goto(await server.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/universe'));
+			await page.waitForSelector('.drawer .focus-card', { visible: true, timeout: 20_000 });
+			await wait(6000);
+			expect(await panel()).toEqual({ drawer: 'flex', framed: false, inside: true });
+
+			// Turned without the page loading again: a framed card on the stage, the drawer no box of its own
+			await page.setViewport({ ...upright, width: 844, height: 390, isLandscape: true });
+			await eventually(async () => expect(await panel()).toEqual({ drawer: 'contents', framed: true, inside: true }));
+
+			await page.setViewport(upright);
+			await eventually(async () => expect(await panel()).toEqual({ drawer: 'flex', framed: false, inside: true }));
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS,
+);
+
+test(
 	"a prompt typed in the universe's card is still there after the card closes or the page reloads, and on home",
 	async () => {
 		const server = servers.turns;

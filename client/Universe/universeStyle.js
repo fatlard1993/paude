@@ -868,6 +868,17 @@ export const Stage = styled(
 		.dock > .body > .scrolling {
 			overflow-y: auto;
 		}
+		/* Off a phone the drawer is no box of its own: what's in it stands on the stage, as it would without it */
+		@media ${media.wide} {
+			.drawer {
+				display: contents;
+			}
+
+			.drawer > .grip {
+				display: none;
+			}
+		}
+
 		/* On a phone one drawer up from the bottom holds the card, the dock and the reply cards, whichever are up: the
 		   dock's glass with a rounded top edge and a handle along it, each thing inside a plain block */
 		@media ${media.phone} {
@@ -981,8 +992,10 @@ export const Stage = styled(
 				overflow: visible;
 			}
 
+			/* The drawer's width, over any a wider screen gave it before the phone turned (kept for turning back) */
 			.drawer .dock {
 				flex: 1 1 auto;
+				width: auto !important;
 				overflow: hidden;
 			}
 
