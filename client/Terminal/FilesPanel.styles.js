@@ -8,7 +8,7 @@ const layer = colors => colors.alpha(colors.vantablack, 0.5);
 
 const Panel = styled(
 	Component,
-	({ colors, fonts, radius, space }) => `
+	({ colors, fonts, media, radius, space }) => `
 		display: flex;
 		flex-direction: column;
 		height: 100%;
@@ -658,6 +658,13 @@ const Panel = styled(
 			height: 100%;
 			background: transparent;
 			font-size: 13px;
+		}
+
+		/* What's typed into on a phone, no smaller than it zooms in on: the code and its gutter alike */
+		@media ${media.touch} {
+			.code-editor .cm-editor {
+				font-size: 16px;
+			}
 		}
 
 		.code-editor .cm-editor.cm-focused {

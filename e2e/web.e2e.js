@@ -3912,3 +3912,52 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"on a touch screen no field is smaller than a phone zooms in on, a file's editor among them",
+	async () => {
+		const server = await startServer();
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const press = async (selector, text) => {
+			const where = await centerOf(page, selector, text);
+
+			await page.mouse.click(where.x, where.y);
+			await wait(800);
+		};
+		// Every field on the page, shown or not, under 16px
+		const small = () =>
+			page.$$eval('input:not([type=checkbox]):not([type=radio]), textarea, select, .cm-editor', fields =>
+				fields
+					.filter(field => parseFloat(getComputedStyle(field).fontSize) < 16)
+					.map(field => `${field.className} ${getComputedStyle(field).fontSize}`),
+			);
+
+		try {
+			// On its side, the files panel has room for the list and the file both
+			await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, isLandscape: true });
+			await page.goto(await server.loginLink('/projects/demo'));
+			await page.waitForSelector('.chip-name');
+			expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true);
+			expect(await small()).toEqual([]);
+
+			await page.evaluate(to => (window.location.hash = to), `#/sessions/${id}`);
+			await page.waitForSelector('.xterm-screen');
+			await wait(1500);
+			await press('[title^="Git"]');
+			await page.waitForSelector('.git .commit-box textarea');
+			await press('.git .tabs button', 'Branches');
+			await page.waitForSelector('.git .new-branch input');
+			await press('[title^="Files"]');
+			await press('.files .viewer button', 'write a new one');
+			await typeInDialog(page, 'notes.md');
+			await page.keyboard.press('Enter');
+			await page.waitForSelector('.files .cm-editor');
+			expect(await small()).toEqual([]);
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS,
+);

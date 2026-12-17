@@ -1,4 +1,4 @@
-import { Page, Router, fitToKeyboard } from '@vanilla-bean/components';
+import { Page, Router, appendStyles, fitToKeyboard, theme } from '@vanilla-bean/components';
 
 import { getAuth, joinInvite, redeemHandoff } from './api';
 import Home from './Home';
@@ -157,5 +157,11 @@ const content = () => {
 };
 
 fitToKeyboard();
+// A phone zooms in on a field smaller than 16px as it's focused, and stays zoomed, the page no longer fitted above its
+// keyboard: on a touch screen no field is smaller
+appendStyles(
+	`@media ${theme.media.touch} { input, textarea, select { font-size: max(16px, 1em) !important; } }`,
+	'touch-fields',
+);
 // paude styles its own elements; its buttons and fields take the library's look through dom.js
 new Page({ themeElements: false, appendTo: document.body, append: content() });
