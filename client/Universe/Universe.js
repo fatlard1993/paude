@@ -22,7 +22,8 @@ import {
 import { Bar, ghostButton } from '../Bar';
 import { breadcrumbs } from '../Breadcrumbs';
 import { button, element } from '../dom';
-import { identity, serverName } from '../identity';
+import { certificateSteps } from '../certificate';
+import { certificateUrl, identity, serverName } from '../identity';
 import { hueOf, onServersChange, setServers } from '../servers';
 import { openMenu } from '../menu';
 import { LIFETIMES, WARM_LIFETIMES } from '../../shared/lifetimes';
@@ -341,7 +342,10 @@ export default class Universe extends View {
 			const reach = new ResizeObserver(() => {
 				const top = bar.elem.getBoundingClientRect().top + parseFloat(getComputedStyle(bar.elem).paddingTop);
 
-				this.stage.elem.style.setProperty('--over', `${Math.max(0, this.stage.elem.getBoundingClientRect().top - top)}px`);
+				this.stage.elem.style.setProperty(
+					'--over',
+					`${Math.max(0, this.stage.elem.getBoundingClientRect().top - top)}px`,
+				);
 			});
 
 			measure.observe(this.drawer);
@@ -1424,6 +1428,15 @@ export default class Universe extends View {
 		];
 	}
 
+	// The download, and what this device wants done with it after, until tapped away
+	downloadCertificate() {
+		window.location.href = certificateUrl();
+		const steps = element('ol');
+
+		steps.append(...certificateSteps().map(step => element('li', undefined, step)));
+		new Notify({ intent: 'info', timeout: 0, content: steps });
+	}
+
 	engineCommands(engine) {
 		const remote = this.remotes.find(({ url }) => url === engine.key);
 
@@ -1434,6 +1447,10 @@ export default class Universe extends View {
 				{ label: 'Shell', hotkey: 's', run: () => this.openMachineDock(engine, 'shell') },
 				{ label: 'Update', hotkey: 'u', run: () => this.openMachineDock(engine, 'update') },
 			),
+			// This paude's own certificate root, for a phone to trust it enough to install it as an app
+			...(!remote && certificateUrl()
+				? [{ label: 'Certificate', hotkey: 'c', run: () => this.downloadCertificate() }]
+				: []),
 			...(remote
 				? [
 						{ label: 'Sessions', hotkey: 'h', run: () => this.openShipDock('sessions', [remote], engine.name) },

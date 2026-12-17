@@ -1,6 +1,7 @@
 import { requestMatch, serveApp } from '@vanilla-bean/components/app';
 
 import { setPeerAddress } from '../auth';
+import { caddyRoot } from '../caddyRoot';
 import { ClaudeLoggedOut } from '../claudeLogin';
 import authRoutes, { guard } from './auth';
 import filesRoutes from './files';
@@ -37,6 +38,21 @@ const router = async (request, server) => {
 		return new Response(Bun.file('client/sw.js'), {
 			headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' },
 		});
+
+	// Open to all: a phone fetches it before it trusts this page enough to log in, and a root certificate is no secret
+	if (requestMatch('GET', '/certificate.crt', request)) {
+		const root = await caddyRoot();
+
+		return root
+			? new Response(root, {
+					headers: {
+						'content-type': 'application/x-x509-ca-cert',
+						'content-disposition': 'attachment; filename="paude-root.crt"',
+						'cache-control': 'no-cache',
+					},
+				})
+			: new Response('No Caddy local authority here', { status: 404 });
+	}
 
 	// The bundler copies the manifest but not the icons it names, so they're served from where they sit
 	const icon =

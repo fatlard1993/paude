@@ -85,7 +85,7 @@ Without a tailnet, put a TLS proxy in front. With Caddy and no domain name, Let'
 
 The second site is where sessions share their services and files (see [Sharing](#sharing)): port 8444 in front of paude's preview port. It's a separate origin on purpose, so an app shown there can't act as you on paude. Another port in front of it goes in `~/.config/paude/server.json` as `{ "previewPort": 9444 }`.
 
-For a phone on the same network instead, Caddy can sign for the machine's own name with its own certificate authority, which the phone then trusts once (on an iPhone: install the profile, then turn it on under Settings → General → About → Certificate Trust Settings). Caddy keeps that authority's certificate in its data folder as `pki/authorities/local/root.crt`:
+For a phone on the same network instead, Caddy can sign for the machine's own name with its own certificate authority, which the phone then trusts once (on an iPhone: install the profile, then turn it on under Settings → General → About → Certificate Trust Settings). Caddy keeps that authority's certificate in its data folder as `pki/authorities/local/root.crt`, and paude hands it to the phone itself: the login page links to `/certificate.crt`, as does Certificate on this machine's menu in the universe, both fetched from Caddy's admin API (`CADDY_ADMIN`, by default `localhost:2019`). Until it's trusted, the phone can only bookmark paude to its home screen, not install it as an app:
 
 ```
 {

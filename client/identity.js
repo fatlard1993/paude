@@ -18,6 +18,15 @@ export const setServerName = given => {
 
 export const serverName = () => name;
 
+// Where this server's TLS root can be fetched to install on a phone (behind Caddy's own authority), or null
+let certificate = null;
+
+export const setCertificate = given => {
+	certificate = given ?? null;
+};
+
+export const certificateUrl = () => certificate;
+
 // The same key the server keeps reactions and authorship under
 export const identityKey = () => (current?.owner ? 'owner' : current?.inviteId && `invite:${current.inviteId}`);
 

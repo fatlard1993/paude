@@ -2,7 +2,7 @@ import { Page, Router, fitToKeyboard } from '@vanilla-bean/components';
 
 import { getAuth, joinInvite, redeemHandoff } from './api';
 import Home from './Home';
-import { setIdentity, setServerName } from './identity';
+import { setCertificate, setIdentity, setServerName } from './identity';
 import Login from './Login';
 import { recall, remember } from './storage';
 import { registerNotificationWorker } from './notify';
@@ -68,11 +68,12 @@ if (handoffCode) {
 }
 
 const {
-	body: { authenticated, passwordSet, identity, name },
+	body: { authenticated, passwordSet, identity, name, certificate },
 } = await getAuth();
 
 setIdentity(identity);
 setServerName(name);
+setCertificate(certificate);
 updateTabTitle();
 
 if (authenticated) {
@@ -83,7 +84,8 @@ if (authenticated) {
 
 const content = () => {
 	// A browser that came in by invite and is now logged out had its invite end, not a password to type
-	if (!authenticated) return new Login({ passwordSet, inviteEnded: joinFailed || recall(GUEST_KEY) === 'yes' });
+	if (!authenticated)
+		return new Login({ passwordSet, certificate, inviteEnded: joinFailed || recall(GUEST_KEY) === 'yes' });
 	if (identity.owner) remember(GUEST_KEY, '');
 
 	// A guest has exactly one session, and the universe with that session's grey and its project's machine alone

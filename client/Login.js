@@ -1,6 +1,7 @@
 import { Button, Elem, Input, View, styled } from '@vanilla-bean/components';
 
 import { login } from './api';
+import { certificateSteps, installedAsApp } from './certificate';
 
 const Card = styled(
 	Elem,
@@ -38,6 +39,8 @@ export default class Login extends View {
 
 		new Elem({ appendTo: card, addClass: 'title', textContent: 'paude' });
 
+		if (this.options.certificate && !installedAsApp()) this.certificateHint(card);
+
 		if (this.options.inviteEnded) {
 			new Elem({
 				appendTo: card,
@@ -67,6 +70,26 @@ export default class Login extends View {
 		}
 
 		this.passwordForm(card);
+	}
+
+	// Behind Caddy's own authority the page warns until the phone trusts it, and won't install as an app till then
+	certificateHint(card) {
+		const hint = new Elem({ appendTo: card, addClass: 'hint' });
+
+		hint.elem.append('A warning about this page, or no Install app? ');
+		const link = new Elem({
+			appendTo: hint,
+			tag: 'a',
+			textContent: "Install paude's certificate",
+			attributes: { href: this.options.certificate },
+		});
+		const steps = new Elem({ appendTo: hint, tag: 'ol' });
+
+		// The download goes on; the steps for this device appear beside it, for when it's done
+		link.elem.addEventListener('click', () => {
+			if (!steps.elem.childElementCount)
+				certificateSteps().forEach(step => new Elem({ appendTo: steps, tag: 'li', textContent: step }));
+		});
 	}
 
 	passwordForm(card) {

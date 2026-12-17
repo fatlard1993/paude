@@ -26,6 +26,7 @@ import {
 	renewInviteLink,
 } from '../auth';
 import { READING } from '../../shared/arcade';
+import { caddyRoot } from '../caddyRoot';
 import { ROLES, guestMayRequest } from '../permissions';
 import { publicOrigin } from '../publicOrigin';
 import { signInAgain } from '../sessions/attachSocket';
@@ -74,6 +75,8 @@ const authRoutes = async request => {
 			},
 			serverId: getServerId(),
 			name: await serverName(),
+			// Behind Caddy's own authority, a phone needs its root installed before it trusts (and installs) this page
+			...((await caddyRoot()) && { certificate: '/certificate.crt' }),
 		});
 	}
 
