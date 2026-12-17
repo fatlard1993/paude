@@ -74,7 +74,7 @@ export default class Project extends View {
 		this.toolButtons();
 		this.watchButton = ghostButton(this.bar, {
 			icon: 'eye-slash',
-			label: 'Watch',
+			label: element('span', 'spare', 'Watch'),
 			onPress: () => this.toggleWatching(),
 		});
 		// Whether sessions here start in the arcade by default: the owner's to switch (a game paude made always does)

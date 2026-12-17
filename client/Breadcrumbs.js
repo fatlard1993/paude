@@ -19,6 +19,8 @@ const Trail = styled(
 		min-width: 0;
 		flex: 1;
 		white-space: nowrap;
+		/* Squeezed by a page's tools, it gives way under them rather than drawing over them */
+		overflow: hidden;
 
 		a.crumb {
 			display: flex;
@@ -112,7 +114,7 @@ const Trail = styled(
 			opacity: 0.7;
 		}
 
-		/* On a phone the bucket stands for paude, and the switch keeps only its arrow */
+		/* Cramped, the bucket stands for paude, and the switch keeps only its arrow */
 		@media ${CRAMPED} {
 			.root .label,
 			.server-switch .name {

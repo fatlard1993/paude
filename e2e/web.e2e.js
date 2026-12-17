@@ -3868,3 +3868,47 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+test(
+	"on a phone, upright or on its side, every page's top bar fits: nothing over anything, nothing past the edge, the bucket showing",
+	async () => {
+		const server = servers.turns;
+		const id = await server.newSession();
+		const { browser, page } = await openBrowser('dom');
+		const bar = () =>
+			page.evaluate(() => {
+				const [trail, ...tools] = [...document.querySelector('.variant-bar').children]
+					.map(child => child.getBoundingClientRect())
+					.filter(({ width }) => width);
+				const bucket = document.querySelector('.variant-bar .root img').getBoundingClientRect();
+
+				return {
+					over: tools.filter((tool, index) => tool.left < (tools[index - 1] ?? trail).right - 1).length,
+					past: tools.filter(tool => tool.right > window.innerWidth).length,
+					bucket: bucket.width > 0 && bucket.right <= trail.right,
+				};
+			});
+
+		try {
+			await page.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
+			await page.goto(await server.loginLink(`/sessions/${id}`));
+			await page.waitForSelector('.xterm-screen');
+			for (const [width, height] of [
+				[360, 740],
+				[390, 760],
+				[844, 390],
+			]) {
+				await page.setViewport({ width, height, isMobile: true, hasTouch: true, isLandscape: width > height });
+				for (const route of ['#/', '#/projects/demo', `#/sessions/${id}`]) {
+					await page.evaluate(to => (window.location.hash = to), route);
+					await page.waitForSelector('.variant-bar .root img');
+					await wait(800);
+					expect({ width, route, ...(await bar()) }).toEqual({ width, route, over: 0, past: 0, bucket: true });
+				}
+			}
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);

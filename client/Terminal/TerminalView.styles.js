@@ -390,7 +390,7 @@ export const TopBar = styled(
 			background: ${colors.alpha(colors.white, 0.1)};
 		}
 
-		/* A phone keeps the session's name: the divider gives way */
+		/* Cramped, the bar keeps the session's name: the divider gives way */
 		@media ${CRAMPED} {
 			.divider {
 				display: none;

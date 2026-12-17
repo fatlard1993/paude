@@ -257,8 +257,8 @@ export default class TerminalView extends View {
 				className: 'tool lifetime',
 				onPress: () => this.openLifetime(),
 			});
-			this.lifetimeWas = element('s', 'lifetime-was');
-			this.lifetimeText = element('span', 'lifetime-text');
+			this.lifetimeWas = element('s', 'lifetime-was spare');
+			this.lifetimeText = element('span', 'lifetime-text spare');
 			this.lifetimeButton.append(this.lifetimeText, this.lifetimeWas);
 			this.showLifetime('ordinary');
 		}
