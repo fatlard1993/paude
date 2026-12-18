@@ -1,0 +1,33 @@
+name: ci
+
+# Lint and the unit tests on every push and pull request, on each system the installer runs paude on. Every server takes
+# what is on main at its next update, so main is the release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # The tests make repositories of their own and commit in them, which git refuses without a name
+      - run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.com
+      - run: bun install
+      - run: bun run lint
+      - run: bun test
