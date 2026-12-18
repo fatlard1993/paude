@@ -185,3 +185,22 @@ test('on again takes the same session back up, started again under the rules as 
 	expect(started).toEqual([]);
 	expect(watchState().session).toBe(first);
 });
+
+test('the latest changes are kept with who answered each: said, or typed in and when', async () => {
+	await turnedOn([read(item())]);
+	await readOnce({ read: async () => read(item({ ci: 'failing', failing: ['test'], review: 'approved' })) });
+
+	expect(watchState().recent.slice(-2)).toEqual([
+		expect.objectContaining({
+			kind: 'failing',
+			layer: 'look',
+			line: 'me/app#1 "Lock per user" https://github.com/me/app/pull/1: checks failing: test',
+			typedAt: null,
+		}),
+		expect.objectContaining({ kind: 'approved', layer: 'say', line: expect.stringContaining('approved, though'), typedAt: null }),
+	]);
+	await deliver({ open: async () => ({}), type: () => true });
+	expect(watchState().recent.at(-2).typedAt).toEqual(expect.any(String));
+	expect(watchState().recent.at(-1).typedAt).toBeNull();
+	expect(watchState()).toMatchObject({ items: [expect.objectContaining({ key: 'me/app#1' })], nextReadAt: expect.any(String) });
+});

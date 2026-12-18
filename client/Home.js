@@ -128,6 +128,11 @@ export default class Home extends View {
 			title: 'Signals: how deleted sessions ended, what went still open, and what the sweep holds',
 			onPress: () => (window.location.hash = '#/signals'),
 		});
+		ghostButton(bar, {
+			icon: 'code-pull-request',
+			title: 'Watch: your pull requests and the reviews asked of you, as paude follows them',
+			onPress: () => (window.location.hash = '#/watch'),
+		});
 		ghostButton(bar, { icon: 'right-from-bracket', title: 'Log out', onPress: () => this.logout() });
 
 		const scroll = new Scroll({ appendTo: this });

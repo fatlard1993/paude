@@ -1508,6 +1508,11 @@ export default class Universe extends View {
 					hotkey: 'i',
 					run: () => (window.location.hash = '#/signals'),
 				},
+				{
+					label: 'Pull request watch',
+					hotkey: 'w',
+					run: () => (window.location.hash = '#/watch'),
+				},
 			),
 			{ label: 'Look closer', hotkey: 'z', run: () => this.aboard.look(BRIDGE) },
 		];

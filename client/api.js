@@ -125,6 +125,11 @@ export const createSession = async (project, text, checkout, mode, model, arcade
 // Every project on this machine gone over at once: { id }
 export const tidyMachine = async () => await POST('/api/tidy', { invalidates: [['sessions']] });
 
+// The owner's pull request watch: what it reads, what changed lately and who answered, and turning it on or off
+export const getWatch = async () => await GET('/api/watch', { invalidateAfter: 0 });
+
+export const setWatch = async on => await POST('/api/watch', { body: { on } });
+
 // What deleted sessions' signals say, read together, with what tidy-ups and the sweep did
 export const getSignals = async () => await GET('/api/signals', { invalidateAfter: 0 });
 

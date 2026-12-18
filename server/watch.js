@@ -17,11 +17,16 @@ export const READ_EVERY_MS = 5 * 60 * 1000;
 const DELIVER_EVERY_MS = 30 * 1000;
 const PAUDE = { author: 'paude', authorId: 'paude' };
 export const MARK = 'pr-watch from paude, not the person:';
+// How many of the latest changes are kept to show, newest last
+export const RECENT = 100;
 
 let file;
-// { on, session, kept: compare's kept read, readAt, error, waiting: [change], ignore: [login] }
-let state = { on: false, session: null, kept: null, readAt: null, error: null, waiting: [], ignore: [] };
+// { on, session, kept: compare's kept read, readAt, error, waiting: [change], ignore: [login], recent: [{ ...change,
+// at, layer, typedAt }] }: what the session hasn't been sent yet, and the latest changes with who answered each
+let state = { on: false, session: null, kept: null, readAt: null, error: null, waiting: [], ignore: [], recent: [] };
 let timers = [];
+// When the next read is due, while the watch is on
+let nextReadAt = null;
 let reading = null;
 
 const save = () => file && writeJsonFile(file, () => state);
@@ -31,10 +36,13 @@ export const watchState = () => ({
 	session: state.session,
 	readAt: state.readAt,
 	error: state.error,
+	nextReadAt: state.on ? nextReadAt : null,
 	waiting: state.waiting.length,
 	mine: state.kept?.items.filter(item => item.role === 'mine').length ?? 0,
 	asked: state.kept?.items.filter(item => item.role === 'asked').length ?? 0,
 	ignore: state.ignore,
+	items: state.kept?.items ?? [],
+	recent: state.recent ?? [],
 });
 
 const pr = change => `${change.repo}#${change.number} "${change.title}"`;
@@ -58,6 +66,9 @@ const lookLine = change =>
 		'changes-requested': `- ${pr(change)} ${change.url}: changes requested`,
 		feedback: `- ${pr(change)} ${change.url}: new from ${change.from} at ${change.at}: ${change.link}`,
 	})[change.kind];
+
+// A change in words, as the session hears it
+const lineFor = change => (layerOf(change) === 'say' ? sayLine(change) : lookLine(change).replace(/^- /, ''));
 
 // What's typed in for the watch to look into: the changes since it last looked, one line each
 export const lookPrompt = changes =>
@@ -137,14 +148,19 @@ export const readOnce = async ({ read = readWatched } = {}) => {
 	}
 
 	const { kept, changes } = compare(state.kept, after);
+	const at = new Date().toISOString();
 
 	if (state.error) await say('paude reads your pull requests from GitHub again.');
 	state = {
 		...state,
 		kept,
-		readAt: new Date().toISOString(),
+		readAt: at,
 		error: null,
-		waiting: [...state.waiting, ...changes.filter(change => layerOf(change) === 'look')],
+		waiting: [...state.waiting, ...changes.filter(change => layerOf(change) === 'look').map(change => ({ ...change, at }))],
+		recent: [
+			...(state.recent ?? []),
+			...changes.map(change => ({ ...change, at, layer: layerOf(change), line: lineFor(change), typedAt: null })),
+		].slice(-RECENT),
 	};
 	await save();
 
@@ -170,11 +186,19 @@ export const deliver = async ({ open = openSession, type = typeWhenIdle } = {}) 
 		return;
 	}
 	if (!type(state.session, session, lookPrompt(state.waiting))) return;
+
+	const typedAt = new Date().toISOString();
+	const sent = new Set(state.waiting.map(change => `${change.at} ${change.key} ${change.kind}`));
+
+	state.recent = state.recent.map(change =>
+		sent.has(`${change.at} ${change.key} ${change.kind}`) ? { ...change, typedAt } : change,
+	);
 	state.waiting = [];
 	await save();
 };
 
 const readSoon = () => {
+	nextReadAt = new Date(Date.now() + READ_EVERY_MS).toISOString();
 	reading ??= readOnce()
 		.catch(error => console.error('Watch: a read failed:', error))
 		.finally(() => (reading = null));
@@ -184,6 +208,7 @@ const readSoon = () => {
 
 const run = () => {
 	timers.forEach(clearInterval);
+	nextReadAt = state.on ? new Date(Date.now() + READ_EVERY_MS).toISOString() : null;
 	timers = state.on
 		? [
 				setInterval(readSoon, READ_EVERY_MS),
