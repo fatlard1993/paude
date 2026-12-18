@@ -95,7 +95,7 @@ export default class PtySession {
 	ended = false;
 	startedAt = Date.now();
 
-	constructor({ id, cwd, resume, prompt, model, claudePath, onExit, adopt = false, title = '', arcade = null }) {
+	constructor({ id, cwd, resume, prompt, model, claudePath, onExit, adopt = false, title = '', setup = null }) {
 		this.id = id;
 		this.cwd = cwd;
 		// What it was called when saved, until Claude names it again (it does only when the name changes)
@@ -125,11 +125,11 @@ export default class PtySession {
 			this.broadcastPresence();
 		});
 
-		// The arcade's settings when the session is in it (arcadeLaunch, worked out by whoever starts it; a project
-		// brought into the arcade is known from its marker even without that), and its rules where no file carries them
-		const settings = hookSettings(arcade ? (arcade.settings ?? null) : launchSettings(cwd));
-		// The arcade's rules, and where a session started by another came from
-		const appended = [arcade?.systemPrompt, originPrompt(id)].filter(Boolean).join('\n\n');
+		// The session's own settings and rules (`setup`, worked out by whoever starts it: an arcade's, or the watch's; a
+		// project brought into the arcade is known from its marker even without that)
+		const settings = hookSettings(setup ? (setup.settings ?? null) : launchSettings(cwd));
+		// Its rules, and where a session started by another came from
+		const appended = [setup?.systemPrompt, originPrompt(id)].filter(Boolean).join('\n\n');
 		// `--` keeps a prompt that starts with a dash from being read as an option
 		const args = [
 			...(settings ? ['--settings', settings] : []),

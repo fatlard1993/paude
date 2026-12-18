@@ -6,7 +6,8 @@ import { recordChange, setWatching } from './activity';
 import { typeWhenIdle } from './keepWarm';
 import { addChat } from './notes';
 import { compare, layerOf, readWatched } from './prWatch';
-import { openSession, runningSession } from './sessions/running';
+import { openSession, runningSession, stopSession } from './sessions/running';
+import { watchSettings } from './watchSettings';
 
 // The owner's pull request watch: a session of the machine's own that paude tells what changed on their pull requests
 // and the reviews asked of them. paude reads GitHub itself and says what needs no looking into in the session's chat;
@@ -81,20 +82,30 @@ const lineOf = item =>
 const standsOut = item =>
 	item.role === 'asked' || item.ci === 'failing' || item.merge === 'conflict' || item.review !== 'none';
 
-// The watch session's opening prompt: what it is, what it may do, and what stands out as it starts
+// What the watch session is and may do, added to Claude's system prompt so a compaction can't lose it
+export const WATCH_RULES = [
+	"You are this machine's pull request watch, in a session of paude's own. paude reads GitHub every five minutes: the open pull requests the person wrote, and those waiting on their review. What needs no looking into, paude says in this session's chat itself. What does, it types in here, marked as paude's and not the person's: a check failing, a conflict, changes requested, something new a reviewer said.",
+	'For each, look into it and say what you found, briefly:',
+	"- A failing check: read its log (`gh run view <run> --log-failed` for a GitHub Actions run; another CI's link otherwise) and say whether it looks like a flake or a real failure, and what would fix it.",
+	"- A conflict: see how big it is (`gh pr view`, `gh pr diff`, or git in the person's checkout) and say what resolving it takes.",
+	'- Changes requested or new feedback: read what was said (`gh pr view <url> --comments`, and the review comments through `gh api`), say what is asked, and draft any reply for the person to post.',
+	"Read only. Never merge, push, comment, review, approve, re-run, close or edit anything on GitHub, and change no file in any checkout: propose it and wait for the person. This session's permissions refuse those, and nobody answers a permission prompt here. A fix that needs code belongs in the session working on that branch: say so, and which. When nothing needs saying, say nothing more than a line.",
+].join('\n\n');
+
+export const WATCH_SETUP = { settings: watchSettings, systemPrompt: WATCH_RULES };
+
+// The watch's settings and rules for a session paude takes back up, when it's the watch's
+export const watchSetupOf = id => (id && id === state.session ? WATCH_SETUP : null);
+
+// The watch session's opening prompt: what stands out as it starts
 export const watchBrief = kept => {
 	const standing = kept.items.filter(standsOut);
 
 	return [
-		"You are this machine's pull request watch, in a session of paude's own. paude reads GitHub every five minutes: the open pull requests the person wrote, and those waiting on their review. What needs no looking into, paude says in this session's chat itself. What does, it types in here, marked as paude's and not the person's: a check failing, a conflict, changes requested, something new a reviewer said.",
-		'For each, look into it and say what you found, briefly:',
-		"- A failing check: read its log (`gh run view <run> --log-failed` for a GitHub Actions run; another CI's link otherwise) and say whether it looks like a flake or a real failure, and what would fix it.",
-		"- A conflict: see how big it is (`gh pr view`, `gh pr diff`, or git in the person's checkout) and say what resolving it takes.",
-		'- Changes requested or new feedback: read what was said (`gh pr view <url> --comments`, and the review threads through `gh api`), say what is asked, and draft any reply for the person to post.',
-		"Read only. Never merge, push, comment, review, approve, re-run, close or edit anything on GitHub, and change no file in any checkout: propose it and wait for the person. A fix that needs code belongs in the session working on that branch: say so, and which. When nothing needs saying, say nothing more than a line. Wait for paude's first message after this one.",
+		"The watch starts. Wait for paude's first message after this one.",
 		standing.length
-			? `As you start, these stand out (no need to look into them unless the person asks):\n${standing.map(lineOf).join('\n')}`
-			: 'As you start, nothing stands out.',
+			? `As it starts, these stand out (no need to look into them unless the person asks):\n${standing.map(lineOf).join('\n')}`
+			: 'As it starts, nothing stands out.',
 	].join('\n\n');
 };
 
@@ -190,10 +201,14 @@ export const initWatch = async dataDir => {
 };
 
 // On: read first, so the session starts knowing what stands out, then a session of the machine's own unless the watch
-// has one that still starts. `start` starts one with the brief and gives its id.
-export const watchOn = async (identity, { start, read = readWatched, open = openSession } = {}) => {
+// has one that still starts. That one is started again, so it runs under the watch's settings and rules as they are
+// now. `start` starts one with the brief and gives its id.
+export const watchOn = async (identity, { start, read = readWatched, open = openSession, stop = stopSession } = {}) => {
 	const kept = compare(null, await read({ ignore: state.ignore })).kept;
-	const reusable = state.session && (runningSession(state.session) ?? (await open(state.session)));
+
+	if (state.session) await stop(state.session);
+
+	const reusable = state.session && (await open(state.session));
 	const session = reusable ? state.session : await start(watchBrief(kept));
 
 	state = { ...state, on: true, session, kept, readAt: new Date().toISOString(), error: null, waiting: [] };

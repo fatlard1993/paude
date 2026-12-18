@@ -60,8 +60,8 @@ const launch = options => {
 
 // `model`: one of MODEL_NAMES, or none for the default; `id`, given when something about the session is settled before
 // it starts (its arcade mode); `arcade`, what arcadeLaunch gave for it
-export const startSession = (cwd, prompt, model, { id = crypto.randomUUID(), arcade = null } = {}) =>
-	launch({ id, cwd, resume: false, prompt, model, arcade });
+export const startSession = (cwd, prompt, model, { id = crypto.randomUUID(), setup = null } = {}) =>
+	launch({ id, cwd, resume: false, prompt, model, setup });
 
 // Sessions a previous server left running under dtach, taken back so they show as live and report their status
 const savedTitle = info => info?.customTitle ?? info?.summary ?? '';
@@ -134,10 +134,12 @@ export const openSession = async id => {
 			.then(({ refreshArcade }) => refreshArcade(cwd))
 			.catch(error => console.error("The arcade's files could not be refreshed:", error));
 
-	// What the arcade adds when this session is in it (its settings, its rules), for Claude to start with
-	const arcade = isHeld(id)
+	// What the session adds to Claude's own when it starts again (its settings, its rules): an arcade's when it's in one,
+	// the watch's when it's the watch (both imported here: each reaches this module through others)
+	const setup = isHeld(id)
 		? null
-		: await import('../arcade').then(({ arcadeLaunch }) => arcadeLaunch(id, cwd)).catch(() => null);
+		: ((await import('../arcade').then(({ arcadeLaunch }) => arcadeLaunch(id, cwd)).catch(() => null)) ??
+			(await import('../watch').then(({ watchSetupOf }) => watchSetupOf(id))));
 
 	// Under the id Claude last carried it on in: moved to the background, a conversation goes on under a new one
 	const resume = isHeld(id) ? false : await resumeId(id, cwd);
@@ -157,7 +159,7 @@ export const openSession = async id => {
 				adopt: isHeld(id),
 				title: savedTitle(info),
 				model: modelOf(id),
-				arcade,
+				setup,
 			});
 
 		startFailures.delete(id);

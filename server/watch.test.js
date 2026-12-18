@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { initActivity } from './activity';
 import { getNotes, initNotes } from './notes';
-import { MARK, deliver, initWatch, lookPrompt, readOnce, sayLine, watchBrief, watchOff, watchOn, watchState } from './watch';
+import { MARK, WATCH_RULES, WATCH_SETUP, deliver, initWatch, lookPrompt, readOnce, sayLine, watchBrief, watchOff, watchOn, watchSetupOf, watchState } from './watch';
 
 const about = { key: 'me/app#1', repo: 'me/app', number: 1, title: 'Lock per user', url: 'https://github.com/me/app/pull/1' };
 const item = more => ({
@@ -49,7 +49,7 @@ let id;
 const turnedOn = async (reads, start = async () => (id = `watch-session-${(sessions += 1)}`)) => {
 	const next = async () => reads.shift();
 
-	await watchOn({ owner: true }, { start, read: next, open: async () => null });
+	await watchOn({ owner: true }, { start, read: next, open: async () => null, stop: async () => {} });
 
 	return next;
 };
@@ -78,7 +78,7 @@ test("what's typed in is marked paude's, a line a change", () => {
 	]);
 });
 
-test('the brief says it is read only, and lists what stands out as it starts', () => {
+test('the rules say it is read only; the brief lists what stands out as it starts', () => {
 	const brief = watchBrief(
 		read(item({ ci: 'failing', failing: ['test'] }), item({ key: 'me/app#2', number: 2 }), {
 			...about,
@@ -89,7 +89,7 @@ test('the brief says it is read only, and lists what stands out as it starts', (
 		}),
 	);
 
-	expect(brief).toContain('Read only. Never merge, push, comment');
+	expect(WATCH_RULES).toContain('Read only. Never merge, push, comment');
 	expect(brief).toContain('me/app#1 "Lock per user": checks failing (test)');
 	expect(brief).toContain('me/app#3 "Lock per user" by ana, waiting on your review');
 	expect(brief).not.toContain('me/app#2');
@@ -154,4 +154,34 @@ test("a session that won't start is said, and what's waiting stays", async () =>
 	await deliver({ open: async () => null, type: () => true });
 
 	expect(watchState()).toMatchObject({ waiting: 1, error: expect.stringContaining('paude watch on') });
+});
+
+test('the watch session, and only it, starts again with the watch\'s settings and rules', async () => {
+	await turnedOn([read(item())]);
+
+	expect(watchSetupOf(id)).toBe(WATCH_SETUP);
+	expect(watchSetupOf('another')).toBeNull();
+	expect(WATCH_SETUP.systemPrompt).toBe(WATCH_RULES);
+});
+
+test('on again takes the same session back up, started again under the rules as they are now', async () => {
+	await turnedOn([read(item())]);
+
+	const first = id;
+	const stopped = [];
+	const started = [];
+
+	await watchOn(
+		{ owner: true },
+		{
+			start: async () => started.push('new'),
+			read: async () => read(item()),
+			open: async opened => ({ opened }),
+			stop: async stopping => stopped.push(stopping),
+		},
+	);
+
+	expect(stopped).toEqual([first]);
+	expect(started).toEqual([]);
+	expect(watchState().session).toBe(first);
 });

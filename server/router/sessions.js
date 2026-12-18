@@ -97,7 +97,7 @@ import {
 import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
 import { GitError } from '../git';
-import { setIgnored, watchOff, watchOn, watchState } from '../watch';
+import { WATCH_SETUP, setIgnored, watchOff, watchOn, watchState } from '../watch';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
 import {
 	allRunning,
@@ -186,7 +186,7 @@ const arcadeDefaultOf = async name => {
 // A new session, kept warm, kept going, fabled or short-lived from the start when asked, on the model asked for: mode
 // is 'warm', 'to-go', 'going', 'fabled', 'brief' or anything else for none, model one of MODEL_NAMES or anything else for the default.
 // Whoever starts it watches its project from then on, unless they turned that off themselves
-export const startWith = async (folder, text, { mode, model, identity, project = projectOf(folder), arcade } = {}) => {
+export const startWith = async (folder, text, { mode, model, identity, project = projectOf(folder), arcade, setup } = {}) => {
 	await assertClaudeLoggedIn();
 
 	const known = MODEL_NAMES.includes(model) ? model : undefined;
@@ -198,7 +198,10 @@ export const startWith = async (folder, text, { mode, model, identity, project =
 	if (arcade === false) await setArcadeMode(id, { on: false });
 	else if (arcade && READING[arcade.reading]) await setArcadeMode(id, { on: true, reading: arcade.reading });
 
-	startSession(folder, text?.trim(), known, { id, arcade: await arcadeLaunch(id, folder).catch(() => null) });
+	startSession(folder, text?.trim(), known, {
+		id,
+		setup: setup ?? (await arcadeLaunch(id, folder).catch(() => null)),
+	});
 
 	await setModel(id, known);
 	if (LIFETIMES.includes(mode)) await setLifetime(id, mode);
@@ -1143,7 +1146,7 @@ const sessionsRoutes = async (request, server) => {
 			if (on === true)
 				return Response.json(
 					await watchOn(identity, {
-						start: brief => startWith(os.homedir(), brief, { identity, project: null }),
+						start: brief => startWith(os.homedir(), brief, { identity, project: null, setup: WATCH_SETUP }),
 					}),
 				);
 
