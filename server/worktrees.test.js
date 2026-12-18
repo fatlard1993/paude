@@ -75,7 +75,7 @@ test('remotes compare the same however they are written', () => {
 });
 
 test('a folder outside git has no checkouts', async () => {
-	await rm(join(repo, '.git'), { recursive: true });
+	await rm(join(repo, '.git'), { recursive: true, force: true });
 	expect(await checkoutsOf(repo)).toBeNull();
 });
 

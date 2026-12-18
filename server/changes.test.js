@@ -57,7 +57,7 @@ test('a diff for a changed file, an untracked one all added, and none for anythi
 });
 
 test('a repo with no commit yet shows everything as new; a folder outside git has no changes', async () => {
-	await rm(join(repo, '.git'), { recursive: true });
+	await rm(join(repo, '.git'), { recursive: true, force: true });
 	expect(await listChanges(repo)).toBeNull();
 
 	git('init', '-q', '-b', 'main');
