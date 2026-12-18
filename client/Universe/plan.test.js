@@ -2,7 +2,7 @@ import { join } from 'path';
 
 import { expect, test } from 'bun:test';
 
-import { holdSpotAt, layOut, rowPitch } from './plan';
+import { BRIEF_W, holdSpotAt, layOut, rowPitch } from './plan';
 
 test('a ship laid again and again from where its islands stood keeps one shape: it never turns between two', async () => {
 	// What a live ship gave the planner when it turned between two hulls at every answer, cut down to what still did
@@ -234,4 +234,25 @@ test("the MCP servers' bank is a column of the engine bay's own, wider for more 
 	expect(banks.at(-1).building.bottom - banks.at(-1).building.top).toBeCloseTo(
 		without.building.bottom - without.building.top,
 	);
+});
+
+test("the machine's own sessions take room on their row as wide as they sit, so no island lands on them", () => {
+	const bays = ['alpha', 'beta', 'gamma', 'delta', 'eps', 'zeta', 'eta', 'theta'].map((name, index) => ({
+		name,
+		hue: 40,
+		sessions: Array.from({ length: 1 + (index % 4) }, (_, n) => `${name}${n}`),
+	}));
+	const home = ['watch', 'tidy'];
+
+	for (const brief of [{}, { gamma0: true }]) {
+		const { bridge } = layOut({ bays: bays.map(bay => ({ ...bay, seated: bay.sessions.length })), home, brief });
+		const all = [...bridge.islands, ...bridge.spots];
+		const own = bridge.spots.find(({ name }) => name === null);
+
+		expect(own.w).toBeCloseTo(home.length * BRIEF_W, 5);
+		for (const one of all)
+			for (const other of all)
+				if (one !== other && one.y === other.y)
+					expect(one.x + one.w <= other.x + 1e-6 || other.x + other.w <= one.x + 1e-6).toBe(true);
+	}
 });

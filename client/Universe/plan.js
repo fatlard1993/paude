@@ -204,7 +204,7 @@ const islandsOf = (
 		run.floor
 			? 0
 			: ISLAND_END + run.keys.filter(key => !brief[key]).reduce((sum, key) => sum + seatWidth(key), 0) + 0.3;
-	const widthOf = run => deskOf(run) + run.keys.filter(key => brief[key]).length * BRIEF_W;
+	const widthOf = run => deskOf(run) + run.keys.filter(floored).length * BRIEF_W;
 	const counts = new Map();
 	const keyed = runs.map(run => {
 		const nth = counts.get(run.name) ?? 0;
