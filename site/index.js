@@ -74,6 +74,11 @@ const Layout = styled(
 			background: ${colors.raised};
 		}
 
+		nav a.section {
+			padding-left: ${space.lg};
+			font-size: 0.9em;
+		}
+
 		@media ${media.phone} {
 			.body {
 				flex-direction: column;
@@ -86,6 +91,10 @@ const Layout = styled(
 				overflow-x: auto;
 				border-right: none;
 				border-bottom: 1px solid ${colors.alpha(colors.white, 0.1)};
+			}
+
+			nav a.section {
+				display: none;
 			}
 		}
 	`,
@@ -165,6 +174,18 @@ const link = ({ route: to, title }) =>
 
 const prose = new Prose();
 
+// The current page's sections, under its own entry, for a long page's reader to jump to
+const sections = () =>
+	[...prose.elem.querySelectorAll('h2[id]')].map(
+		heading =>
+			new Elem({
+				tag: 'a',
+				addClass: 'section',
+				attributes: { href: `${route || './'}#${heading.id}` },
+				textContent: heading.textContent,
+			}),
+	);
+
 if (plain) {
 	prose.elem.append(...plain.childNodes);
 	plain.remove();
@@ -188,7 +209,13 @@ new Page({
 			}),
 			new Elem({
 				addClass: 'body',
-				append: [new Elem({ tag: 'nav', append: pages.map(link) }), new Content({ column: 900, append: [prose] })],
+				append: [
+					new Elem({
+						tag: 'nav',
+						append: pages.flatMap(page => (page.route === route ? [link(page), ...sections()] : [link(page)])),
+					}),
+					new Content({ column: 900, append: [prose] }),
+				],
 			}),
 		],
 	}),
