@@ -22,6 +22,7 @@ import { certificatesFile, needsRestartForCertificates } from '../shared/certifi
 import { serverName, setServerName } from '../server/serverSettings';
 import { START_USAGE, askFromSession, lineage, startFromSession, toGo } from '../cli/sessionStart';
 import { showSignals } from '../cli/signals';
+import { showWatch } from '../cli/watch';
 
 // Started again with the certificates in its environment, so every connection to a server trusts them; the terminal
 // is the new process's, so Ctrl+C reaches it and this one just waits
@@ -55,6 +56,8 @@ paude update [server...]  bring this machine's paude and every server you're log
 paude stop               stop this machine's background paude (after an update, say)
 paude doctor             what works on this machine, and what to install for the rest
 paude signals [--json]   what deleted sessions left behind: how they ended, what tidy-ups and the sweep did, what gets used
+paude watch [on|off]     watch your open pull requests and the reviews asked of you, in a session of this machine's own;
+                         "ignore <login...>" names accounts whose words aren't feedback; --json for a script
 paude tailscale [off]    put this machine's paude on your tailnet with HTTPS, as https://<machine>.<tailnet>.ts.net; --preview-port <port> for shares when 8444 isn't allowed
 paude serve              run this machine's paude in the foreground instead (--projects, --host, --port, --data, --claude)
 
@@ -357,6 +360,7 @@ try {
 	else if (command === 'lineage') await lineage();
 	else if (command === 'to-go') await toGo();
 	else if (command === 'signals') await showSignals(process.argv.slice(3));
+	else if (command === 'watch') await showWatch(process.argv.slice(3));
 	else if (command === 'logout') await logout(target);
 	else if (command === 'help' || command === '--help') console.log(USAGE);
 	else await run();

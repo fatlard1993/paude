@@ -1,0 +1,157 @@
+import { mkdtemp, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+
+import { initActivity } from './activity';
+import { getNotes, initNotes } from './notes';
+import { MARK, deliver, initWatch, lookPrompt, readOnce, sayLine, watchBrief, watchOff, watchOn, watchState } from './watch';
+
+const about = { key: 'me/app#1', repo: 'me/app', number: 1, title: 'Lock per user', url: 'https://github.com/me/app/pull/1' };
+const item = more => ({
+	...about,
+	role: 'mine',
+	author: 'me',
+	draft: false,
+	head: 'aaa',
+	ci: 'passing',
+	failing: [],
+	merge: 'clean',
+	review: 'none',
+	heard: null,
+	unresolved: 0,
+	...more,
+});
+const read = (...items) => ({ items, truncated: [] });
+
+let data;
+let stop;
+
+beforeEach(async () => {
+	data = await mkdtemp(join(tmpdir(), 'watch-'));
+	await initNotes(data);
+	await initActivity(data);
+	stop = await initWatch(data);
+});
+
+afterEach(async () => {
+	await watchOff();
+	stop();
+	await rm(data, { recursive: true, force: true });
+});
+
+const chatOf = async id => (await getNotes(id)).chat.map(message => message.text);
+
+// On, with a session started by `start` and reads served from `reads` in turn
+let sessions = 0;
+let id;
+const turnedOn = async (reads, start = async () => (id = `watch-session-${(sessions += 1)}`)) => {
+	const next = async () => reads.shift();
+
+	await watchOn({ owner: true }, { start, read: next, open: async () => null });
+
+	return next;
+};
+
+test('a change paude says is a line naming the pull request, ending with its link', () => {
+	expect(sayLine({ ...about, kind: 'ready' })).toBe(
+		'me/app#1 "Lock per user": approved, checks passing, no conflicts: ready to merge. https://github.com/me/app/pull/1',
+	);
+	expect(sayLine({ ...about, kind: 'requested', author: 'ana' })).toBe(
+		'ana asks for your review of me/app#1 "Lock per user". https://github.com/me/app/pull/1',
+	);
+	for (const kind of ['passing', 'mergeable', 'approved', 'closed', 'pushed'])
+		expect(sayLine({ ...about, kind, author: 'ana' })).not.toContain('undefined');
+});
+
+test("what's typed in is marked paude's, a line a change", () => {
+	const prompt = lookPrompt([
+		{ ...about, kind: 'failing', checks: ['test'] },
+		{ ...about, kind: 'feedback', from: 'ana', at: '2026-12-01', link: 'https://github.com/me/app/pull/1#c1' },
+	]);
+
+	expect(prompt.startsWith(MARK)).toBe(true);
+	expect(prompt.split('\n').slice(1)).toEqual([
+		'- me/app#1 "Lock per user" https://github.com/me/app/pull/1: checks failing: test',
+		'- me/app#1 "Lock per user" https://github.com/me/app/pull/1: new from ana at 2026-12-01: https://github.com/me/app/pull/1#c1',
+	]);
+});
+
+test('the brief says it is read only, and lists what stands out as it starts', () => {
+	const brief = watchBrief(
+		read(item({ ci: 'failing', failing: ['test'] }), item({ key: 'me/app#2', number: 2 }), {
+			...about,
+			key: 'me/app#3',
+			number: 3,
+			role: 'asked',
+			author: 'ana',
+		}),
+	);
+
+	expect(brief).toContain('Read only. Never merge, push, comment');
+	expect(brief).toContain('me/app#1 "Lock per user": checks failing (test)');
+	expect(brief).toContain('me/app#3 "Lock per user" by ana, waiting on your review');
+	expect(brief).not.toContain('me/app#2');
+	expect(watchBrief(read(item()))).toContain('nothing stands out');
+});
+
+test('on: the first read is where changes count from, and the session starts with the brief and is watched', async () => {
+	let briefed;
+
+	await turnedOn([read(item({ ci: 'failing', failing: ['test'] }))], async brief => {
+		briefed = brief;
+
+		return 'watch-session-briefed';
+	});
+
+	expect(briefed).toContain('checks failing (test)');
+	expect(watchState()).toMatchObject({ on: true, session: 'watch-session-briefed', mine: 1, waiting: 0, error: null });
+	expect(await chatOf('watch-session-briefed')).toEqual([]);
+});
+
+test("a read says what's said in the chat, and holds what needs looking into until it's typed in", async () => {
+	await turnedOn([read(item())]);
+
+	await readOnce({ read: async () => read(item({ ci: 'failing', failing: ['test'], review: 'approved' })) });
+	expect(await chatOf(id)).toEqual([expect.stringContaining('something else still stands in the way')]);
+	expect(watchState().waiting).toBe(1);
+
+	const typed = [];
+	const session = {};
+
+	await deliver({ open: async () => session, type: () => false });
+	expect(watchState().waiting).toBe(1);
+	await deliver({ open: async () => session, type: (id, got, text) => typed.push({ id, got, text }) });
+	expect(typed).toEqual([{ id, got: session, text: expect.stringContaining('checks failing: test') }]);
+	expect(watchState().waiting).toBe(0);
+
+	await readOnce({ read: async () => read(item({ review: 'approved' })) });
+	expect((await chatOf(id)).at(-1)).toContain('ready to merge');
+});
+
+test("a read that fails is said once in the session's chat, and its recovery once", async () => {
+	await turnedOn([read(item())]);
+
+	const failing = async () => {
+		throw new Error('gh: not logged in');
+	};
+
+	await readOnce({ read: failing });
+	await readOnce({ read: failing });
+	expect(watchState().error).toContain('not logged in');
+	await readOnce({ read: async () => read(item()) });
+	expect(await chatOf(id)).toEqual([
+		'paude could not read your pull requests from GitHub: gh: not logged in',
+		'paude reads your pull requests from GitHub again.',
+	]);
+	expect(watchState().error).toBeNull();
+});
+
+test("a session that won't start is said, and what's waiting stays", async () => {
+	await turnedOn([read(item())]);
+	await readOnce({ read: async () => read(item({ merge: 'conflict' })) });
+	await deliver({ open: async () => null, type: () => true });
+
+	expect(watchState()).toMatchObject({ waiting: 1, error: expect.stringContaining('paude watch on') });
+});

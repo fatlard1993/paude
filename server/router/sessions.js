@@ -96,6 +96,8 @@ import {
 } from '../projects';
 import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
+import { GitError } from '../git';
+import { setIgnored, watchOff, watchOn, watchState } from '../watch';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
 import {
 	allRunning,
@@ -1121,6 +1123,36 @@ const sessionsRoutes = async (request, server) => {
 		);
 
 		return Response.json({ id });
+	}
+
+	// The owner's pull request watch, in a session of the machine's own as a ship-wide tidy-up is: what it knows, and
+	// turning it on or off, or naming the accounts whose words aren't feedback ({ on } or { ignore })
+	if (requestMatch('GET', '/api/watch', request)) {
+		if (!identity.owner) return new Response('Only the owner reads the pull request watch', { status: 403 });
+
+		return Response.json(watchState());
+	}
+	if (requestMatch('POST', '/api/watch', request)) {
+		if (!identity.owner) return new Response('Only the owner sets the pull request watch', { status: 403 });
+
+		const { on, ignore } = await request.json();
+
+		try {
+			if (Array.isArray(ignore)) await setIgnored(ignore);
+			if (on === false) return Response.json(await watchOff());
+			if (on === true)
+				return Response.json(
+					await watchOn(identity, {
+						start: brief => startWith(os.homedir(), brief, { identity, project: null }),
+					}),
+				);
+
+			return Response.json(watchState());
+		} catch (error) {
+			if (error instanceof GitError || error instanceof ClaudeLoggedOut)
+				return new Response(error.message, { status: 409 });
+			throw error;
+		}
 	}
 
 	// The same over every project on this machine at once, in a session of the machine's own: in its home folder, in no
