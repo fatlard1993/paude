@@ -10,6 +10,9 @@ export const formatWatch = state =>
 		state.on
 			? `Watching ${state.mine} of your pull requests and ${state.asked} waiting on your review, in session ${state.session}; last read ${ago(state.readAt)}.`
 			: `Not watching.${state.session ? ` Its session was ${state.session}.` : ''} \`paude watch on\` starts it.`,
+		state.replaced
+			? `Its earlier session, ${state.replaced.session}, wouldn't start again (${state.replaced.why}), so this is a new one.`
+			: null,
 		state.waiting ? `${state.waiting} changes wait for the session to be idle to look into them.` : null,
 		state.error ? `Trouble: ${state.error}` : null,
 		state.ignore.length ? `Not counted as feedback: ${state.ignore.join(', ')}.` : null,

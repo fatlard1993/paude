@@ -7,7 +7,7 @@ import { typeWhenIdle } from './keepWarm';
 import { ownersFor } from './branchOwners';
 import { addChat } from './notes';
 import { compare, layerOf, readWatched } from './prWatch';
-import { openSession, runningSession, stopSession } from './sessions/running';
+import { openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 import { watchSettings } from './watchSettings';
 
 // The owner's pull request watch: a session of the machine's own that paude tells what changed on their pull requests
@@ -258,20 +258,27 @@ export const initWatch = async dataDir => {
 // On: read first, so the session starts knowing what stands out, then a session of the machine's own unless the watch
 // has one that still starts. That one is started again, so it runs under the watch's settings and rules as they are
 // now. `start` starts one with the brief and gives its id.
-export const watchOn = async (identity, { start, read = readWatched, open = openSession, stop = stopSession } = {}) => {
+export const watchOn = async (
+	identity,
+	{ start, read = readWatched, open = openSession, stop = stopSession, whyNot = startFailureOf } = {},
+) => {
 	const kept = compare(null, await read({ ignore: state.ignore })).kept;
+	const earlier = state.session;
 
-	if (state.session) await stop(state.session);
+	if (earlier) await stop(earlier);
 
-	const reusable = state.session && (await open(state.session));
-	const session = reusable ? state.session : await start(watchBrief(kept));
+	const reusable = earlier && (await open(earlier));
+	const session = reusable ? earlier : await start(watchBrief(kept));
+	// The session it had wouldn't start again: said, since its conversation is left behind for a new one
+	const replaced = earlier && !reusable ? { session: earlier, why: whyNot(earlier) ?? 'it would not start again' } : null;
 
+	if (replaced) console.error(`Watch: its session ${earlier} wouldn't start again (${replaced.why}); started ${session}`);
 	state = { ...state, on: true, session, kept, readAt: new Date().toISOString(), error: null, waiting: [] };
 	await save();
 	await setWatching(identity, session, true);
 	run();
 
-	return watchState();
+	return { ...watchState(), ...(replaced && { replaced }) };
 };
 
 export const watchOff = async () => {

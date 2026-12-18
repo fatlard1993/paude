@@ -225,3 +225,21 @@ test('the rules hand work on through paude, which asks the person first', () => 
 	expect(WATCH_RULES).toContain('--from <pull request link>');
 	expect(WATCH_RULES).toContain('paude asks the person in this session before anything is sent or started');
 });
+
+test("a session that won't start again is replaced, and what was left behind and why is said", async () => {
+	await turnedOn([read(item())]);
+
+	const first = id;
+	const state = await watchOn(
+		{ owner: true },
+		{
+			start: async () => 'watch-session-new',
+			read: async () => read(item()),
+			open: async () => null,
+			stop: async () => {},
+			whyNot: () => 'another Claude holds it',
+		},
+	);
+
+	expect(state).toMatchObject({ session: 'watch-session-new', replaced: { session: first, why: 'another Claude holds it' } });
+});
