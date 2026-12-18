@@ -1,33 +1,311 @@
 # Watching
 
+This page covers how home and the `paude` picker list your sessions, watching a session and being told when it needs you, how long a session lasts (kept warm, keeps going, fabled, short-lived), and watching your pull requests.
+
+## Home
+
 ![Home: what needs you on top, answerable there, then the watched sessions with something going on, then every session by day or by project](web-home.png)
 
-Home heads its lists with the watched sessions that need you, always in sight, and then the watched ones with something going on: running, or with news since you looked. Under them every session, newest first, with a search over all of them (name, first prompt, project, branch) and chips for the ones **Running**, **Watching** or **Archived**. With neither, they're grouped by the day they last changed, or **By project**: each project a heading with its sessions, how many are running and when it was last busy, opening to its newest sessions (the watched and running ones open to begin with); adding a folder is at the end. Every card and project has a **⋯** menu, also on a right-click or a press and hold: watch or stop, rename, archive, copy its link, delete. **Select** picks several to archive, watch or delete at once. An archived session leaves the lists but not a search or the Archived chip, and opening it again brings it back; a project's page lists its sessions the same way.
+Home heads its lists with:
 
-The `paude` picker in the terminal lists them the same way, across every paude you're logged into: what needs you, what's going on among the watched, then every session by day or by project (**g**, remembered). **/** searches all of them, **Tab** steps through Running, Watching and Archived, and on the session under the cursor **w** watches or stops, **a** archives or brings back, **r** renames, **d** deletes (after asking), and **u** undoes a watch or an archive. **Space** picks several for **w**, **a** or **d** at once. By project, **→** and **←** open and close one, and **Enter** opens its own list with a new session at the top. A watched session says what it's doing (**working**; **needs you** when Claude is asking for a permission or an answer; **ready** for the next prompt) and how many turns, chat messages and comments landed since you last looked. Watching starts on its own the first time you join a session by invite, post in it, or prompt it; the eye in the session's bar, or **w** in the picker, turns it off and on.
+1. the watched sessions that need you, always in sight
+2. then the watched ones with something going on: running, or with news since you looked
+3. under them every session, newest first
 
-When a watched session starts waiting on you or has news, you get a notification: in the browser once the bell in the chat panel is on (the tab title also counts the sessions waiting on you), and in the terminal through kitty, iTerm2, WezTerm and others that show them. Opened from this machine (the `paude` command, or `paude web`), the home page also lists the sessions on every server your `paude` command is logged into, and opens them there already logged in.
+Every session can be searched (name, first prompt, project, branch), and chips pick the ones **Running**, **Watching** or **Archived**.
+
+With neither, they're grouped by the day they last changed, or **By project**: each project a heading with its sessions, how many are running and when it was last busy, opening to its newest sessions (the watched and running ones open to begin with). Adding a folder is at the end.
+
+### Acting on sessions
+
+Every card and project has a **⋯** menu, also on a right-click or a press and hold: watch or stop, rename, archive, copy its link, delete. **Select** picks several to archive, watch or delete at once.
+
+An archived session leaves the lists but not a search or the Archived chip, and opening it again brings it back. A project's page lists its sessions the same way.
+
+### Sessions on your other servers
+
+Opened from this machine (the `paude` command, or `paude web`), the home page also lists the sessions on every server your `paude` command is logged into, and opens them there already logged in.
+
+## The terminal picker
+
+The `paude` picker in the terminal lists them the same way, across every paude you're logged into: what needs you, what's going on among the watched, then every session by day or by project.
+
+| Key         | What it does                                                 |
+| ----------- | ------------------------------------------------------------ |
+| **g**       | switches between by day and by project (remembered)          |
+| **/**       | searches all of them                                         |
+| **Tab**     | steps through Running, Watching and Archived                 |
+| **w**       | watches or stops the session under the cursor                |
+| **a**       | archives or brings back the session under the cursor         |
+| **r**       | renames the session under the cursor                         |
+| **d**       | deletes the session under the cursor (after asking)          |
+| **u**       | undoes a watch or an archive                                 |
+| **Space**   | picks several for **w**, **a** or **d** at once              |
+| **→** **←** | by project, open and close one                               |
+| **Enter**   | by project, opens its own list with a new session at the top |
+
+## Watching a session
+
+A watched session says what it's doing:
+
+- **working**
+- **needs you**, when Claude is asking for a permission or an answer
+- **ready**, for the next prompt
+
+It also says how many turns, chat messages and comments landed since you last looked.
+
+Watching starts on its own the first time you join a session by invite, post in it, or prompt it. The eye in the session's bar, or **w** in the picker, turns it off and on.
+
+### Notifications
+
+When a watched session starts waiting on you or has news, you get a notification:
+
+- in the browser, once the bell in the chat panel is on (the tab title also counts the sessions waiting on you)
+- in the terminal, through kitty, iTerm2, WezTerm and others that show them
+
+## How long a session lasts
+
+A session's bar shows how long it lasts by name, as does the start of its title in session lists, and its menu changes that whenever:
+
+| Lifetime | In the session's bar | In session lists | What it does |
+| --- | --- | --- | --- |
+| Ordinary | ∞ | no mark | exits an hour after everyone has left (later if Claude is still working); opening it again resumes it |
+| Kept warm | the coffee cup | ☕ | held as it was for 12 hours, [pinged](#keeping-a-session-warm) when Claude is quiet |
+| Keeps going | a green fast-forward | ⏩ | keeps [working while you're away](#keeps-going) |
+| Fabled | purple binoculars | 🔭 | keeps going with [a monitor of its own](#fabled) |
+| Short-lived | an amber hourglass | ⏳ | for one quick thing, [ended and deleted](#short-lived-sessions) after |
+
+For an hour after a switch, what it was before stays on show, struck through, and the menu's **Put back** returns it.
+
+The gauge beside it is the cache, not the switch: it reads _cached 42m_ or _not cached_.
+
+### Starting a session kept warm or short-lived
+
+A new session can start either way: the project page's lifetime chip, set to **Kept warm**, starts it with keep warm on, and **Short-lived** marks it for one quick thing.
+
+Home's prompt box suggests one for a new session from what the prompt asks, already picked on the project page it opens:
+
+- a quick question starts short-lived
+- deep work you'll come back to starts kept warm
 
 ## Keeping a session warm
 
-Claude Code keeps a conversation in its prompt cache for an hour after Claude last did anything; 54 minutes in, it compacts an idle conversation of 200k tokens or more down to a summary, rather than reread all of it uncached when you come back (`"idleCompaction": false` in Claude Code's settings turns that off). **Keep warm** (the lifetime button in the session's bar, for the owner) holds it as it was for 12 hours: whenever Claude has been quiet for 50 minutes, paude types in a ping that Claude answers with a dot, which reads the conversation from the cache and keeps it there. A ping waits while Claude is working, asking something, or has something typed in its prompt box, and its turn isn't counted as news for anyone watching. Each costs a cached read of the whole conversation (about a tenth of reading it fresh), so it's worth it for deep work you'll come back to, not for every session. A session kept warm isn't closed for sitting unattended, and stops being kept warm when it ends. Whenever any session compacts, paude tells Claude Code's summary what to keep: your corrections and what you turned down, decisions with what they rejected, work put off, and questions waiting on you, from everything the session settled since it began (not only lately), the questions and work put off first, with the turns it hadn't read yet read then (for up to half a minute, while compacting goes on).
+Claude Code keeps a conversation in its prompt cache for an hour after Claude last did anything. 54 minutes in, it compacts an idle conversation of 200k tokens or more down to a summary, rather than reread all of it uncached when you come back (`"idleCompaction": false` in Claude Code's settings turns that off).
 
-**Keeps going** is keep warm that keeps working while you're away, never sitting idle while anything useful is left that needs nothing from you. Each time Claude ends a turn, Haiku reads the reply with your last few prompts, the thoughts you dropped in while Claude worked (each one work left until a reply shows it done), and what the session settled (its decisions and directions, the work it put off, the questions waiting on you), and names what to do next: the goal's next step (what's left, rough edges it noticed, a step it offered, work put off that's still undone); if that waits on you or on work running in the background, another part of the goal that doesn't; if the goal looks done, something that makes it better done (checking it end to end and against what was decided, edge cases, the same fault elsewhere). A question waiting on you stays yours. paude types that in as a suggestion Claude weighs against all it knows, in a nudge marked as paude's, so it's never read as you agreeing to what was proposed. It waits for you only when every way forward needs your answer, your credentials, or something that reaches past this machine or can't be undone (a push, a deploy, posting, deleting, running anything against other machines or people), or when Claude is stuck. A nudge goes in under the same rules as a ping: not while Claude works or asks, and not over anything in the prompt box or a message waiting to go in. A usage limit doesn't end it: it carries on by itself once the limit resets, unless you've switched it off by then. It stops after 50 nudges in a row, or two nudged turns in a row where Claude did next to nothing, and its 12 hours count from your last real prompt. paude's log says what each turn was sent to do, or why it waited. In the universe, while Haiku has the reply its grey drinks from its giant cup and its terminal shows the reply going out, so a session at rest between nudges reads differently from one waiting on you.
+**Keep warm** (the lifetime button in the session's bar, for the owner) holds it as it was for 12 hours: whenever Claude has been quiet for 50 minutes, paude types in a ping that Claude answers with a dot, which reads the conversation from the cache and keeps it there.
 
-**Fabled** is keeps going with a monitor of its own in place of Haiku: one Fable conversation that follows the whole run. It's briefed once on the goal, what the session settled and how the run went so far, and after each turn is told only what happened since (your prompts and the thoughts you dropped in, how each nudged turn ended and how much it did, the latest reply), so each verdict reads what it already knows from Claude's cache plus the delta. It may read the project (within a fixed number of tool rounds per verdict, enough to sweep and not to investigate) and is given the checkout's latest commits and uncommitted changes with each ask, so it can check a reply's claims against what's actually there, and look where a reader of the reply alone can't: a fault fixed in one place whose siblings elsewhere were missed, a new kind of thing that didn't reach every place that lists its kind, a change the README, CLAUDE.md, design documents, comments or tests beside it no longer tell the truth about, a change without a test or with a test bent to pass, what it left behind (orphaned code, stale names, debug output, a commit message its diff outgrew). It reads the project's CLAUDE.md and AGENTS.md at its first look for the conventions the work is held to, and runs nothing and changes nothing itself: the session's Claude is editing the same checkout. It runs in a folder of paude's own, so its conversation is never listed among the project's sessions or read for decisions, and is deleted when the session stops being kept; its conversation is kept warm as the session's is, pinged on its own clock once it has gone 50 minutes without a read (even while the session itself can't be pinged), since a verdict after an idle hour would otherwise read all of it fresh. Its nudges follow the same rules as Haiku's, marked as a monitor's; it has more room (100 nudges in a row, three nudged turns in a row that did next to nothing) and lasts 24 hours from your last real prompt. Switching it to kept warm or keeps going keeps the monitor's conversation on the record, so **Put back** finds the monitor as it was; ordinary or short-lived lets it go, and a server restarting while the monitor was asked answers that turn end once it's up. Each verdict is a Fable turn on your usage. When Claude's context is compacted, the monitor, whose conversation never is, writes Claude a handover of what a summary loses (what you're still waiting on, your corrections and what you turned down, what was decided and rejected, approaches that failed), given to Claude beside the summary as it carries on if it's ready within two minutes; its next verdict is told of the compaction too, so its suggestion can carry back what Claude lost. In the universe its monitor stands pointing at the terminal the whole time it has the reply. It holds the vision of the work, so a question Claude leaves for you that isn't really a choice (the options come out about the same, or one is clearly better for the goal, for what the session settled and for how the project is written) it decides and sends Claude on with, saying in the session's chat, as the Steward, what it decided and why, for you to turn around when you're back. What's truly yours (taste or priorities with no clear better, a trade-off you might weigh differently, a credential, anything past this machine or that can't be undone) it leaves for you, and when it's unsure whether a choice is clear, it isn't.
+A ping waits while Claude is working, asking something, or has something typed in its prompt box, and its turn isn't counted as news for anyone watching.
 
-A new session can start either way: the project page's lifetime chip, set to **Kept warm**, starts it with keep warm on, and **Short-lived** marks it for one quick thing. A short-lived session is ended and deleted (transcript, chat and comments, and its worktree once nothing else uses it) once Claude's cache has let go of it, about an hour after its last answer, with nobody in it and Claude neither working nor asking; one never prompted goes an hour after it started. Home's prompt box suggests one for a new session from what the prompt asks (a quick question starts short-lived, deep work you'll come back to starts kept warm), already picked on the project page it opens. A session's bar shows how long it lasts by name (∞ ordinary, the coffee cup kept warm, a green fast-forward keeps going, purple binoculars fabled, an amber hourglass short-lived), as does the start of its title in session lists (☕, ⏩, 🔭, ⏳), and its menu changes that whenever. For an hour after a switch, what it was before stays on show, struck through, and the menu's **Put back** returns it. The gauge beside it is the cache, not the switch: it reads _cached 42m_ or _not cached_.
+Each ping costs a cached read of the whole conversation (about a tenth of reading it fresh), so it's worth it for deep work you'll come back to, not for every session.
+
+A session kept warm isn't closed for sitting unattended, and stops being kept warm when it ends.
+
+### What a compaction keeps
+
+Whenever any session compacts, paude tells Claude Code's summary what to keep, from everything the session settled since it began (not only lately):
+
+- your corrections and what you turned down
+- decisions with what they rejected
+- work put off
+- questions waiting on you
+
+The questions and work put off come first. The turns it hadn't read yet are read then (for up to half a minute, while compacting goes on).
+
+## Keeps going
+
+**Keeps going** is keep warm that keeps working while you're away, never sitting idle while anything useful is left that needs nothing from you.
+
+### What it suggests next
+
+Each time Claude ends a turn, Haiku reads:
+
+- the reply
+- your last few prompts
+- the thoughts you dropped in while Claude worked (each one work left until a reply shows it done)
+- what the session settled: its decisions and directions, the work it put off, the questions waiting on you
+
+and names what to do next:
+
+1. the goal's next step: what's left, rough edges it noticed, a step it offered, work put off that's still undone
+2. if that waits on you or on work running in the background, another part of the goal that doesn't
+3. if the goal looks done, something that makes it better done: checking it end to end and against what was decided, edge cases, the same fault elsewhere
+
+A question waiting on you stays yours.
+
+paude types that in as a suggestion Claude weighs against all it knows, in a nudge marked as paude's, so it's never read as you agreeing to what was proposed.
+
+### When it waits for you
+
+It waits for you only when Claude is stuck, or when every way forward needs:
+
+- your answer
+- your credentials
+- something that reaches past this machine or can't be undone (a push, a deploy, posting, deleting, running anything against other machines or people)
+
+A nudge goes in under the same rules as a ping: not while Claude works or asks, and not over anything in the prompt box or a message waiting to go in.
+
+### How long it lasts
+
+- A usage limit doesn't end it: it carries on by itself once the limit resets, unless you've switched it off by then.
+- It stops after 50 nudges in a row, or two nudged turns in a row where Claude did next to nothing.
+- Its 12 hours count from your last real prompt.
+
+paude's log says what each turn was sent to do, or why it waited.
+
+### In the universe
+
+While Haiku has the reply its grey drinks from its giant cup and its terminal shows the reply going out, so a session at rest between nudges reads differently from one waiting on you.
+
+## Fabled
+
+**Fabled** is keeps going with a monitor of its own in place of Haiku: one Fable conversation that follows the whole run.
+
+### How the monitor follows the run
+
+It's briefed once on the goal, what the session settled and how the run went so far. After each turn it's told only what happened since:
+
+- your prompts and the thoughts you dropped in
+- how each nudged turn ended and how much it did
+- the latest reply
+
+So each verdict reads what it already knows from Claude's cache plus the delta.
+
+### What it checks
+
+It may read the project (within a fixed number of tool rounds per verdict, enough to sweep and not to investigate) and is given the checkout's latest commits and uncommitted changes with each ask. So it can check a reply's claims against what's actually there, and look where a reader of the reply alone can't:
+
+- a fault fixed in one place whose siblings elsewhere were missed
+- a new kind of thing that didn't reach every place that lists its kind
+- a change the README, CLAUDE.md, design documents, comments or tests beside it no longer tell the truth about
+- a change without a test, or with a test bent to pass
+- what it left behind: orphaned code, stale names, debug output, a commit message its diff outgrew
+
+It reads the project's CLAUDE.md and AGENTS.md at its first look for the conventions the work is held to. It runs nothing and changes nothing itself: the session's Claude is editing the same checkout.
+
+### Where it runs
+
+It runs in a folder of paude's own, so its conversation is never listed among the project's sessions or read for decisions, and is deleted when the session stops being kept.
+
+Its conversation is kept warm as the session's is, pinged on its own clock once it has gone 50 minutes without a read (even while the session itself can't be pinged), since a verdict after an idle hour would otherwise read all of it fresh.
+
+### Nudges and limits
+
+- Its nudges follow the same rules as Haiku's, marked as a monitor's.
+- It has more room: 100 nudges in a row, three nudged turns in a row that did next to nothing.
+- It lasts 24 hours from your last real prompt.
+- Each verdict is a Fable turn on your usage.
+
+Switching it to kept warm or keeps going keeps the monitor's conversation on the record, so **Put back** finds the monitor as it was. Ordinary or short-lived lets it go. A server restarting while the monitor was asked answers that turn end once it's up.
+
+### When Claude's context is compacted
+
+The monitor's conversation never is. When Claude's is, the monitor writes Claude a handover of what a summary loses:
+
+- what you're still waiting on
+- your corrections and what you turned down
+- what was decided and rejected
+- approaches that failed
+
+It's given to Claude beside the summary as it carries on, if it's ready within two minutes. The monitor's next verdict is told of the compaction too, so its suggestion can carry back what Claude lost.
+
+### Deciding for you
+
+It holds the vision of the work. A question Claude leaves for you that isn't really a choice (the options come out about the same, or one is clearly better for the goal, for what the session settled and for how the project is written) it decides and sends Claude on with. It says in the session's chat, as the Steward, what it decided and why, for you to turn around when you're back.
+
+What's truly yours it leaves for you:
+
+- taste or priorities with no clear better
+- a trade-off you might weigh differently
+- a credential
+- anything past this machine or that can't be undone
+
+When it's unsure whether a choice is clear, it isn't.
+
+### In the universe
+
+Its monitor stands pointing at the terminal the whole time it has the reply.
+
+## Short-lived sessions
+
+A short-lived session is ended and deleted (transcript, chat and comments, and its worktree once nothing else uses it) once Claude's cache has let go of it: about an hour after its last answer, with nobody in it and Claude neither working nor asking. One never prompted goes an hour after it started.
 
 ## Watching your pull requests
 
-`paude watch on` watches the open pull requests you wrote and the ones waiting on your review, in a session of the machine's own (in your home folder, as a tidy-up of every project is), watched by you so what it says reaches you as any watched session's news does. paude reads GitHub itself every five minutes with `gh`, and compares each read with the last, so a read that finds nothing new costs no Claude at all; the first read is only where changes count from, so pull requests already sitting with unresolved threads or failing checks are listed once in the session's opening brief, not announced.
+`paude watch on` watches the open pull requests you wrote and the ones waiting on your review, in a session of the machine's own (in your home folder, as a tidy-up of every project is). It's watched by you, so what it says reaches you as any watched session's news does.
 
-What needs no looking into, paude says in the session's chat itself: checks passing again, a conflict cleared, an approval, ready to merge (approved, checks passing, no conflicts), merged or closed, and new commits on one waiting for your review. What does is typed into the session once Claude is idle, marked as paude's and not yours: a check failing (and later another one failing), a conflict, changes requested, anything new a person other than you said on it, and a review asked of you. Under each, paude says where work on it would go: the session already on its branch, in a project whose origin is its repository (one running first, then the latest), or failing that the project that is its repository. Claude reads the failed check's log and says whether it looks like a flake, sizes the conflict, says what a reviewer asks and drafts a reply, says what a review asked of you is and where to look first, and does nothing on GitHub or in any checkout: merging, pushing, commenting, re-running and changing code wait for you. Its permissions hold it to that, whatever it's told: it reads pull requests, checks, logs and git freely, and Claude Code refuses it any `gh` command that posts, merges, re-runs or edits, `gh api` with a method, fields or a body, any git command that changes a checkout or pushes, and editing files; a permission prompt it would raise is turned back at once, since nobody sits at the watch to answer one. Those rules are part of its system prompt, so a compaction can't lose them.
+### How it reads GitHub
 
-Work that needs code it hands on by proposing it with `paude ask` (the fix, with what it found, to the session on the branch) or `paude start --worktree … --from <pull request>` (a new session in a worktree on the pull request, for a fix no session works on or to review one asked of you): as from any session, paude asks you in the watch's session before anything is sent or started, so your yes or no there is the decision, and the session waits on you meanwhile, holding what paude has for it until you answer. Only sessions and projects on this machine's paude are known to it.
+paude reads GitHub itself every five minutes with `gh`, and compares each read with the last, so a read that finds nothing new costs no Claude at all.
 
-What counts as feedback is a person's: GitHub's own bots aren't, and an account a team runs as a bot that GitHub counts as a person is named with `paude watch ignore <login>...`. GitHub can say whether a pull request conflicts only once it has worked it out again; until then the last answer stands. When paude can't read GitHub (gh not logged in, say), it says so in the session's chat once, and again once it can.
+The first read is only where changes count from, so pull requests already sitting with unresolved threads or failing checks are listed once in the session's opening brief, not announced.
 
-Most of that never reaches the session, so the watch has a page of its own, **Watch** (the pull request button on the home page's bar, or the bridge's menu in the universe): when it last read GitHub and when it reads next, any trouble, how many pull requests have checks failing or conflict, the latest changes, each with who answered it (said in the chat, typed in for the session and when, or still waiting for it to be idle), and every pull request it follows as paude last read it, those with something wrong first. It turns the watch on and off and opens its session, and reads itself again every half minute while it's open.
+GitHub can say whether a pull request conflicts only once it has worked it out again; until then the last answer stands.
 
-`paude watch` says what it's watching, when it last read, what waits for the session to be idle, and any trouble; `--json` gives the same for a script or a Claude, with every pull request as last read and the latest changes. `paude watch off` stops reading and leaves the session as it is; turning it on again starts the same session again while it still starts, under the watch's rules as they are now.
+When paude can't read GitHub (gh not logged in, say), it says so in the session's chat once, and again once it can.
+
+### What it says, and what it hands to Claude
+
+| Said by paude in the session's chat (needs no looking into) | Typed into the session once Claude is idle, marked as paude's and not yours |
+| --- | --- |
+| checks passing again | a check failing (and later another one failing) |
+| a conflict cleared | a conflict |
+| an approval | changes requested |
+| ready to merge (approved, checks passing, no conflicts) | anything new a person other than you said on it |
+| merged or closed | a review asked of you |
+| new commits on one waiting for your review |  |
+
+Under each, paude says where work on it would go: the session already on its branch, in a project whose origin is its repository (one running first, then the latest), or failing that the project that is its repository.
+
+What counts as feedback is a person's: GitHub's own bots aren't, and an account a team runs as a bot that GitHub counts as a person is named with `paude watch ignore <login>...`.
+
+### What Claude does with it
+
+Claude:
+
+- reads the failed check's log and says whether it looks like a flake
+- sizes the conflict
+- says what a reviewer asks and drafts a reply
+- says what a review asked of you is and where to look first
+
+It does nothing on GitHub or in any checkout: merging, pushing, commenting, re-running and changing code wait for you.
+
+### What it isn't allowed to do
+
+Its permissions hold it to that, whatever it's told. It reads pull requests, checks, logs and git freely, and Claude Code refuses it:
+
+- any `gh` command that posts, merges, re-runs or edits
+- `gh api` with a method, fields or a body
+- any git command that changes a checkout or pushes
+- editing files
+
+A permission prompt it would raise is turned back at once, since nobody sits at the watch to answer one. Those rules are part of its system prompt, so a compaction can't lose them.
+
+### Handing work on
+
+Work that needs code it hands on by proposing it with:
+
+- `paude ask`: the fix, with what it found, to the session on the branch
+- `paude start --worktree ... --from <pull request>`: a new session in a worktree on the pull request, for a fix no session works on or to review one asked of you
+
+As from any session, paude asks you in the watch's session before anything is sent or started, so your yes or no there is the decision. The session waits on you meanwhile, holding what paude has for it until you answer.
+
+Only sessions and projects on this machine's paude are known to it.
+
+### The Watch page
+
+Most of that never reaches the session, so the watch has a page of its own, **Watch** (the pull request button on the home page's bar, or the bridge's menu in the universe). It shows:
+
+- when it last read GitHub and when it reads next
+- any trouble
+- how many pull requests have checks failing or conflict
+- the latest changes, each with who answered it (said in the chat, typed in for the session and when, or still waiting for it to be idle)
+- every pull request it follows as paude last read it, those with something wrong first
+
+It turns the watch on and off and opens its session, and reads itself again every half minute while it's open.
+
+### From the command line
+
+- `paude watch` says what it's watching, when it last read, what waits for the session to be idle, and any trouble.
+- `--json` gives the same for a script or a Claude, with every pull request as last read and the latest changes.
+- `paude watch off` stops reading and leaves the session as it is.
+- Turning it on again starts the same session again while it still starts, under the watch's rules as they are now.
