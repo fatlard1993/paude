@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { initActivity } from './activity';
 import { getNotes, initNotes } from './notes';
-import { MARK, WATCH_RULES, WATCH_SETUP, deliver, initWatch, lookPrompt, readOnce, sayLine, watchBrief, watchOff, watchOn, watchSetupOf, watchState } from './watch';
+import { MARK, WATCH_RULES, WATCH_SETUP, deliver, ownerWords, initWatch, lookPrompt, readOnce, sayLine, watchBrief, watchOff, watchOn, watchSetupOf, watchState } from './watch';
 
 const about = { key: 'me/app#1', repo: 'me/app', number: 1, title: 'Lock per user', url: 'https://github.com/me/app/pull/1' };
 const item = more => ({
@@ -120,9 +120,9 @@ test("a read says what's said in the chat, and holds what needs looking into unt
 	const typed = [];
 	const session = {};
 
-	await deliver({ open: async () => session, type: () => false });
+	await deliver({ owners: async () => ({}), open: async () => session, type: () => false });
 	expect(watchState().waiting).toBe(1);
-	await deliver({ open: async () => session, type: (id, got, text) => typed.push({ id, got, text }) });
+	await deliver({ owners: async () => ({}), open: async () => session, type: (id, got, text) => typed.push({ id, got, text }) });
 	expect(typed).toEqual([{ id, got: session, text: expect.stringContaining('checks failing: test') }]);
 	expect(watchState().waiting).toBe(0);
 
@@ -151,7 +151,7 @@ test("a read that fails is said once in the session's chat, and its recovery onc
 test("a session that won't start is said, and what's waiting stays", async () => {
 	await turnedOn([read(item())]);
 	await readOnce({ read: async () => read(item({ merge: 'conflict' })) });
-	await deliver({ open: async () => null, type: () => true });
+	await deliver({ owners: async () => ({}), open: async () => null, type: () => true });
 
 	expect(watchState()).toMatchObject({ waiting: 1, error: expect.stringContaining('paude watch on') });
 });
@@ -199,8 +199,29 @@ test('the latest changes are kept with who answered each: said, or typed in and 
 		}),
 		expect.objectContaining({ kind: 'approved', layer: 'say', line: expect.stringContaining('approved, though'), typedAt: null }),
 	]);
-	await deliver({ open: async () => ({}), type: () => true });
+	await deliver({ owners: async () => ({}), open: async () => ({}), type: () => true });
 	expect(watchState().recent.at(-2).typedAt).toEqual(expect.any(String));
 	expect(watchState().recent.at(-1).typedAt).toBeNull();
 	expect(watchState()).toMatchObject({ items: [expect.objectContaining({ key: 'me/app#1' })], nextReadAt: expect.any(String) });
+});
+
+test('under each change, where work on it would go: the session on its branch, else the project that is its repository', () => {
+	const change = { ...about, role: 'mine', kind: 'failing', checks: ['test'], branch: 'lock' };
+	const owners = sessions => ({ 'me/app#1': { sessions, projects: ['app'] } });
+
+	expect(
+		lookPrompt([change], owners([{ id: 's1', title: 'Locks', project: 'app', worktree: 'lock', live: true, status: 'ready' }])),
+	).toContain('  its branch lock is worked on in session s1 "Locks" in app, worktree lock (ready)');
+	expect(ownerWords(change, owners([]))).toBe('  no session works on its branch lock; its repository here: project app');
+	expect(ownerWords(change, { 'me/app#1': { sessions: [], projects: [] } })).toBe(
+		'  no session works on its branch lock, and no project here is its repository',
+	);
+	expect(ownerWords({ ...change, role: 'asked', kind: 'requested' }, owners([]))).toBe('  its repository here: project app');
+	expect(ownerWords(change, {})).toBeNull();
+});
+
+test('the rules hand work on through paude, which asks the person first', () => {
+	expect(WATCH_RULES).toContain('paude ask <session-id>');
+	expect(WATCH_RULES).toContain('--from <pull request link>');
+	expect(WATCH_RULES).toContain('paude asks the person in this session before anything is sent or started');
 });

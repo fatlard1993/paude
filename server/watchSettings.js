@@ -1,4 +1,5 @@
-// What the watch's Claude works under: it reads GitHub and the person's checkouts and changes neither. Auto mode lets
+// What the watch's Claude works under: it reads GitHub and the person's checkouts and changes neither, and hands work
+// on to other sessions through paude, which asks the person first. Auto mode lets
 // its classifier answer what the lists don't name; the allow list reads without asking; the deny list, which Claude Code
 // holds over any allow, refuses whatever posts, merges, re-runs, pushes or edits. `gh api` reads unless it's given a
 // method, fields or a body, so those are what's denied of it. Nobody sits at the watch to answer a permission prompt, so
@@ -68,6 +69,9 @@ export const watchSettings = {
 			...reads(['gh pr view', 'gh pr diff', 'gh pr checks', 'gh pr list', 'gh run view', 'gh run list', 'gh api']),
 			...reads(['git log', 'git diff', 'git show', 'git status', 'git fetch', 'git -C']),
 			...reads(['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'jq']),
+			// Handing work on: paude asks the person in the session before anything is sent or started
+			...reads(['paude ask', 'paude start']),
+			'Bash(paude lineage)',
 		],
 		deny: [
 			'Edit',

@@ -48,12 +48,15 @@ export const normalizeRemote = url =>
 		.replace(/\/+$/, '')
 		.replace(/\.git$/, '');
 
+// The repository a checkout's origin is, as normalizeRemote has it ("github.com/org/repo"), or '' when it has none
+export const originOf = async folder => normalizeRemote((await git(['remote', 'get-url', 'origin'], folder)).out);
+
 // A repo's own way of making and removing worktrees, from ~/.config/paude/worktrees.json, keyed by its remote (so
 // one entry serves every machine) or by the main checkout's path:
 // { "github.com/org/repo": { "create": "yarn tool workspace create {name}", "remove": "... {name} {path}" } }
 export const worktreeSettings = async projectDir => {
 	const settings = await readJsonFile(settingsFile(), {}).catch(() => ({}));
-	const remote = normalizeRemote((await git(['remote', 'get-url', 'origin'], projectDir)).out);
+	const remote = await originOf(projectDir);
 
 	return (remote && settings[remote]) || settings[projectDir] || {};
 };

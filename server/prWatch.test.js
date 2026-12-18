@@ -148,10 +148,10 @@ test('a review asked of the person: when it is asked, and when its author pushes
 });
 
 test('what needs looking into goes to the watch, the rest paude says itself', () => {
-	expect(['failing', 'conflict', 'changes-requested', 'feedback'].map(kind => layerOf({ kind }))).toEqual(
-		Array(4).fill('look'),
+	expect(['failing', 'conflict', 'changes-requested', 'feedback', 'requested'].map(kind => layerOf({ kind }))).toEqual(
+		Array(5).fill('look'),
 	);
-	expect(['passing', 'mergeable', 'approved', 'ready', 'closed', 'requested', 'pushed'].map(kind => layerOf({ kind }))).toEqual(
-		Array(7).fill('say'),
+	expect(['passing', 'mergeable', 'approved', 'ready', 'closed', 'pushed'].map(kind => layerOf({ kind }))).toEqual(
+		Array(6).fill('say'),
 	);
 });

@@ -144,7 +144,15 @@ export const compare = (before, after) => {
 
 	if (!before) return { kept, changes: [] };
 
-	const about = item => ({ key: item.key, role: item.role, repo: item.repo, number: item.number, title: item.title, url: item.url });
+	const about = item => ({
+		key: item.key,
+		role: item.role,
+		repo: item.repo,
+		number: item.number,
+		title: item.title,
+		url: item.url,
+		branch: item.branch,
+	});
 	const changes = items.flatMap(item => {
 		const earlier = was.get(item.key);
 
@@ -167,7 +175,8 @@ export const compare = (before, after) => {
 };
 
 // Who answers a change: paude says it as it is, or the watch's Claude looks into it first (reads the failed check's log,
-// the conflict, what the reviewer said) and says what it found and what it would do
-const LOOK_INTO = new Set(['failing', 'conflict', 'changes-requested', 'feedback']);
+// the conflict, what the reviewer said, what a review asked of the person changes) and says what it found and what it
+// would do
+const LOOK_INTO = new Set(['failing', 'conflict', 'changes-requested', 'feedback', 'requested']);
 
 export const layerOf = change => (LOOK_INTO.has(change.kind) ? 'look' : 'say');

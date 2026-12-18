@@ -4,9 +4,17 @@ import { watchSettings } from './watchSettings';
 
 const { allow, deny } = watchSettings.permissions;
 
-test('reads GitHub and git without asking', () => {
+test('reads GitHub and git, and hands work on through paude, without a permission prompt', () => {
 	expect(allow).toEqual(
-		expect.arrayContaining(['Read', 'Bash(gh pr view *)', 'Bash(gh run view *)', 'Bash(gh api *)', 'Bash(git log *)']),
+		expect.arrayContaining([
+			'Read',
+			'Bash(gh pr view *)',
+			'Bash(gh run view *)',
+			'Bash(gh api *)',
+			'Bash(git log *)',
+			'Bash(paude ask *)',
+			'Bash(paude start *)',
+		]),
 	);
 	expect(allow).not.toContainEqual(expect.stringMatching(/^(Edit|Write)$|^Bash\(\*|merge|push|comment/));
 });
