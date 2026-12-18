@@ -4,12 +4,13 @@ import { readAnswers } from '../shared/answerLines';
 // ($PAUDE_START), which asks the people in the session first; `paude lineage` finds the sessions it came from and
 // started. Neither takes a login: the address names the session and carries its own token.
 
-export const START_USAGE = `paude start [--project [<paude>:]<name>] [--worktree <name>] [--model <model>] [--] <prompt...>
+export const START_USAGE = `paude start [--project [<paude>:]<name>] [--worktree <name> [--from <pull request or branch>]] [--model <model>] [--] <prompt...>
   From inside a paude session: start a new session with that prompt, in this session's project or the one named,
   once someone in this session says yes on paude's page. <paude>:<name> is a project on another paude this machine is
   logged into (by its login's name, the name it gives itself, or its address): this paude starts it there, on its own
   login, as that paude's owner's. Waits for the answer (up to as long as it takes; give the command a long timeout).
-  With no prompt words, the prompt is read from stdin.
+  --from puts the new worktree on a pull request (#12, 12 or its link) or someone's branch rather than a branch of its
+  own. With no prompt words, the prompt is read from stdin.
 paude ask [<paude>:]<session-id> [--] <prompt...>
   From inside a paude session: send that prompt to another session paude has (opened if it's stopped, typed in when its
   turn ends if it's working). It is told which session sent it. To the session this one was started from, or one it
@@ -24,9 +25,9 @@ paude to-go
   on its console, so a long task outlasting the cache's hour comes back to it whole. Asks no one. A session kept warm
   already is left as it is.`;
 
-const OPTIONS = { '--project': 'project', '--worktree': 'worktree', '--model': 'model' };
+const OPTIONS = { '--project': 'project', '--worktree': 'worktree', '--from': 'worktreeFrom', '--model': 'model' };
 
-// { prompt, project, worktree, model }, or { error }; prompt is null when it's to be read from stdin
+// { prompt, project, worktree, worktreeFrom, model }, or { error }; prompt is null when it's to be read from stdin
 export const parseStart = args => {
 	const parsed = {};
 	const words = [];

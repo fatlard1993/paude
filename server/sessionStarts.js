@@ -118,11 +118,11 @@ const askingToSend = ({ ask, title, prompt, remote }) => ({
 	],
 });
 
-const askingToStart = ({ project, prompt, worktree, model, remote }) => ({
+const askingToStart = ({ project, prompt, worktree, worktreeFrom, model, remote }) => ({
 	paude: 'start',
 	title: 'paude',
 	details: [
-		`In ${project}${remote ? ` on ${remote.name}` : ''}${worktree ? `, in a new worktree, ${worktree}` : ''}${model ? `, on ${model}` : ''}:`,
+		`In ${project}${remote ? ` on ${remote.name}` : ''}${worktree ? `, in a new worktree, ${worktree}${worktreeFrom ? `, on ${worktreeFrom}` : ''}` : ''}${model ? `, on ${model}` : ''}:`,
 		...prompt.split('\n').slice(0, 12),
 	],
 	question: `Start a new session in ${project}${remote ? ` on ${remote.name}` : ''}, as this session asks?`,

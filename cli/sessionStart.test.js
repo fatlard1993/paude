@@ -10,6 +10,11 @@ test("paude start's words are the prompt, its options where and how, and -- ends
 		model: 'sonnet',
 		prompt: 'go',
 	});
+	expect(parseStart(['--worktree', 'review-12', '--from', '#12', 'review it'])).toEqual({
+		worktree: 'review-12',
+		worktreeFrom: '#12',
+		prompt: 'review it',
+	});
 	expect(parseStart(['--', '--project', 'is', 'words'])).toEqual({ prompt: '--project is words' });
 	// None: read from stdin
 	expect(parseStart(['--project', 'shop'])).toEqual({ project: 'shop', prompt: null });

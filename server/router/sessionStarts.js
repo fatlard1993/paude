@@ -27,7 +27,7 @@ import {
 import { sessionRecord } from '../sessions/record';
 import { openSession, runningSession } from '../sessions/running';
 import { transcriptFile } from '../sessions/transcript';
-import { WorktreeError, createWorktree, validWorktreeName } from '../worktrees';
+import { WorktreeError, createWorktree, startingPoint, validWorktreeName } from '../worktrees';
 import { MODEL_NAMES } from '../../shared/models';
 import { readAnswers } from '../../shared/answerLines';
 import { ClaudeLoggedOut } from '../claudeLogin';
@@ -175,14 +175,22 @@ const sendRequestOf = async (body, parent, prompt) => {
 // Only its address and name ride along with the request: the login itself is looked up again to send it
 const remoteOf = ({ server, name }) => ({ url: server.url, name });
 
-// The worktree and model asked for, if they're allowed: { worktree, model }, or { refused }
-const howOf = body => {
+// The worktree, what it starts on, and model asked for, if they're allowed: { worktree, worktreeFrom, model }, or
+// { refused }. Named apart from a forwarded start's `from`, the session that asked.
+export const howOf = body => {
 	if (body.worktree !== undefined && !validWorktreeName(body.worktree))
 		return { refused: 'Name the worktree with letters, digits, dots, dashes and underscores (up to 64)' };
+	if (body.worktreeFrom !== undefined && !body.worktree) return { refused: '--from puts a new worktree on it: name one (--worktree)' };
+	if (body.worktreeFrom !== undefined && !startingPoint(body.worktreeFrom))
+		return { refused: '--from is a pull request (#12, 12 or its link) or a branch' };
 	if (body.model !== undefined && !MODEL_NAMES.includes(body.model))
 		return { refused: `The model is one of ${MODEL_NAMES.join(', ')}` };
 
-	return { ...(body.worktree && { worktree: body.worktree }), ...(body.model && { model: body.model }) };
+	return {
+		...(body.worktree && { worktree: body.worktree }),
+		...(body.worktreeFrom && { worktreeFrom: String(body.worktreeFrom).trim() }),
+		...(body.model && { model: body.model }),
+	};
 };
 
 // What a session asking to start another sends: { prompt, project (its own by default, "<paude>:<project>" for one on
@@ -296,6 +304,7 @@ const carryOut = async (request, origin, send) => {
 	try {
 		const folder = request.worktree
 			? await createWorktree(projectPath(request.project), request.project, request.worktree, {
+					...(request.worktreeFrom && { start: startingPoint(request.worktreeFrom) }),
 					onOutput: output => output && send({ output }),
 				})
 			: projectPath(request.project);
