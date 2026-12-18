@@ -28,6 +28,10 @@ jobs:
       - run: |
           git config --global user.name ci
           git config --global user.email ci@example.com
+      # paude turns pictures into PNGs for the terminal with ImageMagick, and its tests check that it does
+      - name: ImageMagick
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y imagemagick; else brew install imagemagick; fi
       - run: bun install
       - run: bun run lint
       - run: bun test

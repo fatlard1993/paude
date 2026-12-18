@@ -10,6 +10,7 @@ import { initNames } from '../names';
 import { initProjects, setProjectsRoot } from '../projects';
 import { allRunning, setClaudePath } from '../sessions/running';
 import gitEnvironment from '../utils/gitEnvironment';
+import pathWithoutGh from '../fixtures/pathWithoutGh';
 import { readProgress } from '../../shared/progress';
 import router from './router';
 
@@ -56,10 +57,7 @@ beforeAll(async () => {
 	process.env.XDG_CONFIG_HOME = path.join(base, 'config');
 	process.env.CLAUDE_CONFIG_DIR = path.join(base, 'claude');
 	// Pull requests come from GitHub's own refs on origin, as they do where gh isn't installed
-	process.env.PATH = searchPath
-		.split(path.delimiter)
-		.filter(folder => !Bun.spawnSync(['test', '-e', path.join(folder, 'gh')]).success)
-		.join(path.delimiter);
+	process.env.PATH = pathWithoutGh(searchPath);
 	setProjectsRoot(path.join(base, 'projects'));
 	await Promise.all([initAuth(data), initNames(data), initActivity(data), initProjects(data)]);
 	setHookAddress({ host: '127.0.0.1', port: 1 });

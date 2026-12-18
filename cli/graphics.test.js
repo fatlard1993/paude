@@ -2,11 +2,10 @@ import { expect, test } from 'bun:test';
 
 import { fitCells, pngSize, toPng, transmit } from './graphics';
 
-const png = async (width, height) => {
-	const child = Bun.spawn(['magick', '-size', `${width}x${height}`, 'xc:orange', 'png:-'], { stdout: 'pipe' });
+const fixture = async name =>
+	new Uint8Array(await Bun.file(new URL(`fixtures/${name}`, import.meta.url)).arrayBuffer());
 
-	return new Uint8Array(await new Response(child.stdout).arrayBuffer());
-};
+const hasImageMagick = Boolean(Bun.which('magick') || Bun.which('convert'));
 
 test('an image keeps its proportions inside the space, and a small one is not blown up', () => {
 	expect(fitCells({ width: 900, height: 450 }, 80, 30)).toEqual({ cols: 80, rows: 20 });
@@ -15,18 +14,17 @@ test('an image keeps its proportions inside the space, and a small one is not bl
 });
 
 test('reads the size from a PNG and passes PNGs through untouched', async () => {
-	const image = await png(120, 60);
+	const image = await fixture('orange-120x60.png');
 
 	expect(pngSize(image)).toEqual({ width: 120, height: 60 });
 	expect(await toPng(image)).toBe(image);
 });
 
-test('converts the common bitmaps, and refuses anything that only claims to be one', async () => {
-	const child = Bun.spawn(['magick', '-size', '30x10', 'xc:red', 'gif:-'], { stdout: 'pipe' });
-	const gif = new Uint8Array(await new Response(child.stdout).arrayBuffer());
+test.skipIf(!hasImageMagick)('converts the common bitmaps through ImageMagick', async () => {
+	expect(pngSize(await toPng(await fixture('red-30x10.gif')))).toEqual({ width: 30, height: 10 });
+});
 
-	expect(pngSize(await toPng(gif))).toEqual({ width: 30, height: 10 });
-
+test('refuses anything that only claims to be a bitmap, never handing it to ImageMagick', async () => {
 	const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>';
 	const mvg = 'push graphic-context\nviewbox 0 0 4 4\nimage over 0,0 0,0 "text:/etc/passwd"\npop graphic-context';
 	const msl = '<?xml version="1.0"?><image><read filename="x"/><write filename="/tmp/paude-msl"/></image>';

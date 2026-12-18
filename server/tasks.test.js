@@ -165,6 +165,8 @@ test("an arcade game's server, as it's built, keeps one port, and saves and buil
 		path.join(game, 'package.json'),
 		JSON.stringify({ scripts: { dev: 'echo "port=$PORT saves=$GAME_DATABASE page=$GAME_BUILD"' } }),
 	);
+	// A game's scaffold is bun's, so its scripts run with bun rather than whichever package manager the machine has first
+	await writeFile(path.join(game, 'bun.lock'), '');
 
 	const run = await runTask('session-arcade', game, 'package.json:dev');
 

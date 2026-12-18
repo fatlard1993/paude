@@ -1,10 +1,11 @@
 import { mkdir, mkdtemp, realpath, rm } from 'fs/promises';
 import os from 'os';
-import { delimiter, join } from 'path';
+import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { initProjects, listProjects, projectOf, setProjectsRoot } from './projects';
 import gitEnvironment from './utils/gitEnvironment';
+import pathWithoutGh from './fixtures/pathWithoutGh';
 import {
 	WorktreeError,
 	checkoutsOf,
@@ -344,10 +345,7 @@ describe('a worktree from where someone else is', () => {
 
 		// Pull requests come from GitHub's own refs on origin, as they do where gh isn't installed
 		beforeEach(() => {
-			process.env.PATH = searchPath
-				.split(delimiter)
-				.filter(folder => !Bun.spawnSync(['test', '-e', join(folder, 'gh')]).success)
-				.join(delimiter);
+			process.env.PATH = pathWithoutGh(searchPath);
 		});
 		afterEach(() => (process.env.PATH = searchPath));
 
