@@ -61,6 +61,8 @@ Logins need HTTPS. On a [Tailscale](https://tailscale.com) tailnet, `paude tails
 
 ## Learn more
 
+These are also a site, at [fatlard1993.github.io/paude](https://fatlard1993.github.io/paude/).
+
 - [On your machine](docs/getting-started.md): projects, the local owner token, and adding and removing folders.
 - [On a server](docs/servers.md): the service, its options, HTTPS with Tailscale or Caddy, phones, and logging in from elsewhere.
 - [In the terminal](docs/terminal.md): the box over a session, its keys, and the reader.

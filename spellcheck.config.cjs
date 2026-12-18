@@ -1,6 +1,10 @@
 module.exports = {
 	skipWords: [
 		'ol',
+		'llms',
+		'sitemap',
+		'og',
+		'gfm',
 		'ttl',
 		'ppid',
 		'nohup',

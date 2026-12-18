@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<title>paude</title>
+
+		<meta charset="UTF-8" />
+		<base href="/" />
+		<meta name="description" content="Claude Code sessions you can reach from anywhere and work in together." />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="theme-color" content="#3475b2" />
+
+		<!-- The canvas is dark before the theme's script loads; without this the first paint is white -->
+		<style>
+			:root {
+				color-scheme: dark;
+			}
+
+			body {
+				font-family: system-ui, sans-serif;
+				line-height: 1.55;
+			}
+
+			#plain-page {
+				max-width: 900px;
+				margin: 0 auto;
+				padding: 12px;
+			}
+
+			#plain-page img {
+				max-width: 100%;
+			}
+		</style>
+
+		<link rel="icon" type="image/svg+xml" href="../client/favicon.svg" />
+
+		<script type="module" src="./index.js"></script>
+	</head>
+	<body></body>
+</html>

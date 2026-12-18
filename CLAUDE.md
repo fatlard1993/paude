@@ -22,4 +22,4 @@ A session's Claude never holds a login. It gets `$PAUDE_START`, which names that
 
 ## Docs
 
-The README is a front page: what paude is, why, what it does, how to get it, and where to read more. The reference lives in `docs/`, one file to an area. A change to what paude does changes its doc in the same commit.
+The README is a front page: what paude is, why, what it does, how to get it, and where to read more. The reference lives in `docs/`, one file to an area. A change to what paude does changes its doc in the same commit. The same files are the site at https://fatlard1993.github.io/paude/, built from `site/` by `bun run build:site` and deployed by `.github/workflows/site.yml` on each push that touches them; link between docs by their relative `.md` paths, which work on GitHub and which the site's build rewrites to its pages.
