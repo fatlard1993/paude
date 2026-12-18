@@ -57,6 +57,17 @@ describe('renderPage', () => {
 		expect(page.html).toContain('<h2 id="keeping-it-up">');
 	});
 
+	test("the README's button to the site is not on the site itself", () => {
+		const home = renderPage(
+			'README.md',
+			'# paude\n\nShared.\n\n<p align="center"><a href="https://fatlard1993.github.io/paude/"><img src="docs/read-the-docs.svg"></a></p>\n\nMore.\n',
+			SOURCES,
+		);
+
+		expect(home.html).not.toContain('read-the-docs');
+		expect(home.html).toContain('More.');
+	});
+
 	test('a long first paragraph is cut at a sentence', () => {
 		const long = renderPage('docs/sharing.md', `# Sharing\n\n${'A sentence of words. '.repeat(30)}`, SOURCES);
 

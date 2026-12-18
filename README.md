@@ -2,6 +2,8 @@
 
 Claude Code sessions you can reach from anywhere and work in together: the real `claude` CLI, running on your machine or a server, shared between terminals and browsers.
 
+<p align="center"><a href="https://fatlard1993.github.io/paude/"><img src="docs/read-the-docs.svg" alt="Read the docs at fatlard1993.github.io/paude" width="360"></a></p>
+
 ![A session in the browser: Claude's finished change, and comments beside it, one on a line of a file](docs/web-session.png)
 
 ## Why
@@ -21,16 +23,67 @@ Sessions are ordinary Claude Code sessions, stored under `~/.claude/projects`; `
 
 ## What it does
 
-- **One session, many screens.** Every session is `claude` in a pseudo-terminal. Everyone attached sees the same screen, from a terminal (the `paude` command) or a browser, phones included. Walk away from one device and pick up on another; the session keeps running.
-- **Company.** Invite people by link to look in, review or pair, or only to try the app a session serves or play its arcade game. Review and Pair get a chat, comments on selected output, and emoji reactions, all between people unless someone presses **Ask Claude**: then it's typed into Claude, and Claude's answer comes back to the chat or the comment's thread.
-- **The project at hand.** Browse, search and read the session's files, with syntax highlighting and rendered markdown, and attach a file or a few lines to the prompt.
-- **Reviewing work.** Start a worktree on someone's branch or pull request, comment on lines of code and post them to the pull request as one review (or bring its threads in), see only what's new since you last reviewed, and get walked through a file, a function or a change, its files read in an order that makes sense of it.
-- **What needs you.** Watched sessions show whether Claude is working, waiting on you, or ready, and how much happened since you last looked, across every paude you use. The universe shows all of it as one ship: each session a worker at its desk, each project a machine, each paude a reactor. Press anything aboard to act on it. A watch keeps an eye on your pull requests and the reviews asked of you, and looks into a failing check or a reviewer's words before you hear of them.
-- **Work that goes on without you.** Keep a session warm while you're away, or let it keep going: paude suggests the next step each time Claude stops, and waits for you only when the next step is yours.
-- **Sessions that start sessions.** Claude can start a session of its own for a separate piece of work, here or on another paude, once someone in the session says yes.
-- **Tidying up.** A short session goes over a project's old sessions, worktrees and branches with you, and makes sure nothing they left open is lost.
-- **What a session serves.** A dev server Claude starts, a file or a built site opens from any device logged in to paude.
-- **Arcade.** A game built with Claude by tapping and talking, in big type, read aloud, with no terminal anywhere.
+### One session, on every screen
+
+Each session is the real `claude`, running in a terminal paude keeps. Open it with the `paude` command from any terminal, or in a browser, phones included. Everyone in it sees the same screen. Walk away and it keeps running; pick it up from another device. On a phone, Claude's questions and permission prompts are buttons to tap.
+
+![The box over a session in a terminal: how long it lasts and its cache, who's here, the chat, an open comment, and its keys](docs/terminal-box.png)
+
+More in [In the terminal](docs/terminal.md) and [In the browser](docs/browser.md).
+
+### Work in it together
+
+Invite people by link, for an hour or a year. They can look in, review, or pair: chat, comment on Claude's output or on lines of code, react, and with Pair, type to Claude. Talk stays between people until someone presses **Ask Claude**, and then Claude's answer comes back to the chat or the comment's thread. A dev server Claude starts, a file or a built site opens from any device that can see the session.
+
+More in [Who can do what](docs/people.md) and [Sharing](docs/sharing.md).
+
+### See what needs you
+
+Watch the sessions you care about. Home and the picker put the ones waiting on you first, answerable right there, then the ones with something going on, across every paude you're logged into. A notification says when one needs you. A watch keeps an eye on your pull requests and the reviews asked of you, and looks into a failing check or a reviewer's words before you hear of them.
+
+![Home: what needs you on top, answerable there, then the watched sessions with something going on, then every session by day or by project](docs/web-home.png)
+
+More in [Watching](docs/watching.md).
+
+### The universe
+
+All your work as one ship, in 8-bit pixels. Each paude is a reactor, each project a machine along the spine, each session a worker at its desk, its monitor the session's live screen. Lamps, smoke and steam show what every session is doing, and a deck pulses amber while one asks you something. It's played, not only watched: press anything aboard, and the bar along the bottom says what you can do to it.
+
+More in [The universe](docs/universe.md).
+
+### Review the work
+
+Start a worktree on a branch or a pull request. A diff reads in the order that explains it: what's used before what uses it, each file's tests right after it. Comment on lines and post them to the pull request as one review, or bring its threads in. Your review remembers where you got to, so next time shows only what's new. **Walk me through** tours a file, a function or a change.
+
+![A commit in reading order: what's used first, each file's tests after it](docs/web-git.png)
+
+More in [In the browser](docs/browser.md) and [Worktrees](docs/worktrees.md).
+
+### Know what a session did
+
+The record shows every turn: what Claude read, edited and ran, and whether what changed was tested since. **Catch me up** tours what happened while you were away. What the session decided is filed into the commit it explains, so `git blame` answers why. Links that came up, and files Claude made along the way, are gathered and described.
+
+![Activity: whether what changed was tested since, then Claude's turns](docs/web-activity.png)
+
+More in [In the browser](docs/browser.md).
+
+### Keep it going while you're away
+
+**Keep warm** holds Claude's cache for 12 hours, so coming back costs a cached read rather than a fresh one. **Keeps going** suggests the next step each time Claude stops, and waits for you only when the next step is yours. A usage limit doesn't end that: it carries on after the reset. **Fabled** has one Fable conversation follow the whole run, checking each reply against the code.
+
+More in [Watching](docs/watching.md#keeping-a-session-warm).
+
+### Many machines, one place
+
+Run paude on your laptop and on servers. The picker and home page list the sessions on every paude you're logged into, and `paude update` brings them all up to date. Claude can start a session of its own for a separate piece of work, on this paude or another, once someone in the session says yes. **Tidy up** goes over old sessions, worktrees and branches with you, so nothing they left open is lost.
+
+More in [On a server](docs/servers.md), [A session starting another](docs/starting-sessions.md) and [Tidying up](docs/tidying-up.md).
+
+### Arcade
+
+A game built with Claude by tapping and talking, in big type, read aloud, with no terminal anywhere. Every turn is a commit, so **Put it back** undoes Claude's last change in one tap. Each game is a small multiplayer game anyone on the network can join from a phone.
+
+More in [Arcade](docs/arcade.md).
 
 ## Get it
 
@@ -61,7 +114,7 @@ Logins need HTTPS. On a [Tailscale](https://tailscale.com) tailnet, `paude tails
 
 ## Learn more
 
-These are also a site, at [fatlard1993.github.io/paude](https://fatlard1993.github.io/paude/).
+Every page, also as a site at [fatlard1993.github.io/paude](https://fatlard1993.github.io/paude/):
 
 - [On your machine](docs/getting-started.md): projects, the local owner token, and adding and removing folders.
 - [On a server](docs/servers.md): the service, its options, HTTPS with Tailscale or Caddy, phones, and logging in from elsewhere.

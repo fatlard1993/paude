@@ -2,6 +2,9 @@ import { Marked } from 'marked';
 
 export const REPOSITORY = 'https://github.com/fatlard1993/paude';
 
+/** Where the site is served; the README's button to it is left off the site's own home page. */
+export const DOCS_SITE = 'https://fatlard1993.github.io/paude/';
+
 /** The id the prerendered page goes in, shown as it is when no script runs and taken up by the site's own when one does. */
 export const PLAIN_PAGE = 'plain-page';
 
@@ -86,7 +89,11 @@ export const renderPage = (source, markdown, sources) => {
 			},
 		},
 	});
-	const tokens = marked.lexer(markdown);
+	const read = marked.lexer(markdown);
+	const tokens = Object.assign(
+		read.filter(token => !(token.type === 'html' && token.text.includes(`href="${DOCS_SITE}"`))),
+		{ links: read.links },
+	);
 
 	marked.walkTokens(tokens, token => {
 		if (token.type === 'link' || token.type === 'image') token.href = siteHref(source, token.href, sources);
