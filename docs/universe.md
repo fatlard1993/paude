@@ -1,3 +1,82 @@
 # The universe
 
-The universe view (the globe on the home page) shows your work as one ship under way, space streaming past it, drawn in 8-bit pixels and lit from within (lamps warm where work goes on, dim where nothing does, a deck pulsing amber while a session there asks you something), and laid out as one machine: engineering at the stern with a reactor for each paude you use, its engine's exhaust outside as long as its work is heavy (sputtering at a usage limit, with a countdown to the reset), fed from a fuel tank on the hull for each Claude account, fuel running down to the engines as fast as their sessions burn it and the tank's level an estimate against its size as measured the last time a limit was hit; paude's own helpers (Haiku's tours and decisions, commit messages, keep-warm pings) a little service crew berthed beside them, drawing on the same fuel, each bot walking out to where its job is done; the shared systems off the spine (reading files, the web with a dish and a mast for each MCP server on the hull, editing, commands), each with a gauge of how much it's been used and a lamp when some of that failed, what it spent lying on its floor (each piece one of its latest uses, its console opening a log of them: the files read or edited, the commands run, each failure marked), and an animated pathway from it to each desk using it; then each project a machine built into its own section of hull, the spine running through it, plated in the project's color with its name on the belly, idle projects as small sealed sections; each session a worker jacked into its project's machine at a port above or below the spine, its screen on the machine beside it, whichever machine runs it, its monitor showing the session's real screen (press it and the terminal opens right there, live, to type into); the changes room, where each checkout's changes and unpushed commits stack, and shipping, where a hauler carries a push away and an open pull request waits as a pod lit by its checks; and the bridge (watching) at the bow, its scanner sweeping for any paude you're logged into but can't reach. The ship's color (from its name, no two ships of your fleet sharing one) runs through it outside and in, so which ship you're aboard reads from any room: its plating leans its way (its fins, keel, bay doors and the project machinery outside with it), its fins are striped in it as its hull is, its canopy is framed in it, a band on every girder, a line along every deck's front edge, the bridge signed with the ship's name, the bridge's panel bordered in it, and on the transporter's console a light in each other ship's color; beaming out, the beam is the color of the ship you're going to, and beaming in, the color of the one you've arrived on. Each desk carries its session's own signals: lamps for its todos, sparks and smoke when a tool fails, hazard tape or a blueprint for its permission mode, steam from a turn running long, frost once Claude's cache of it goes cold, a cube carted to the recycler when it compacts, a pip for its model, papers and mugs piling up, and a pennant for its branch, units humming behind it for what the session runs (an antenna lit for a port it shares), pins on its monitor for open comments and a speech bubble over whoever spoke lately; a small grey stands before it for each subagent out, with what it was sent to do; a fabled session's monitor stands behind it, a taller grey of another strain brought to the airlock by a craft of its own, a long dark one of Fable's livery, and walked to its place (and walked back to the airlock, where such a craft comes for it, when the session stops being fabled or is deleted), and, when the session stops to ask you something, takes it in for a moment with its skull aglow and then raises an arm to point at the terminal, and jabs at the terminal for a few seconds each time it prompts the session. Power runs down the spine from each reactor to the decks its sessions work in. You fly from the bridge, the sessions you watch on its screens and a camera lit over each, while a guest stays by the one session they were invited to: seated beside its grey if they pair, looking in from the front of its deck otherwise; stopped sessions walk to the lounge to watch TV with a beer, the empties piling up the longer they sit, until they're woken or put away; and a new prompt, from the materializer or a deck, is placed as it is from home, a new session's worker made in the materializer and walking to its desk. What needs you is listed at the top and marked at any zoom, and a reply opens right there to read and answer. What the work makes leaves its module: a reply flies forward to the bridge, a changed file rides to the hold, and each deck's QA bench lights by whether what changed was tested since. The bridge keeps a log of how far the ship has come, everything delivered added up, space streaming past faster the more was delivered in the last hour. And it's played rather than only watched: pressing a worker, a deck, the bridge or an engine selects it, and a command bar along the bottom gives what can be done to it, each on a key (Tab for the next thing needing you); the view stays where you dragged or zoomed it, and flies only when asked (**Look closer**, on every panel and on z, Escape, the transporter, arriving on a ship). A session's verbs open its own panels docked at the side, the same ones as on its page (git with commit, push and pull requests, files and diffs, chat and comments, the people invited, tasks with what's shared, what it made, its record, a shell and the rest), and the ship's things open theirs: the cargo its changes, a pull request's pod its review, a speech bubble the chat, and for the owner a reactor its machine's own files and a shell, in its home folder (another paude's through this one). The card closes with its X (or Escape), folding the bridge's to its one-line summary, which opens it again; on a phone one drawer up from the bottom holds the card, the reply cards and the docked panels, its handle dragged to make it taller, one finger pans and two pinch to zoom; the bar's zoom buttons (and the + and - keys) zoom a step in or out about the middle of the view. A deck's verbs list its sessions and what they brought up and made; the bridge's list every session on every paude, to read and wake an old one right there, add a folder as a project and start in it, and make a new arcade game (g, on the materializer too). Along the top the ship's health reads at a glance (fuel, at work, needing you, failing tests, to push, delivered), and "Projects" lists every project, the untouched ones too, to start a session in, another paude's started there from here. A paude too old for the universe still comes aboard with its sessions and projects, and says to update it to see everything.
+The universe (the globe on the home page) shows all your work as one ship under way, space streaming past it, drawn in 8-bit pixels and lit from within. Lamps are warm where work goes on and dim where nothing does, and a deck pulses amber while a session there asks you something.
+
+It's played rather than only watched: press anything aboard, and the bar along the bottom says what you can do to it.
+
+## The ship, stern to bow
+
+The ship is laid out as one machine.
+
+- **Engineering**, at the stern, has a reactor for each paude you use. Its engine's exhaust shows outside as long as its work is heavy, and sputters at a usage limit, with a countdown to the reset. Power runs down the spine from each reactor to the decks its sessions work in.
+- **Fuel tanks** on the hull, one for each Claude account, feed the engines. Fuel runs down to them as fast as their sessions burn it. A tank's level is an estimate against its size, as measured the last time a limit was hit.
+- **The service crew** are paude's own helpers (Haiku's tours and decisions, commit messages, keep-warm pings), berthed beside the engines and drawing on the same fuel. Each bot walks out to where its job is done.
+- **The shared systems** sit off the spine: reading files, the web (with a dish and a mast on the hull for each MCP server), editing and commands. Each has a gauge of how much it's been used and a lamp when some of that failed. What it spent lies on its floor, each piece one of its latest uses, and its console opens a log of them: the files read or edited and the commands run, each failure marked. An animated pathway runs from it to each desk using it.
+- **Each project** is a machine built into its own section of hull, the spine running through it, plated in the project's color with its name on the belly. Idle projects are small sealed sections.
+- **Each session** is a worker jacked into its project's machine at a port above or below the spine, its screen on the machine beside it, whichever machine runs it. Its monitor shows the session's real screen: press it and the terminal opens right there, live, to type into.
+- **The changes room** is where each checkout's changes and unpushed commits stack.
+- **Shipping** is where a hauler carries a push away, and an open pull request waits as a pod lit by its checks.
+- **The bridge** (watching), at the bow, has a scanner sweeping for any paude you're logged into but can't reach.
+
+## What a desk shows
+
+Each desk carries its session's own signals:
+
+| You see                         | It means                                                      |
+| ------------------------------- | ------------------------------------------------------------- |
+| Lamps                           | its todos                                                     |
+| Sparks and smoke                | a tool failed                                                 |
+| Hazard tape, or a blueprint     | its permission mode                                           |
+| Steam                           | a turn running long                                           |
+| Frost                           | Claude's cache of it has gone cold                            |
+| A cube carted to the recycler   | it compacted                                                  |
+| A pip                           | its model                                                     |
+| A mug of coffee, or a giant cup | kept warm, or keeps going                                     |
+| A pennant                       | its branch                                                    |
+| Units humming behind it         | what the session runs; an antenna is lit for a port it shares |
+| Pins on its monitor             | open comments                                                 |
+| A speech bubble                 | whoever spoke lately                                          |
+| A small grey before it          | a subagent out, with what it was sent to do                   |
+
+Papers pile up on it too.
+
+A fabled session's monitor stands behind it: a taller grey of another strain, brought to the airlock by a long dark craft of Fable's livery and walked to its place. It's walked back to the airlock, where such a craft comes for it, when the session stops being fabled or is deleted. When the session stops to ask you something, the monitor takes it in for a moment with its skull aglow, then raises an arm to point at the terminal. It jabs at the terminal for a few seconds each time it prompts the session.
+
+Stopped sessions walk to the lounge to watch TV with a beer, the empties piling up the longer they sit, until they're woken or put away. A new prompt, from the materializer or a deck, is placed as it is from home: the new session's worker is made in the materializer and walks to its desk.
+
+## What the work makes
+
+What the work makes leaves its module. A reply flies forward to the bridge, a changed file rides to the hold, and each deck's QA bench lights by whether what changed was tested since. The bridge keeps a log of how far the ship has come, everything delivered added up, and space streams past faster the more was delivered in the last hour.
+
+Along the top, the ship's health reads at a glance: fuel, at work, needing you, failing tests, to push, delivered. **Projects** lists every project, the untouched ones too, to start a session in; another paude's is started there from here. What needs you is listed at the top and marked at any zoom, and a reply opens right there to read and answer.
+
+## Your ship's color
+
+The ship's color comes from its name, and no two ships of your fleet share one. It runs through the ship outside and in, so which ship you're aboard reads from any room:
+
+- its plating leans its way: its fins, keel, bay doors, and the project machinery outside with it
+- its fins are striped in it, as its hull is, and its canopy is framed in it
+- a band on every girder, and a line along every deck's front edge
+- the bridge is signed with the ship's name, and its panel bordered in the color
+- the transporter's console has a light in each other ship's color
+
+Beaming out, the beam is the color of the ship you're going to; beaming in, the color of the one you've arrived on.
+
+## Flying it
+
+You fly from the bridge, with the sessions you watch on its screens and a camera lit over each. A guest stays by the one session they were invited to: seated beside its grey if they pair, looking in from the front of its deck otherwise.
+
+Pressing a worker, a deck, the bridge or an engine selects it, and the command bar along the bottom gives what can be done to it, each on a key. **Tab** goes to the next thing needing you.
+
+The view stays where you dragged or zoomed it, and flies only when asked: **Look closer** (on every panel, and on **z**), Escape, the transporter, or arriving on a ship. The bar's zoom buttons, and the **+** and **-** keys, zoom a step in or out about the middle of the view.
+
+- **A session's verbs** open its own panels, docked at the side, the same ones as on its page: git with commit, push and pull requests, files and diffs, chat and comments, the people invited, tasks with what's shared, what it made, its record, a shell and the rest.
+- **The ship's things** open theirs: the cargo its changes, a pull request's pod its review, a speech bubble the chat, and, for the owner, a reactor its machine's own files and a shell in its home folder (another paude's through this one).
+- **A deck's verbs** list its sessions and what they brought up and made.
+- **The bridge's verbs** list every session on every paude, to read and wake an old one right there, add a folder as a project and start in it, and make a new arcade game (**g**, on the materializer too).
+
+The card closes with its X (or Escape), which folds the bridge's to its one-line summary; that opens it again.
+
+On a phone, one drawer up from the bottom holds the card, the reply cards and the docked panels; drag its handle to make it taller. One finger pans and two pinch to zoom.
+
+A paude too old for the universe still comes aboard with its sessions and projects, and says to update it to see everything.
