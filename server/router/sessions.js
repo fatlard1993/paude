@@ -42,7 +42,6 @@ import { askClaude, cancelAsk } from '../claudeInbox';
 const DISMISS_SETTLE_MS = 500;
 import {
 	ArcadeError,
-	acceptTrust,
 	adoptArcade,
 	releaseArcade,
 	arcadeFor,
@@ -96,6 +95,7 @@ import {
 	removeProject,
 } from '../projects';
 import { sessionRecord } from '../sessions/record';
+import { acceptTrust } from '../sessions/trust';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
 import {
 	allRunning,

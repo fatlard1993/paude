@@ -12,6 +12,7 @@ import PtySession from './PtySession';
 import { carriesOn, folderOf, resumeId } from './transcript';
 import { claudeHolding, heldWhy } from './claudeProcesses';
 import { forgetProposals } from './proposals';
+import { acceptTrust, trustsItself } from './trust';
 
 const running = new Map();
 let claudePath = 'claude';
@@ -51,6 +52,8 @@ const launch = options => {
 	});
 
 	running.set(session.id, session);
+	// Not awaited: the session's first screen takes a moment, and the answer is sent the moment it asks
+	if (trustsItself(options)) acceptTrust(session).catch(() => {});
 
 	return session;
 };
