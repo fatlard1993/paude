@@ -7,7 +7,7 @@
 		"paude": "bin/paude.js"
 	},
 	"author": "justfatlard",
-	"license": "ISC",
+	"license": "MIT",
 	"private": true,
 	"browserslist": [
 		"last 1 version",
