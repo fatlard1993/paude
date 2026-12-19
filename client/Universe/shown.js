@@ -83,3 +83,16 @@ const PANEL_GAP = 12;
 // `room` the room's right edge on the screen, `nose` the nose's tip there (or null), `stage` and `panel` their widths
 export const panelLeft = ({ bridge, room, nose, stage, panel }) =>
 	Math.min(stage - panel - PANEL_GAP, Math.max(PANEL_GAP, (bridge ? Math.max(room, nose ?? 0) : room) + PANEL_GAP));
+
+// Where a card goes beside the point it came from ({ left, top } on the stage): above it, else below, centered across
+// it; kept inside the stage either way, even when the point is off it
+// `point` on the stage, `card` and `stage` their { width, height }
+export const cardBeside = ({ point, card, stage }) => {
+	const above = point.y - card.height - 16;
+	const top = above >= 8 ? above : point.y + 24;
+
+	return {
+		left: Math.max(16, Math.min(stage.width - card.width - 16, point.x - card.width / 2)),
+		top: Math.max(8, Math.min(stage.height - card.height - 8, top)),
+	};
+};

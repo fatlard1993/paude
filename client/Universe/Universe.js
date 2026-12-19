@@ -34,7 +34,7 @@ import { sessionMenu } from '../sessionActions';
 import { PANELS } from '../Terminal/panels';
 import { recall, remember } from '../storage';
 import { ink, isHue } from '../../shared/hues';
-import { LOCAL, fleetBox, panelLeft, placeShips, shipsOf } from './shown';
+import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf } from './shown';
 import olderPaude from './olderPaude';
 import { dockCard, tabsFor, verbsFor } from './dock';
 import { machineDock } from './machineDock';
@@ -2211,17 +2211,13 @@ export default class Universe extends View {
 
 		if (!point) return null;
 
-		const { width, height: stage } = this.stageSize ?? this.stage.elem.getBoundingClientRect();
-		const height = stage;
-		const box = card.getBoundingClientRect();
-		const above = point.y - box.height - 16;
-		const top = above >= 8 ? above : Math.min(height - box.height - 8, point.y + 24);
+		const { left, top } = cardBeside({
+			point,
+			card: card.getBoundingClientRect(),
+			stage: this.stageSize ?? this.stage.elem.getBoundingClientRect(),
+		});
 
-		return {
-			elem: card,
-			left: `${Math.max(16, Math.min(width - box.width - 16, point.x - box.width / 2))}px`,
-			top: `${Math.max(8, top)}px`,
-		};
+		return { elem: card, left: `${left}px`, top: `${top}px` };
 	}
 
 	// The room looked at, whichever way it came to be; nothing while the whole ship, a worker's seat or free roaming is

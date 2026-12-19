@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { FLEET_GAP, fleetBox, placeShips, panelLeft } from './shown';
+import { FLEET_GAP, cardBeside, fleetBox, placeShips, panelLeft } from './shown';
 
 test('the view takes in every ship shown: the stretch of the stage they cover together, and none for one alone', () => {
 	const aboard = { extent: { left: -300, right: 320, top: -150, height: 300 }, at: { x: 0, y: 0 } };
@@ -64,4 +64,17 @@ test("the bridge's panel stands past the ship's nose, clear of its window; anoth
 	expect(panelLeft({ room: -400, nose: -280, stage: 1600, panel: 320, bridge: true })).toBe(12);
 	// Before there's a hull, by the room
 	expect(panelLeft({ ...at, nose: null, bridge: true })).toBe(1012);
+});
+
+test("a card stands above the point it came from, else below it, and inside the stage even when the point isn't", () => {
+	const card = { width: 420, height: 245 };
+	const stage = { width: 800, height: 352 };
+
+	expect(cardBeside({ point: { x: 400, y: 300 }, card, stage })).toEqual({ left: 190, top: 39 });
+	// No room above: below it
+	expect(cardBeside({ point: { x: 400, y: 60 }, card, stage })).toEqual({ left: 190, top: 84 });
+	// The point past the stage's bottom (the bridge's door, the ship drawn low): above it would be off the screen
+	expect(cardBeside({ point: { x: 230, y: 461 }, card, stage })).toEqual({ left: 20, top: 99 });
+	// Past its right edge
+	expect(cardBeside({ point: { x: 900, y: 300 }, card, stage })).toEqual({ left: 364, top: 39 });
 });
