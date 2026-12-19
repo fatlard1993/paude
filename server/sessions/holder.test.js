@@ -53,6 +53,17 @@ test.skipIf(!Bun.which('dtach'))(
 			),
 		).toBe(true);
 
+		// Its screen as the first server left it: on the alternate screen, pasting bracketed, reporting focus
+		const snapshot = output
+			.filter(message => typeof message === 'string')
+			.map(message => JSON.parse(message))
+			.find(message => message.type === 'snapshot').data;
+
+		expect(snapshot).toContain('\x1b[?1049h');
+		expect(snapshot).toContain('\x1b[?2004h');
+		expect(snapshot).toContain('\x1b[?1004h');
+		expect(second.mirror.buffer.active.type).toBe('alternate');
+
 		// Ending it ends Claude, so nothing is left held
 		second.end();
 		await second.process.exited;

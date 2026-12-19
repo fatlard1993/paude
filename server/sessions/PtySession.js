@@ -19,7 +19,7 @@ import untilCompact from './untilCompact';
 import answerInWords from './answerInWords';
 import readDialog from './dialog';
 import readPromptDraft from './promptBox';
-import { endHeld, heldCommand, releaseHeld } from './holder';
+import { endHeld, heldCommand, heldModes, holdModes, releaseHeld } from './holder';
 
 const { Terminal } = xtermHeadless;
 const { SerializeAddon } = serializeAddon;
@@ -47,7 +47,12 @@ const INHERITED_MARKER =
 
 // Terminal modes the serializer doesn't carry, replayed after each snapshot so a joiner's terminal matches
 // (mouse encoding, focus reports, bracketed paste, cursor keys and visibility)
-const TRACKED_MODES = new Set(['1', '25', '1000', '1002', '1003', '1004', '1006', '2004']);
+const REPLAYED_MODES = new Set(['1', '25', '1000', '1002', '1003', '1004', '1006', '2004']);
+// The alternate screen, which the serializer does carry, but which Claude enters only once, at its start
+const ALTERNATE_SCREEN = '1049';
+// What a held session keeps for the next server: every mode but the cursor's visibility, which Claude sets again with
+// every draw
+const HELD_MODE = mode => mode !== '25';
 const MODE_CHANGE = new RegExp(`${ESC}\\[\\?([\\d;]+)([hl])`, 'g');
 
 // What a paude gives a task it runs (tasks.js), plain output among them, when this paude is itself one: a dev paude
@@ -114,6 +119,8 @@ export default class PtySession {
 		this.serializer = new SerializeAddon();
 		this.mirror.loadAddon(this.serializer);
 		measureGraphemes(this.mirror);
+		// Taken back after a restart, the screen is in the modes Claude set for the last server, ahead of anything it draws
+		if (adopt) this.restoreModes(heldModes(id));
 		this.mirror.onTitleChange(terminalTitle => {
 			const { busy, title } = parseTitle(terminalTitle);
 
@@ -199,10 +206,23 @@ export default class PtySession {
 
 	trackModes(data) {
 		const text = this.decoder.decode(data, { stream: true });
+		let held = false;
 
 		for (const [, list, action] of text.matchAll(MODE_CHANGE)) {
-			for (const mode of list.split(';')) if (TRACKED_MODES.has(mode)) this.modes.set(mode, action);
+			for (const mode of list.split(';')) {
+				if (!(REPLAYED_MODES.has(mode) || mode === ALTERNATE_SCREEN) || this.modes.get(mode) === action) continue;
+
+				this.modes.set(mode, action);
+				held ||= HELD_MODE(mode);
+			}
 		}
+
+		if (held) holdModes(this.id, Object.fromEntries([...this.modes].filter(([mode]) => HELD_MODE(mode))));
+	}
+
+	restoreModes(modes) {
+		for (const [mode, action] of Object.entries(modes)) this.modes.set(mode, action);
+		if (this.modes.get(ALTERNATE_SCREEN) === 'h') this.mirror.write(`${ESC}[?${ALTERNATE_SCREEN}h`);
 	}
 
 	attach(socket, { kind, label, name, role, cols, rows }) {
@@ -237,7 +257,10 @@ export default class PtySession {
 		this.mirror.write('', () => {
 			if (!this.clients.has(client)) return;
 
-			const modes = [...this.modes].map(([mode, action]) => `${ESC}[?${mode}${action}`).join('');
+			const modes = [...this.modes]
+				.filter(([mode]) => REPLAYED_MODES.has(mode))
+				.map(([mode, action]) => `${ESC}[?${mode}${action}`)
+				.join('');
 
 			send(client.socket, {
 				type: 'snapshot',

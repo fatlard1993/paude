@@ -87,6 +87,24 @@ export const endHeld = id => {
 	return true;
 };
 
+const readMeta = id => {
+	try {
+		return JSON.parse(readFileSync(files(id).meta, 'utf8'));
+	} catch {
+		return null;
+	}
+};
+
+// The terminal modes a held session's Claude set once and won't set again on a redraw, kept for the server that takes
+// it back: { mode: 'h' | 'l' }
+export const holdModes = (id, modes) => {
+	const meta = folder && readMeta(id);
+
+	if (meta) writeFileSync(files(id).meta, JSON.stringify({ ...meta, modes }), { mode: 0o600 });
+};
+
+export const heldModes = id => (folder && readMeta(id)?.modes) || {};
+
 export const isHeld = id => Boolean(folder && heldPid(id));
 
 // After a session ends: its files go once nothing holds it any more
