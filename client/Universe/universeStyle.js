@@ -72,7 +72,8 @@ export const Stage = styled(
 			flex-direction: column;
 			gap: ${space.sm};
 			width: min(380px, calc(100% - 32px));
-			max-height: min(60%, 520px);
+			max-height: max(min(60%, 520px), min(100% - 16px, 300px));
+			overflow: hidden;
 			/* Clear of the cut corners */
 			padding: calc(14px + ${space.xs}) calc(14px + ${space.sm});
 			border: none;
@@ -148,11 +149,13 @@ export const Stage = styled(
 			display: flex;
 			flex-direction: column;
 			gap: ${space.sm};
+			min-height: 0;
 		}
 
 		.reply-card textarea {
 			resize: vertical;
 			font: inherit;
+			min-height: 2.5em;
 		}
 
 		/* A folder to add: where it is, its path, whether to watch it, each on its own line */

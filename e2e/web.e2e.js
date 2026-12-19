@@ -791,6 +791,43 @@ test(
 );
 
 test(
+	"in a short window the universe's new prompt card keeps its send button on the screen",
+	async () => {
+		const { browser, page } = await openBrowser('dom');
+
+		try {
+			await page.setViewport({ width: 800, height: 400 });
+			await page.goto(await servers.turns.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/universe'));
+			// Its commands, the new prompt's hotkey among them, come with the bridge's panel
+			await page.waitForFunction(
+				() => {
+					const card = document.querySelector('.focus-card');
+
+					return card && card.style.display !== 'none' && card.offsetParent;
+				},
+				{ timeout: 20_000 },
+			);
+			await page.keyboard.press('n');
+			await page.waitForSelector('.reply-card .answer', { timeout: 10_000 });
+			await wait(500);
+
+			const { card, send } = await page.$eval('.reply-card', card => ({
+				card: card.getBoundingClientRect().bottom,
+				send: card.querySelector('.answer .actions').getBoundingClientRect().bottom,
+			}));
+
+			expect(send).toBeLessThanOrEqual(card);
+			expect(card).toBeLessThanOrEqual(400);
+		} finally {
+			await browser.close();
+		}
+	},
+	TIMEOUT_MS,
+);
+
+test(
 	"on a phone the universe's drawer closes all the way by its x, and pressing the bridge opens it again",
 	async () => {
 		// Its own server: the bridge is in the middle of the screen, where an earlier test's session would be drawn
