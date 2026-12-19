@@ -4172,7 +4172,9 @@ test(
 			// Left open, it opens with the page again
 			await page.evaluate(() => {
 				if (!document.querySelector('.notes.open'))
-					[...document.querySelectorAll('.variant-bar button.tool')].find(tool => tool.title.startsWith('Chat')).click();
+					[...document.querySelectorAll('.variant-bar button.tool')]
+						.find(tool => tool.title.startsWith('Chat'))
+						.click();
 			});
 			await page.waitForSelector('.notes.open');
 			await wait(500);
@@ -4196,7 +4198,7 @@ test(
 );
 
 test(
-	"on a touch screen Enter puts a new line in the chat and its Send button sends; with a mouse Enter sends",
+	'on a touch screen Enter puts a new line in the chat and its Send button sends; with a mouse Enter sends',
 	async () => {
 		const server = servers.turns;
 		const id = await server.newSession();
@@ -4215,7 +4217,9 @@ test(
 			if (!(await page.$('.notes.open'))) {
 				await page.waitForSelector('[role=menu] li');
 				await page.evaluate(() =>
-					[...document.querySelectorAll('[role=menu] li')].find(item => item.innerText.trim().startsWith('Chat')).click(),
+					[...document.querySelectorAll('[role=menu] li')]
+						.find(item => item.innerText.trim().startsWith('Chat'))
+						.click(),
 				);
 			}
 			await page.waitForSelector(box);
