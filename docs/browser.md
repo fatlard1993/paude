@@ -13,7 +13,7 @@ Home's box takes what Claude should do before it goes anywhere. **Find where it 
 - which it carries on, if any, and why, with what sending it there costs (cached, or the whole conversation cached again), or
 - which project a new session belongs in, whose page it then opens with the prompt in its box, to pick a worktree.
 
-![Home's prompt box: the session a prompt carries on, with what sending it costs, or a new one](web-prompt-home.png)
+![Where a prompt from home goes: on in the conversation it carries on, with why, or else a new session in its project](web-prompt-home.png)
 
 A project's page has the same, kept to its own sessions, beside **Start session**. The chips along the box's bottom pick where the new session works (the project folder, a worktree, or a new one) and how long it lasts. Below it, the project's sessions, the links they brought up and what they made each have a tab.
 
@@ -312,7 +312,7 @@ The clock in a session's bar opens its **Record**, whose **Turns** show what Cla
 
 An edit opens the turn's changes, a read opens the file, and a command shows what it printed. A step you turned down at its permission prompt is marked so, not as a failure.
 
-![Activity: whether what changed was tested since, then Claude's turns](web-activity.png)
+![A session's Record, on its Turns: tests passed after the last change, then Claude's turns with the tools each used](web-activity.png)
 
 ### Tested since
 
@@ -399,7 +399,7 @@ What has no such commit leads the list. The owner can ask Claude to record one, 
 
 Haiku describes each one in a few words from what was said around it, once per link, in the background through your Claude login (until it has, the clearest sentence said about it shows).
 
-![The Links panel: each link described, with who brought it up](web-links.png)
+![The Links panel: each link described, sorted into docs, tickets and the rest, with who brought it up](web-links.png)
 
 - They're sorted into docs, tickets, repos, servers and the rest, the latest day first and the most mentioned first within a day.
 - Pin the ones that matter, hide the noise.
@@ -413,7 +413,7 @@ The shapes button opens **Made**, whose **Artifacts** gather what the session ma
 
 They come from its transcript: files Claude wrote or looked at, and files its commands named, that are still there, were written once the session named them, and aren't tracked by git (those are its changes).
 
-![The Artifacts panel: a chart, the page and script that made it, each described](web-artifacts.png)
+![The Artifacts panel: a chart drawn in place, the page that shows it and the script that drew it, each with what made it](web-artifacts.png)
 
 Each says what it is and what it was for (Haiku writes it from what was said as it was made and, for a text file, how it begins), and:
 

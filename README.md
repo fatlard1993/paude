@@ -67,7 +67,7 @@ More in [In the browser](docs/browser.md) and [Worktrees](docs/worktrees.md).
 
 The record shows every turn: what Claude read, edited and ran, and whether what changed was tested since. **Catch me up** tours what happened while you were away. What the session decided is filed into the commit it explains, so `git blame` answers why. Links that came up, and files Claude made along the way, are gathered and described.
 
-![Activity: whether what changed was tested since, then Claude's turns](docs/web-activity.png)
+![A session's Record, on its Turns: tests passed after the last change, then Claude's turns with the tools each used](docs/web-activity.png)
 
 More in [In the browser](docs/browser.md).
 

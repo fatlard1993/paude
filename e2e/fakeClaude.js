@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 // Stands in for Claude Code in the browser tests, drawing the way it does now: on the alternate screen, with done
 // lines, a URL, a file path, and a prompt box. PAUDE_E2E_FAKE=busy keeps printing too, as Claude does mid-turn.
-// PAUDE_E2E_FAKE_SCREENS names a folder where <session id>.txt, when there is one, is drawn in place of those lines
-// (read again on Ctrl+L), and tour.json there answers a tour: the docs' screenshots draw a conversation of their own.
+// PAUDE_E2E_FAKE_SCREENS names a folder of what the docs' screenshots show instead: <session id>.txt, drawn in place
+// of those lines (and again on Ctrl+L), tour.json, the tour asked for, links.json, each link's description, and
+// route.json, where a prompt from home goes.
 // Typing work or rest titles the terminal as Claude does while working or idle.
 // --- Asking, as the arcade has Claude do every turn: a prompt with "ask" in it brings up an AskUserQuestion dialog
 // drawn as Claude Code draws one (a rule, a ☐ title, the question, numbered choices with a detail line under each,
@@ -16,6 +17,13 @@ import { join } from 'path';
 const write = text => process.stdout.write(text);
 
 // A tour of code, as the files panel asks Haiku for one: two stops, on the first lines shown and three lines on
+// What the screens folder gives instead of the fake's own words: its links.json, each link's description by address
+const described = () => {
+	const given = process.env.PAUDE_E2E_FAKE_SCREENS && join(process.env.PAUDE_E2E_FAKE_SCREENS, 'links.json');
+
+	return given && existsSync(given) ? JSON.parse(readFileSync(given, 'utf8')) : {};
+};
+
 const tourOf = prompt => {
 	const given = process.env.PAUDE_E2E_FAKE_SCREENS && join(process.env.PAUDE_E2E_FAKE_SCREENS, 'tour.json');
 
@@ -102,6 +110,21 @@ if (process.argv.includes('-p')) {
 
 	// Where a prompt goes: the first conversation, for a task that says it carries one on, and the first project
 	if (prompt.includes('Decide where it belongs')) {
+		const given = process.env.PAUDE_E2E_FAKE_SCREENS && join(process.env.PAUDE_E2E_FAKE_SCREENS, 'route.json');
+
+		// A match named by a word of its title, numbered as the prompt lists it
+		if (given && existsSync(given)) {
+			const route = JSON.parse(readFileSync(given, 'utf8'));
+			const listed = [...prompt.matchAll(/^(\d+)\. "([^"]*)"/gm)];
+
+			route.matches = route.matches.map(({ titled, ...match }) => ({
+				...match,
+				n: Number(listed.find(([, , title]) => title.includes(titled))?.[1] ?? match.n),
+			}));
+			write(JSON.stringify(route));
+			process.exit(0);
+		}
+
 		const task = /^The task:\n(.*)$/m.exec(prompt)?.[1] ?? '';
 		const project = /the projects \(each on its server\) are: ([^,\n]+?)(?:,|\.$)/m.exec(prompt)?.[1];
 		const carries = task.includes('carry on') && prompt.includes('The conversations:');
@@ -142,7 +165,11 @@ if (process.argv.includes('-p')) {
 
 	write(
 		process.argv.includes('haiku')
-			? JSON.stringify(Object.fromEntries(links.map(([, number, url]) => [number, `described ${new URL(url).host}`])))
+			? JSON.stringify(
+					Object.fromEntries(
+						links.map(([, number, url]) => [number, described()[url] ?? `described ${new URL(url).host}`]),
+					),
+				)
 			: 'describe the staged change\n',
 	);
 	process.exit(0);

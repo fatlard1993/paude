@@ -194,6 +194,113 @@ export const kilometresNotes = now => ({
 	],
 });
 
+// The kilometres session's transcript, as Claude Code writes it: two turns, the tools each used, what they said
+const use = (id, name, input) => ({ type: 'tool_use', id, name, input });
+const result = (id, content) => ({
+	type: 'user',
+	message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] },
+});
+const says = (...content) => ({
+	type: 'assistant',
+	message: {
+		role: 'assistant',
+		model: 'claude-opus-5-5',
+		content,
+		usage: { input_tokens: 9, cache_read_input_tokens: 31_200, cache_creation_input_tokens: 2400, output_tokens: 610 },
+	},
+});
+const asked = text => ({ type: 'user', message: { role: 'user', content: text } });
+
+export const kilometresTranscript = scratch => [
+	asked('Show distances in kilometres too, behind a --metric flag'),
+	says(use('read', 'Read', { file_path: 'src/format.js' })),
+	result('read', FORMAT_MILES),
+	says(
+		{ type: 'text', text: 'Bun runs the tests (https://bun.sh/docs/cli/test); the conversion is in src/units.js.' },
+		use('edit-format', 'Edit', {
+			file_path: 'src/format.js',
+			old_string: 'miles =>',
+			new_string: '(miles, { metric })',
+		}),
+	),
+	result('edit-format', 'The file src/format.js has been updated.'),
+	says(
+		use('edit-cli', 'Edit', {
+			file_path: 'bin/trail.js',
+			old_string: 'hike.miles',
+			new_string: 'hike.miles, { metric }',
+		}),
+	),
+	result('edit-cli', 'The file bin/trail.js has been updated.'),
+	says(use('test', 'Bash', { command: 'bun test src/format.test.js', description: 'Run the format tests' })),
+	result('test', '4 pass\n0 fail'),
+	says({
+		type: 'text',
+		text: 'formatDistance(miles, { metric }) in src/format.js gives kilometres when metric is set, so 5.27 miles reads 8.5 km. The factor is the international mile, https://en.wikipedia.org/wiki/Mile#International_mile. bin/trail.js passes --metric through, and miles stay the default.',
+	}),
+	asked("Sam's asking: should the summary line drop the .0 on whole numbers?"),
+	says({
+		type: 'text',
+		text: "It would read better: 5 mi rather than 5.0 mi. That's formatDistance's toFixed(1); I'd trim a trailing .0 there so the table and the summary agree. Want me to? The issue it closes is https://github.com/example/trail-notes/issues/12.",
+	}),
+	asked('Outside the repo, chart a year of made-up hikes in km per month, so I can eyeball it'),
+	says(use('write-gen', 'Write', { file_path: `${scratch}/gen.js`, content: CHART_SCRIPT })),
+	result('write-gen', `File created successfully at: ${scratch}/gen.js`),
+	says(use('run-gen', 'Bash', { command: `cd ${scratch} && bun gen.js`, description: 'Draw the chart' })),
+	result('run-gen', `wrote ${scratch}/chart.svg\nwrote ${scratch}/preview.html`),
+	says({
+		type: 'text',
+		text: `The chart is at ${scratch}/chart.svg, and ${scratch}/preview.html shows it above the table. June is the longest month, at 61 km.`,
+	}),
+];
+
+// A year of made-up hikes, in kilometres a month, and what drew them
+const KM_BY_MONTH = [12, 9, 18, 26, 41, 61, 55, 48, 33, 22, 14, 8];
+const MONTHS = 'JFMAMJJASOND';
+
+export const CHART_SCRIPT = `// Draws km per month from sample hikes into chart.svg, and a page to view it
+import { writeFileSync } from 'fs';
+`;
+
+export const CHART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" font-family="monospace">
+<rect width="480" height="260" fill="#14202a"/>
+<text x="20" y="28" fill="#e8eef2" font-size="16">km per month</text>
+${KM_BY_MONTH.map(
+	(km, month) =>
+		`<rect x="${30 + month * 37}" y="${230 - km * 3}" width="26" height="${km * 3}" fill="#5fb3a1"/><text x="${37 + month * 37}" y="248" fill="#8aa0ad" font-size="12">${MONTHS[month]}</text>`,
+).join('\n')}
+</svg>
+`;
+
+export const PREVIEW = `<!doctype html><meta charset="utf-8"><title>Hikes</title>
+<body style="background:#0e161c;color:#e8eef2;font-family:monospace">${CHART}
+<table>${KM_BY_MONTH.map((km, month) => `<tr><td>${MONTHS[month]}</td><td>${km} km</td></tr>`).join('')}</table></body>
+`;
+
+// What each link that came up is, as Haiku describes it
+export const LINKS = {
+	'https://bun.sh/docs/cli/test': "Bun's test runner: running one file, filtering by name",
+	'https://en.wikipedia.org/wiki/Mile#International_mile':
+		'The international mile, 1.609344 km, where KM_PER_MILE comes from',
+	'https://github.com/example/trail-notes/issues/12': 'The issue asking for kilometres in the hike table',
+};
+
+// Where home's prompt goes: on in the kilometres conversation, or else a new session in trail-notes
+export const HOME_PROMPT = 'Carry on with kilometres: trim a trailing .0 so 5 km reads 5 km';
+export const ROUTE = {
+	matches: [
+		{
+			titled: 'Kilometres',
+			why: 'The kilometres conversation built formatDistance(miles, { metric }) and its tests, and Sam asked for exactly this trim there.',
+		},
+	],
+	fresh: {
+		project: 'trail-notes',
+		lifetime: 'ordinary',
+		why: "Only if that conversation can't be carried on; the change is in trail-notes.",
+	},
+};
+
 // The walk-through of src/format.js, as Haiku gives one
 export const FORMAT_TOUR = {
 	overview: 'Two formatters for a hike: its distance, in miles or kilometres, and its climb in metres.',

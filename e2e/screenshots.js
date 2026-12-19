@@ -3,7 +3,7 @@
 //
 //   bun e2e/screenshots.js            every shot, into docs/
 //   bun e2e/screenshots.js universe   only the shots named
-import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 
@@ -11,17 +11,25 @@ import { openBrowser, startServer } from './harness';
 import {
 	FORMAT_TOUR,
 	FROG_HOP,
+	LINKS,
+	CHART,
+	CHART_SCRIPT,
 	GUEST,
+	HOME_PROMPT,
+	ROUTE,
 	KILOMETRES_SCREEN,
 	OWNER,
+	PREVIEW,
 	PROJECTS,
 	RACE_QUESTION,
 	RACE_SCREEN,
 	kilometresNotes,
+	kilometresTranscript,
 } from './screenshotScene';
 
 const DOCS = path.join(import.meta.dir, '..', 'docs');
 const wanted = process.argv.slice(2);
+const CHANGED_AT = new Date(Date.now() - 15 * 60_000);
 
 const git = (cwd, ...args) => {
 	const result = Bun.spawnSync(['git', '-c', `user.name=${OWNER}`, '-c', 'user.email=alex@example.com', ...args], {
@@ -74,6 +82,8 @@ const project = async (projects, name, { commits, unpushed = 0, changes = {} }) 
 		if (index === commits.length - 1 - unpushed) git(folder, 'push', '-q', '-u', 'origin', 'main');
 	}
 	await writeFiles(folder, changes);
+	// Changed a quarter hour ago, before the transcripts' turns that tested them
+	for (const file of Object.keys(changes)) await utimes(path.join(folder, file), CHANGED_AT, CHANGED_AT);
 
 	return folder;
 };
@@ -171,6 +181,26 @@ try {
 	await writeFile(path.join(screens, `${sessions.formatting}.txt`), KILOMETRES_SCREEN);
 	await writeFile(path.join(screens, `${sessions.race}.txt`), RACE_SCREEN);
 	await writeFile(path.join(screens, 'tour.json'), JSON.stringify(FORMAT_TOUR));
+	await writeFile(path.join(screens, 'links.json'), JSON.stringify(LINKS));
+	await writeFile(path.join(screens, 'route.json'), JSON.stringify(ROUTE));
+	// What it made outside the repository, in a scratch folder of its own
+	const scratch = path.join(root, 'scratch', 'trail-notes');
+
+	await writeFiles(scratch, { 'gen.js': CHART_SCRIPT, 'chart.svg': CHART, 'preview.html': PREVIEW });
+	await transcript(sessions.formatting, 'trail-notes', kilometresTranscript(scratch));
+
+	// Tested after its last change, as its hooks tell it
+	await hook(sessions.formatting, {
+		hook_event_name: 'PostToolUse',
+		tool_name: 'Edit',
+		tool_input: { file_path: 'bin/trail.js' },
+	});
+	await hook(sessions.formatting, {
+		hook_event_name: 'PostToolUse',
+		tool_name: 'Bash',
+		tool_input: { command: 'bun test src/format.test.js' },
+		tool_response: { stdout: '4 pass\n0 fail', exitCode: 0 },
+	});
 	await mkdir(path.join(root, 'data', 'sessions'), { recursive: true });
 	await writeFile(
 		path.join(root, 'data', 'sessions', `${sessions.formatting}.json`),
@@ -273,11 +303,65 @@ try {
 			await Bun.sleep(1500);
 		},
 
+		// Activity: whether what changed was tested since, then Claude's turns
+		'web-activity': async ({ page, visit }) => {
+			await page.setViewport({ width: 1280, height: 800 });
+			await visit(`#/sessions/${sessions.formatting}`);
+			await page.waitForSelector('.xterm-screen');
+			await page.click('button.tool[title^="Record"]');
+			await Bun.sleep(2500);
+		},
+
+		// Links: each described, with who brought it up
+		'web-links': async ({ page, visit }) => {
+			await page.setViewport({ width: 1280, height: 800 });
+			await visit(`#/sessions/${sessions.formatting}`);
+			await page.waitForSelector('.xterm-screen');
+			await page.click('button.tool[title^="Made"]');
+			await Bun.sleep(1000);
+			await press(page, '.open', 'Links');
+			await Bun.sleep(4000);
+		},
+
+		// Artifacts: what was made along the way, each described
+		'web-artifacts': async ({ page, visit }) => {
+			await page.setViewport({ width: 1280, height: 800 });
+			await visit(`#/sessions/${sessions.formatting}`);
+			await page.waitForSelector('.xterm-screen');
+			await page.click('button.tool[title^="Made"]');
+			await Bun.sleep(1000);
+			await press(page, '.open', 'Artifacts');
+			await Bun.sleep(4000);
+		},
+
+		// Home's prompt box: the session a prompt carries on, or a new one
+		'web-prompt-home': async ({ page, visit }) => {
+			await page.setViewport({ width: 1280, height: 800 });
+			await visit('#/');
+			await page.waitForSelector('textarea');
+			await page.type('textarea', HOME_PROMPT);
+			await press(page, 'button', /^Find where it goes/);
+			await Bun.sleep(5000);
+		},
+
+		// A project's page: its prompt box, and its sessions, links and artifacts
+		'web-project': async ({ page, visit }) => {
+			await page.setViewport({ width: 1280, height: 800 });
+			await visit('#/projects/trail-notes');
+			await page.waitForSelector('textarea');
+			await Bun.sleep(2500);
+		},
+
 		// Home: what needs you, what's going on, then every session
 		'web-home': async ({ page, visit }) => {
 			await page.setViewport({ width: 1280, height: 800 });
 			await visit('#/');
 			await page.waitForSelector('textarea');
+			// Empty, though an earlier shot left a draft in it
+			await page.$eval('textarea', box => {
+				box.value = '';
+				box.dispatchEvent(new Event('input', { bubbles: true }));
+			});
 			await Bun.sleep(2000);
 		},
 
@@ -353,8 +437,10 @@ try {
 	await page.goto(await server.loginLink(''));
 	await page.waitForSelector('textarea');
 
+	// A page fresh at `route`: no dialog, panel or toast left from the shot before
 	const visit = async route => {
 		await page.evaluate(to => (window.location.hash = to), route);
+		await page.reload({ waitUntil: 'load' });
 		await Bun.sleep(1500);
 	};
 
@@ -415,7 +501,7 @@ try {
 		const clip = await take({ page, visit });
 
 		// A toast is a passing moment, not the screen
-		await page.evaluate(() => document.querySelectorAll('body > .stacked').forEach(toast => toast.remove()));
+		await page.evaluate(() => document.querySelectorAll('.stacked, .notify-more').forEach(toast => toast.remove()));
 
 		await page.screenshot({ path: path.join(DOCS, `${name}.png`), clip });
 		console.log(`docs/${name}.png`);
