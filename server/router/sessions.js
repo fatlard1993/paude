@@ -188,6 +188,10 @@ const arcadeDefaultOf = async name => {
 // is 'warm', 'to-go', 'going', 'fabled', 'brief' or anything else for none, model one of MODEL_NAMES or anything else for the default.
 // Whoever starts it watches its project from then on, unless they turned that off themselves
 export const startWith = async (
+// A watch whose session was deleted says so: `paude watch on` or opening the watch starts a new one
+const withSessionGone = async watch =>
+	watch.session && !(await sessionRecord(watch.session)) ? { ...watch, sessionGone: true } : watch;
+
 	folder,
 	text,
 	{ mode, model, identity, project = projectOf(folder), arcade, setup } = {},
@@ -1139,13 +1143,15 @@ const sessionsRoutes = async (request, server) => {
 	if (requestMatch('GET', '/api/watch', request)) {
 		if (!identity.owner) return new Response('Only the owner reads the pull request watch', { status: 403 });
 
-		return Response.json(watchState());
+		return Response.json(await withSessionGone(watchState()));
 	}
 	// The watches defined in ~/.config/paude/watches, each as it stands
 	if (requestMatch('GET', '/api/watches', request)) {
 		if (!identity.owner) return new Response('Only the owner reads the watches', { status: 403 });
 
-		return Response.json(await Promise.all((await listDefinitions()).map(({ name }) => definedState(name))));
+		return Response.json(
+			await Promise.all((await listDefinitions()).map(async ({ name }) => withSessionGone(await definedState(name)))),
+		);
 	}
 	match = requestMatch('POST', '/api/watches/:name', request);
 	if (match) {

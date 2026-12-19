@@ -13,6 +13,7 @@ export const formatWatch = state =>
 		state.replaced
 			? `Its earlier session, ${state.replaced.session}, wouldn't start again (${state.replaced.why}), so this is a new one.`
 			: null,
+		state.sessionGone ? `Its session, ${state.session}, was deleted: \`paude watch on\` starts a new one.` : null,
 		state.waiting ? `${state.waiting} changes wait for the session to be idle to look into them.` : null,
 		state.error ? `Trouble: ${state.error}` : null,
 		state.ignore.length ? `Not counted as feedback: ${state.ignore.join(', ')}.` : null,
@@ -37,6 +38,9 @@ export const formatDefined = state =>
 		state.error ?? standing(state),
 		state.replaced
 			? `Its earlier session, ${state.replaced.session}, wouldn't start again (${state.replaced.why}), so this is a new one.`
+			: null,
+		state.sessionGone
+			? `Its session, ${state.session}, was deleted: \`paude watch ${state.name} on\` starts a new one.`
 			: null,
 		state.missing?.length
 			? `Values not set yet: ${state.missing.join(', ')} (\`paude watch ${state.name} set <NAME> <value>\`); a check that needs one fails until then.`

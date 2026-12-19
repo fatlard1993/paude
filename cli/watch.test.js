@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { formatDefined, parseDefined } from './watch';
+import { formatDefined, formatWatch, parseDefined } from './watch';
 
 test('a watch of your own is shown, turned, set and run by name', () => {
 	expect(parseDefined(['oncall'])).toEqual({ name: 'oncall' });
@@ -39,4 +39,10 @@ test("a watch's checks show their last run, a failure in full, and what each lef
 	expect(text).toContain('Values not set yet: AFTER_HOURS_NAME');
 	expect(text).toContain('  day-sweep (4,34 6-17 * * 1-5): ran 0m ago, 1 open\n    a: alarm');
 	expect(text).toContain('off-hours (7,37 0-5,18-23 * * *): failed 0m ago: it could not look');
+});
+
+test('a watch whose session was deleted says so, and how to start a new one', () => {
+	const text = formatWatch({ on: true, session: 's1', sessionGone: true, mine: 1, asked: 0, ignore: [], waiting: 0 });
+
+	expect(text).toContain('Its session, s1, was deleted: `paude watch on` starts a new one.');
 });

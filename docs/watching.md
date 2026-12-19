@@ -305,7 +305,7 @@ It turns the watch on and off and opens its session, and reads itself again ever
 
 ### From the command line
 
-- `paude watch` says what it's watching, when it last read, what waits for the session to be idle, and any trouble.
+- `paude watch` says what it's watching, when it last read, what waits for the session to be idle, any trouble, and whether its session was deleted.
 - `--json` gives the same for a script or a Claude, with every pull request as last read and the latest changes.
 - `paude watch off` stops reading and leaves the session as it is.
 - Turning it on again starts the same session again while it still starts, under the watch's rules as they are now.
