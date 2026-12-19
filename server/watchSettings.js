@@ -76,7 +76,6 @@ export const watchSettings = {
 		deny: [
 			'Edit',
 			'Write',
-			'MultiEdit',
 			'NotebookEdit',
 			...reads([...GH_WRITES, ...GIT_WRITES]),
 			...API_WRITES.map(pattern => `Bash(${pattern})`),

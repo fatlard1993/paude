@@ -120,7 +120,7 @@ export const sessionSettings = (definition, vars = {}) => ({
 			'Bash(paude ask *)',
 			'Bash(paude start *)',
 		],
-		deny: ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', ...definition.deny.map(rule => fill(rule, vars))],
+		deny: ['Edit', 'Write', 'NotebookEdit', ...definition.deny.map(rule => fill(rule, vars))],
 	},
 	hooks: {
 		PermissionRequest: [
