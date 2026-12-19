@@ -4,6 +4,8 @@ The universe (the globe on the home page) shows all your work as one ship under 
 
 It's played rather than only watched: press anything aboard, and the bar along the bottom says what you can do to it.
 
+![The universe: the ship under way, its engine firing at the stern, a machine for each project along the spine, workers at their desks on the bridge, two of them asking, and the bridge card listing who's aboard and what needs you](universe.png)
+
 ## The ship, stern to bow
 
 The ship is laid out as one machine.

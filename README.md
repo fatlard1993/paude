@@ -35,6 +35,8 @@ More in [In the terminal](docs/terminal.md) and [In the browser](docs/browser.md
 
 Invite people by link, for an hour or a year. They can look in, review, or pair: chat, comment on Claude's output or on lines of code, react, and with Pair, type to Claude. Talk stays between people until someone presses **Ask Claude**, and then Claude's answer comes back to the chat or the comment's thread. A dev server Claude starts, a file or a built site opens from any device that can see the session.
 
+![A session's People panel: Alex, the owner, and Sam, on Review, here now; Sam's and Priya's invites with their roles and when they end; and the form to invite someone](docs/people.png)
+
 More in [Who can do what](docs/people.md) and [Sharing](docs/sharing.md).
 
 ### See what needs you
@@ -46,6 +48,8 @@ Watch the sessions you care about. Home and the picker put the ones waiting on y
 More in [Watching](docs/watching.md).
 
 ### The universe
+
+![The universe: the ship under way, its engine firing at the stern, a machine for each project along the spine, workers at their desks on the bridge, two of them asking, and the bridge card listing who's aboard and what needs you](docs/universe.png)
 
 All your work as one ship, in 8-bit pixels. Each paude is a reactor, each project a machine along the spine, each session a worker at its desk, its monitor the session's live screen. Lamps, smoke and steam show what every session is doing, and a deck pulses amber while one asks you something. It's played, not only watched: press anything aboard, and the bar along the bottom says what you can do to it.
 
@@ -80,6 +84,8 @@ Run paude on your laptop and on servers. The picker and home page list the sessi
 More in [On a server](docs/servers.md), [A session starting another](docs/starting-sessions.md) and [Tidying up](docs/tidying-up.md).
 
 ### Arcade
+
+![The arcade: Frog Hop on one side, and on the other Claude asking what should happen next, with three choices to tap: a frog, a star, or more ideas](docs/arcade.png)
 
 A game built with Claude by tapping and talking, in big type, read aloud, with no terminal anywhere. Every turn is a commit, so **Put it back** undoes Claude's last change in one tap. Each game is a small multiplayer game anyone on the network can join from a phone.
 
@@ -133,7 +139,7 @@ Every page, also as a site at [fatlard1993.github.io/paude](https://fatlard1993.
 
 Working on paude itself? `sh scripts/install.sh --dev` from your checkout runs that checkout as this machine's paude service (systemd, or launchd on macOS): it restarts itself as you save and rebuilds the web client, and open pages offer the new version to reload into when you choose, and sessions carry on through it. Running the installer without `--dev` goes back to an installed copy. With the service stopped, `bun run dev` runs the checkout in the foreground instead: type `b` (or `build`) to rebuild the web client, `stop` to end it.
 
-`bun test` runs the unit tests (the pre-push hook does too). `bun run test:e2e` drives the web client in Chrome against a fake Claude that draws the way Claude Code does, in three browsers: xterm's DOM renderer, its GPU renderer, and a Mac. `bun run test:claude` does the same against the real Claude Code, at the cost of a few tokens. Both look for Chrome in the usual places, or `CHROME`. When one fails, `PAUDE_E2E_SERVER_LOG` and `PAUDE_E2E_FAKE_LOG` name files that take the test server's output and what the fake Claude heard and was asked.
+`bun test` runs the unit tests (the pre-push hook does too). `bun run test:e2e` drives the web client in Chrome against a fake Claude that draws the way Claude Code does, in three browsers: xterm's DOM renderer, its GPU renderer, and a Mac. `bun run test:claude` does the same against the real Claude Code, at the cost of a few tokens. Both look for Chrome in the usual places, or `CHROME`. When one fails, `PAUDE_E2E_SERVER_LOG` and `PAUDE_E2E_FAKE_LOG` name files that take the test server's output and what the fake Claude heard and was asked. `bun run screenshots` retakes the docs' pictures from a throwaway paude of made-up projects and sessions; `bun run screenshots universe` retakes only that one.
 
 ## License
 

@@ -21,6 +21,7 @@
 		"build": "bun run build:clean && vbc-build",
 		"build:clean": "rm -rf ./client/build/",
 		"build:site": "bun scripts/buildSite.js",
+		"screenshots": "bun e2e/screenshots.js",
 		"start": "NODE_ENV=production bun server/index.js",
 		"dev": "NODE_ENV=development bun --hot server/index.js",
 		"lint": "bun --bun eslint",

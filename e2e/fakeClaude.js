@@ -1,13 +1,15 @@
 #!/usr/bin/env bun
 // Stands in for Claude Code in the browser tests, drawing the way it does now: on the alternate screen, with done
 // lines, a URL, a file path, and a prompt box. PAUDE_E2E_FAKE=busy keeps printing too, as Claude does mid-turn.
+// PAUDE_E2E_FAKE_SCREENS names a folder where <session id>.txt, when there is one, is drawn in place of those lines
+// (read again on Ctrl+L), and tour.json there answers a tour: the docs' screenshots draw a conversation of their own.
 // Typing work or rest titles the terminal as Claude does while working or idle.
 // --- Asking, as the arcade has Claude do every turn: a prompt with "ask" in it brings up an AskUserQuestion dialog
 // drawn as Claude Code draws one (a rule, a ☐ title, the question, numbered choices with a detail line under each,
 // "Type something", the footer), recorded in the transcript as the tool call, and reported through the hooks paude
 // gave in --settings, so paude sees the turn as it would with the real Claude. A digit answers; "Type something" (3)
 // opens for words. Each answer changes Game.js, says so, and asks the next question, round and round.
-import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -15,6 +17,10 @@ const write = text => process.stdout.write(text);
 
 // A tour of code, as the files panel asks Haiku for one: two stops, on the first lines shown and three lines on
 const tourOf = prompt => {
+	const given = process.env.PAUDE_E2E_FAKE_SCREENS && join(process.env.PAUDE_E2E_FAKE_SCREENS, 'tour.json');
+
+	if (given && existsSync(given)) return readFileSync(given, 'utf8');
+
 	const first = Number(/^[+ -]? ?(\d+) \|/m.exec(prompt)?.[1] ?? 1);
 	const file = /^File (\S+) \(/m.exec(prompt)?.[1];
 	const stop = (from, text) => ({ ...(file && { file, side: 'new' }), from, to: from + 1, text });
@@ -144,16 +150,23 @@ if (process.argv.includes('-p')) {
 
 const busy = process.env.PAUDE_E2E_FAKE === 'busy';
 
-const screen = () =>
-	[
-		'\x1b[?1049h\x1b[2J\x1b[H',
-		'❯ first prompt\r\n\r\n',
-		'● Some answer text, see server/app.js:3 and https://example.com/docs for more.\r\n\r\n',
-		'✻ Worked for 12s · done 10:22 AM\r\n\r\n',
-		'❯ second prompt\r\n\r\n',
-		'● More answer.\r\n\r\n',
-		'✻ Cogitated for 1m 3s · done 10:25 AM · 1 shell still running\r\n\r\n',
-	].join('');
+const scripted = () => {
+	const file =
+		process.env.PAUDE_E2E_FAKE_SCREENS && join(process.env.PAUDE_E2E_FAKE_SCREENS, `${process.env.PAUDE_SESSION}.txt`);
+
+	return file && existsSync(file) ? readFileSync(file, 'utf8').replaceAll(/\r?\n/g, '\r\n') : null;
+};
+
+const screen = () => ['\x1b[?1049h\x1b[2J\x1b[H', ...(scripted() ? [scripted()] : DEFAULT_LINES)].join('');
+
+const DEFAULT_LINES = [
+	'❯ first prompt\r\n\r\n',
+	'● Some answer text, see server/app.js:3 and https://example.com/docs for more.\r\n\r\n',
+	'✻ Worked for 12s · done 10:22 AM\r\n\r\n',
+	'❯ second prompt\r\n\r\n',
+	'● More answer.\r\n\r\n',
+	'✻ Cogitated for 1m 3s · done 10:25 AM · 1 shell still running\r\n\r\n',
+];
 
 write(screen());
 
@@ -349,6 +362,11 @@ process.stdin.on('data', chunk => {
 				asking.typing += key;
 				drawDialog();
 			}
+			continue;
+		}
+		// Ctrl+L draws the screen again, as Claude Code does
+		if (key === '\x0c') {
+			write(screen());
 			continue;
 		}
 		if (key === '\r' || key === '\n') {

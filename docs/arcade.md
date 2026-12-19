@@ -2,6 +2,8 @@
 
 A game built with Claude by tapping and talking, for anyone who would rather do that than read a terminal, at any age. The game being built is on one side, the talk with Claude on the other, in big type, read aloud by the browser, answered by tapping a choice or by talking into the microphone, with no terminal anywhere.
 
+![The arcade: Frog Hop on one side, and on the other Claude asking what should happen next, with three choices to tap: a frog, a star, or more ideas](arcade.png)
+
 This page covers starting a game, how Claude builds it, putting a change back, the arcade page, voice and listening, giving someone their own arcade, how games are hosted, stewards for fabled sessions, and the framework games are made from.
 
 ## Starting a game

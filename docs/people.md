@@ -16,6 +16,8 @@ Everyone else comes in by invite, from a session's **People** panel: the person-
    - **Revoke** signs them out at once.
 3. **Inviting someone:** their name, what they get, and for how long (an hour, a day, a week, a month, a year), then the link to send them.
 
+![A session's People panel: Alex, the owner, and Sam, on Review, here now; Sam's and Priya's invites with their roles and when they end; and the form to invite someone](people.png)
+
 The link opens in a browser, or with `paude login <link>`.
 
 ## Roles
