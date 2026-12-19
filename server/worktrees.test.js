@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm } from 'fs/promises';
+import { mkdir, mkdtemp, realpath } from 'fs/promises';
 import os from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -75,8 +75,7 @@ test('remotes compare the same however they are written', () => {
 });
 
 test('a folder outside git has no checkouts', async () => {
-	await rm(join(repo, '.git'), { recursive: true, force: true });
-	expect(await checkoutsOf(repo)).toBeNull();
+	expect(await checkoutsOf(await realpath(await mkdtemp(join(os.tmpdir(), 'outside-git-'))))).toBeNull();
 });
 
 test('without a command of its own, a new worktree is in .paude/worktrees on its own branch, unseen by main', async () => {
