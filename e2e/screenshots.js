@@ -3,10 +3,11 @@
 //
 //   bun e2e/screenshots.js            every shot, into docs/
 //   bun e2e/screenshots.js universe   only the shots named
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, utimes, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 
+import { startRun } from '../scripts/runFolder';
 import { openBrowser, startServer } from './harness';
 import {
 	FORMAT_TOUR,
@@ -88,6 +89,7 @@ const project = async (projects, name, { commits, unpushed = 0, changes = {} }) 
 	return folder;
 };
 
+const run = startRun();
 // What the fake Claude draws, by session: written once the session's id is known, then drawn on Ctrl+L
 const screens = await mkdtemp(path.join(os.tmpdir(), 'paude-screens-'));
 
@@ -510,5 +512,5 @@ try {
 	gameServer?.stop();
 	await browser?.close();
 	await server.stop();
-	await rm(screens, { recursive: true, force: true });
+	run.end();
 }
