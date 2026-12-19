@@ -1,0 +1,42 @@
+import { expect, test } from 'bun:test';
+
+import { formatDefined, parseDefined } from './watch';
+
+test('a watch of your own is shown, turned, set and run by name', () => {
+	expect(parseDefined(['oncall'])).toEqual({ name: 'oncall' });
+	expect(parseDefined(['oncall', 'on'])).toEqual({ name: 'oncall', body: { on: true } });
+	expect(parseDefined(['oncall', 'set', 'AFTER_HOURS_NAME', 'Sam', 'Lee'])).toEqual({
+		name: 'oncall',
+		body: { set: { key: 'AFTER_HOURS_NAME', value: 'Sam Lee' } },
+	});
+	expect(parseDefined(['oncall', 'run', 'day-sweep'])).toEqual({ name: 'oncall', body: { run: 'day-sweep' } });
+	expect(parseDefined(['oncall', 'set', 'ME']).error).toContain('"set ME" isn\'t one of those');
+});
+
+test("a watch's checks show their last run, a failure in full, and what each left open", () => {
+	const text = formatDefined({
+		name: 'oncall',
+		title: 'On call',
+		on: true,
+		session: 's1',
+		missing: ['AFTER_HOURS_NAME'],
+		waiting: 0,
+		checks: {
+			'day-sweep': {
+				cron: '4,34 6-17 * * 1-5',
+				run: { at: new Date().toISOString(), found: 1 },
+				open: [{ key: 'a', line: 'alarm' }],
+			},
+			'off-hours': {
+				cron: '7,37 0-5,18-23 * * *',
+				run: { at: new Date().toISOString(), error: 'it could not look' },
+				open: [],
+			},
+		},
+	});
+
+	expect(text).toContain('The On call watch is on, in session s1.');
+	expect(text).toContain('Values not set yet: AFTER_HOURS_NAME');
+	expect(text).toContain('  day-sweep (4,34 6-17 * * 1-5): ran 0m ago, 1 open\n    a: alarm');
+	expect(text).toContain('off-hours (7,37 0-5,18-23 * * *): failed 0m ago: it could not look');
+});

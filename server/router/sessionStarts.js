@@ -11,6 +11,7 @@ import { remoteCall, remoteNamed, remoteServer, remoteWithId } from '../remotes'
 import { serverName, serverSettings } from '../serverSettings';
 import { askClaude } from '../claudeInbox';
 import { keepToGo } from '../keepWarm';
+import { setValue, watchOfSession } from '../definedWatches';
 import {
 	askToStart,
 	inLineage,
@@ -180,7 +181,8 @@ const remoteOf = ({ server, name }) => ({ url: server.url, name });
 export const howOf = body => {
 	if (body.worktree !== undefined && !validWorktreeName(body.worktree))
 		return { refused: 'Name the worktree with letters, digits, dots, dashes and underscores (up to 64)' };
-	if (body.worktreeFrom !== undefined && !body.worktree) return { refused: '--from puts a new worktree on it: name one (--worktree)' };
+	if (body.worktreeFrom !== undefined && !body.worktree)
+		return { refused: '--from puts a new worktree on it: name one (--worktree)' };
 	if (body.worktreeFrom !== undefined && !startingPoint(body.worktreeFrom))
 		return { refused: '--from is a pull request (#12, 12 or its link) or a branch' };
 	if (body.model !== undefined && !MODEL_NAMES.includes(body.model))
@@ -526,6 +528,25 @@ const sessionStartsRoutes = async request => {
 		if (!runningSession(toGo.session)) return new Response('Only a running session stays warm', { status: 409 });
 
 		return Response.json(await keepToGo(toGo.session));
+	}
+
+	// A watch's session setting one of its watch's values: its own watch's, no other's
+	const value = requestMatch('POST', '/api/session-starts/:session/:token/watch-values', request);
+
+	if (value) {
+		if (value.token !== startToken(hookSecret, value.session)) return new Response('Not Found', { status: 404 });
+
+		const name = watchOfSession(value.session);
+
+		if (!name) return new Response("This session isn't a watch's", { status: 409 });
+
+		const { key, value: text } = await request.json();
+
+		try {
+			return Response.json(await setValue(name, key, String(text ?? '')));
+		} catch (error) {
+			return new Response(error.message, { status: 400 });
+		}
 	}
 
 	const match =

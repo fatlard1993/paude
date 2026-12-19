@@ -58,6 +58,9 @@ paude doctor             what works on this machine, and what to install for the
 paude signals [--json]   what deleted sessions left behind: how they ended, what tidy-ups and the sweep did, what gets used
 paude watch [on|off]     watch your open pull requests and the reviews asked of you, in a session of this machine's own;
                          "ignore <login...>" names accounts whose words aren't feedback; --json for a script
+paude watch <name> [on|off|set <NAME> <value>|run <check>]
+                         a watch defined in ~/.config/paude/watches/<name>: its checks run on their schedules, what's new
+                         reaches its session; with no name, "list" shows them all
 paude tailscale [off]    put this machine's paude on your tailnet with HTTPS, as https://<machine>.<tailnet>.ts.net; --preview-port <port> for shares when 8444 isn't allowed
 paude serve              run this machine's paude in the foreground instead (--projects, --host, --port, --data, --claude)
 
@@ -281,7 +284,9 @@ const deleteSessions = async args => {
 
 		if (response.status === 404) console.log(`${id} isn't a session here.`);
 		else if (response.status === 409)
-			console.log(`${id} isn't deleted: ${(await response.text()).replace(/^In use: /, '')}. --force deletes it anyway.`);
+			console.log(
+				`${id} isn't deleted: ${(await response.text()).replace(/^In use: /, '')}. --force deletes it anyway.`,
+			);
 		else if (!response.ok) throw new Error(`This machine's paude answered ${response.status}.`);
 		else {
 			const released = response.status === 204 ? null : await response.json();

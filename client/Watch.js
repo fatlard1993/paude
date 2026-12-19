@@ -1,7 +1,7 @@
 import { List, Notify, SectionLabel, View, styled } from '@vanilla-bean/components';
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 
-import { getWatch, setWatch } from './api';
+import { getWatch, getWatches, setWatch } from './api';
 import { Bar, ghostButton } from './Bar';
 import { breadcrumbs } from './Breadcrumbs';
 import { element } from './dom';
@@ -103,7 +103,8 @@ const figure = (value, label, { warn = false } = {}) => {
 	return node;
 };
 
-const linkTo = (url, text) => Object.assign(element('a', 'name', text), { href: url, target: '_blank', rel: 'noopener' });
+const linkTo = (url, text) =>
+	Object.assign(element('a', 'name', text), { href: url, target: '_blank', rel: 'noopener' });
 
 const rows = items => new List({ noStyle: true, addClass: 'rows', items }).elem;
 
@@ -153,12 +154,15 @@ export default class Watch extends View {
 	}
 
 	async load() {
-		const { body, response } = await getWatch();
+		const [{ body, response }, defined] = await Promise.all([getWatch(), getWatches()]);
 		const into = this.sheet.elem;
 
 		into.replaceChildren();
 		if (!response?.ok) {
-			new Empty({ appendTo: this.sheet, message: `Could not read the watch: the server answered ${response?.status}.` });
+			new Empty({
+				appendTo: this.sheet,
+				message: `Could not read the watch: the server answered ${response?.status}.`,
+			});
 
 			return;
 		}
@@ -169,13 +173,17 @@ export default class Watch extends View {
 		this.overview(into, body);
 		this.changes(into, body);
 		this.pullRequests(into, body);
+		if (defined.response?.ok) defined.body.forEach(watch => this.defined(into, watch));
 	}
 
 	async toggle() {
 		if (this.switching) return;
 		this.switching = true;
 		if (!this.watch?.on)
-			new Notify({ intent: 'info', content: 'Reading your pull requests from GitHub before the watch starts: several seconds.' });
+			new Notify({
+				intent: 'info',
+				content: 'Reading your pull requests from GitHub before the watch starts: several seconds.',
+			});
 
 		const { body, response } = await setWatch(!this.watch?.on).finally(() => (this.switching = false));
 
@@ -231,7 +239,56 @@ export default class Watch extends View {
 			rows(
 				[...watch.recent]
 					.reverse()
-					.map(change => [element('span', 'quiet', clock(change.at)), linkTo(change.url, change.line), answered(change)]),
+					.map(change => [
+						element('span', 'quiet', clock(change.at)),
+						linkTo(change.url, change.line),
+						answered(change),
+					]),
+			),
+		);
+	}
+
+	// A watch defined in ~/.config/paude/watches: whether it's on, what it still needs, each check's last run and what it
+	// left open
+	defined(into, watch) {
+		this.section(`${watch.title} watch`);
+		if (watch.error) {
+			into.append(element('p', 'trouble', watch.error));
+
+			return;
+		}
+		into.append(
+			element(
+				'p',
+				'lead',
+				watch.on
+					? `On. Its checks run on their schedules, each by a Claude of its own, and only what's new reaches its session.`
+					: `Off. paude watch ${watch.name} on starts it.`,
+			),
+		);
+		if (watch.missing.length)
+			into.append(
+				element(
+					'p',
+					'trouble',
+					`Values not set: ${watch.missing.join(', ')} (paude watch ${watch.name} set <NAME> <value>).`,
+				),
+			);
+		into.append(
+			rows(
+				Object.entries(watch.checks).flatMap(([check, { cron, run, open }]) => [
+					[
+						element('span', 'name', check),
+						element('span', 'quiet', cron),
+						run?.error
+							? element('span', 'trouble', `${relativeTime(run.at)}: ${run.error}`)
+							: element('span', 'quiet', run ? `ran ${relativeTime(run.at)}, ${run.found} open` : 'not run yet'),
+					],
+					...open.map(item => [
+						element('span', 'quiet', item.urgent ? 'urgent' : 'open'),
+						element('span', '', item.line),
+					]),
+				]),
 			),
 		);
 	}
@@ -250,7 +307,12 @@ export default class Watch extends View {
 		this.section('Waiting on your review');
 		into.append(
 			asked.length
-				? rows(asked.map(item => [linkTo(item.url, `${item.repo}#${item.number} ${item.title}`), element('span', 'quiet', `by ${item.author}`)]))
+				? rows(
+						asked.map(item => [
+							linkTo(item.url, `${item.repo}#${item.number} ${item.title}`),
+							element('span', 'quiet', `by ${item.author}`),
+						]),
+					)
 				: element('p', 'lead', 'None.'),
 		);
 		if (watch.ignore.length)

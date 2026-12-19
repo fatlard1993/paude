@@ -135,11 +135,12 @@ export const openSession = async id => {
 			.catch(error => console.error("The arcade's files could not be refreshed:", error));
 
 	// What the session adds to Claude's own when it starts again (its settings, its rules): an arcade's when it's in one,
-	// the watch's when it's the watch (both imported here: each reaches this module through others)
+	// a watch's when it's one (all imported here: each reaches this module through others)
 	const setup = isHeld(id)
 		? null
 		: ((await import('../arcade').then(({ arcadeLaunch }) => arcadeLaunch(id, cwd)).catch(() => null)) ??
-			(await import('../watch').then(({ watchSetupOf }) => watchSetupOf(id))));
+			(await import('../watch').then(({ watchSetupOf }) => watchSetupOf(id))) ??
+			(await import('../definedWatches').then(({ definedSetupOf }) => definedSetupOf(id))));
 
 	// Under the id Claude last carried it on in: moved to the background, a conversation goes on under a new one
 	const resume = isHeld(id) ? false : await resumeId(id, cwd);

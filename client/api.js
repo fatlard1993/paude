@@ -130,6 +130,8 @@ export const getWatch = async () => await GET('/api/watch', { invalidateAfter: 0
 
 export const setWatch = async on => await POST('/api/watch', { body: { on } });
 
+export const getWatches = async () => await GET('/api/watches', { invalidateAfter: 0 });
+
 // What deleted sessions' signals say, read together, with what tidy-ups and the sweep did
 export const getSignals = async () => await GET('/api/signals', { invalidateAfter: 0 });
 

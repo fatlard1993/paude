@@ -98,6 +98,7 @@ import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
 import { GitError } from '../git';
 import { WATCH_SETUP, setIgnored, watchOff, watchOn, watchState } from '../watch';
+import { definedOff, definedOn, definedState, listDefinitions, runCheck, setValue } from '../definedWatches';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
 import {
 	allRunning,
@@ -186,7 +187,11 @@ const arcadeDefaultOf = async name => {
 // A new session, kept warm, kept going, fabled or short-lived from the start when asked, on the model asked for: mode
 // is 'warm', 'to-go', 'going', 'fabled', 'brief' or anything else for none, model one of MODEL_NAMES or anything else for the default.
 // Whoever starts it watches its project from then on, unless they turned that off themselves
-export const startWith = async (folder, text, { mode, model, identity, project = projectOf(folder), arcade, setup } = {}) => {
+export const startWith = async (
+	folder,
+	text,
+	{ mode, model, identity, project = projectOf(folder), arcade, setup } = {},
+) => {
 	await assertClaudeLoggedIn();
 
 	const known = MODEL_NAMES.includes(model) ? model : undefined;
@@ -977,7 +982,8 @@ const sessionsRoutes = async (request, server) => {
 
 		const { lifetime } = await request.json();
 
-		if (!LIFETIMES.includes(lifetime)) return new Response('Ordinary, warm, to-go, going, fabled or brief', { status: 400 });
+		if (!LIFETIMES.includes(lifetime))
+			return new Response('Ordinary, warm, to-go, going, fabled or brief', { status: 400 });
 		if (WARM_LIFETIMES.includes(lifetime) && !runningSession(match.id))
 			return new Response('Only a running session stays warm, keeps going or is fabled', { status: 409 });
 
@@ -1134,6 +1140,41 @@ const sessionsRoutes = async (request, server) => {
 		if (!identity.owner) return new Response('Only the owner reads the pull request watch', { status: 403 });
 
 		return Response.json(watchState());
+	}
+	// The watches defined in ~/.config/paude/watches, each as it stands
+	if (requestMatch('GET', '/api/watches', request)) {
+		if (!identity.owner) return new Response('Only the owner reads the watches', { status: 403 });
+
+		return Response.json(await Promise.all((await listDefinitions()).map(({ name }) => definedState(name))));
+	}
+	match = requestMatch('POST', '/api/watches/:name', request);
+	if (match) {
+		if (!identity.owner) return new Response('Only the owner sets the watches', { status: 403 });
+
+		const { on, set, run } = await request.json();
+		const { name } = match;
+
+		try {
+			if (set) await setValue(name, set.key, String(set.value ?? ''));
+			if (run) {
+				const ran = await runCheck(name, run);
+
+				if (ran.busy) return new Response(`The ${run} check of the ${name} watch is running already`, { status: 409 });
+			}
+			if (on === false) return Response.json(await definedOff(name));
+			if (on === true)
+				return Response.json(
+					await definedOn(identity, name, {
+						start: (brief, setup) => startWith(os.homedir(), brief, { identity, project: null, setup }),
+					}),
+				);
+
+			return Response.json(await definedState(name));
+		} catch (error) {
+			if (error instanceof ClaudeLoggedOut) return new Response(error.message, { status: 409 });
+
+			return new Response(error.message, { status: 400 });
+		}
 	}
 	if (requestMatch('POST', '/api/watch', request)) {
 		if (!identity.owner) return new Response('Only the owner sets the pull request watch', { status: 403 });

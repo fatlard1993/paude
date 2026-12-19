@@ -309,3 +309,66 @@ It turns the watch on and off and opens its session, and reads itself again ever
 - `--json` gives the same for a script or a Claude, with every pull request as last read and the latest changes.
 - `paude watch off` stops reading and leaves the session as it is.
 - Turning it on again starts the same session again while it still starts, under the watch's rules as they are now.
+
+## Watches of your own
+
+A watch of your own runs checks you write, each on a schedule of its own, and brings what they find to a session of the machine's own, as the pull request watch does. An on-call week is the kind of thing it's for: sweeps of the alert channels every half hour, a quieter watch for pages overnight, a check on ship days, a brief each morning.
+
+### Defining one
+
+Each watch is a folder in `~/.config/paude/watches/`, named in lower case letters, digits and dashes. Its `watch.json` names the rest:
+
+```json
+{
+	"title": "On call",
+	"rules": "rules.md",
+	"brief": "brief.md",
+	"notify": "text.sh",
+	"allow": [
+		"mcp__claude_ai_Slack__slack_read_channel",
+		"mcp__claude_ai_Datadog__search_*",
+		"Bash(git -C {{REPO}} log *)"
+	],
+	"deny": ["Bash(gh workflow *)"],
+	"checks": {
+		"day-sweep": { "cron": "4,34 6-17 * * 1-5", "prompt": "day-sweep.md" },
+		"morning-brief": { "cron": "10 6 * * 1-5", "prompt": "morning-brief.md", "model": "haiku" }
+	}
+}
+```
+
+| Field | What it is |
+| --- | --- |
+| `checks` | Each check's schedule, as cron writes it in this machine's local time, its prompt's file, and its model (Sonnet unless it says) |
+| `rules` | What the watch's session is told, added to Claude's own rules |
+| `brief` | What the session starts on when the watch is turned on: a read-in, say |
+| `allow`, `deny` | What the checks and the session may and may not do, as Claude Code's permission rules have them |
+| `notify` | A command in the folder that reaches you when something is urgent, given one line |
+| `settingSources` | Which of Claude Code's settings a check loads; none unless it says, so a check pays for nothing it doesn't use |
+
+Anything written `{{NAME}}` in those files is filled in from the watch's values, set per machine with `paude watch <name> set NAME value`. `{{WATCH_DIR}}` is always the watch's folder. A check whose values aren't all set fails, and says which.
+
+### How a check runs
+
+On its schedule paude runs the check's prompt in a Claude of its own, in the home folder, with nobody there to answer it: a permission it wasn't given is refused. paude tells it when the last run that worked began, so it looks only at what came since, and what that run left open, with when each was first seen. The check answers with the items it sees, each under a key that stays the same while the item lasts, and nothing for what is settled.
+
+paude compares the answer with the last one:
+
+- A new or changed item that needs looking into is typed into the watch's session when its Claude is idle, marked as paude's, as the pull request watch's are.
+- One that needs no looking into is said in the session's chat, which counts as news.
+- One that turns urgent goes to the `notify` command once, however many runs it stays urgent. The command is given only the line the check wrote for it, or else just the watch's and the check's names, since a phone push may leave through a public service.
+- A run that finds nothing new reaches no one.
+
+A run that fails (Claude Code failing, an answer paude can't read, or a check that says it couldn't look because a tool was refused) is said in the session once, and its recovery once. The next run looks again from where the last good one began, so nothing between is missed.
+
+### From the command line
+
+- `paude watch list` shows every watch defined, with its checks' last runs and what each left open.
+- `paude watch <name>` shows one, and `--json` gives it for a script or a Claude.
+- `paude watch <name> on` starts its session on the watch's brief and runs its checks on their schedules. `off` stops the checks and leaves the session.
+- `paude watch <name> set NAME value` sets a value.
+- `paude watch <name> run <check>` runs a check now, which is how to try one. It exits non-zero if the check failed.
+
+Inside the watch's session, its Claude sets the watch's values with `paude watch set NAME value`, through the session's own `$PAUDE_START`, so it holds no login. The on-call brief uses this to record who is on call after hours once it has found out. The session may hand work on with `paude ask` and `paude start` as the pull request watch's does, asking you first, and is never allowed to edit a file.
+
+The Watch page shows each watch below the pull requests: whether it's on, the values it still needs, and each check's schedule, last run and open items.
