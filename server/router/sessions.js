@@ -98,6 +98,7 @@ import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
 import { GitError } from '../git';
 import { WATCH_SETUP, setIgnored, watchOff, watchOn, watchState } from '../watch';
+import { watchOfSession } from '../watchSessions';
 import { definedOff, definedOn, definedState, listDefinitions, runCheck, setValue } from '../definedWatches';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
 import {
@@ -187,11 +188,11 @@ const arcadeDefaultOf = async name => {
 // A new session, kept warm, kept going, fabled or short-lived from the start when asked, on the model asked for: mode
 // is 'warm', 'to-go', 'going', 'fabled', 'brief' or anything else for none, model one of MODEL_NAMES or anything else for the default.
 // Whoever starts it watches its project from then on, unless they turned that off themselves
-export const startWith = async (
 // A watch whose session was deleted says so: `paude watch on` or opening the watch starts a new one
 const withSessionGone = async watch =>
 	watch.session && !(await sessionRecord(watch.session)) ? { ...watch, sessionGone: true } : watch;
 
+export const startWith = async (
 	folder,
 	text,
 	{ mode, model, identity, project = projectOf(folder), arcade, setup } = {},
@@ -1537,6 +1538,7 @@ const sessionsRoutes = async (request, server) => {
 			project: projectOf(cwd),
 			live: Boolean(running),
 			arcade: (await isArcadeSession(match.id, cwd)) || undefined,
+			watch: (identity.owner && watchOfSession(match.id)) || undefined,
 			title,
 			hue: sessionHue(match.id),
 			pinned: Boolean(pinnedName(match.id)),

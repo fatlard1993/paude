@@ -1,4 +1,3 @@
-
 import { sessionHue } from '../../shared/hues';
 
 import { activitySummary } from '../activity';
@@ -8,6 +7,7 @@ import { lastSwitch, lifetimeOf } from '../lifetime';
 import { holdsSessions, isHomeFolder, projectOf, projectPath } from '../projects';
 import { worktreeName } from '../worktrees';
 import { isArchived } from '../archive';
+import { watchOfSession } from '../watchSessions';
 import { titleOf } from './record';
 import { allRunning, runningSession } from './running';
 import { carriesOn, firstPromptOf, folderOf, resumeId } from './transcript';
@@ -42,6 +42,8 @@ export const toSummary =
 			// One running is in use, whatever was decided about it before
 			archived: !running && isArchived(sessionId),
 			switched: lastSwitch(sessionId) ?? undefined,
+			// The watch it's the session of, whose panel it has
+			watch: (identity?.owner && watchOfSession(sessionId)) || undefined,
 		};
 	};
 

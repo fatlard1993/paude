@@ -69,6 +69,7 @@ import OutputPanel from './OutputPanel';
 import ActivityPanel from './ActivityPanel';
 import TasksPanel from './TasksPanel';
 import LinksPanel from './LinksPanel';
+import WatchPanel from './WatchPanel';
 import ArtifactsPanel from './ArtifactsPanel';
 import DecisionsPanel from './DecisionsPanel';
 import NotesPanel from './NotesPanel';
@@ -115,7 +116,7 @@ const Screen = styled.Component`
 `;
 
 // The panels on the right that open, close and refresh alike, grouped ones among them
-const SIDE_PANELS = ['activity', 'decisions', 'tasks', 'running', 'shares', 'artifacts', 'links', 'people'];
+const SIDE_PANELS = ['activity', 'decisions', 'tasks', 'running', 'shares', 'artifacts', 'links', 'people', 'watch'];
 
 const ICONS = { web: 'globe', terminal: 'terminal', feed: 'tower-broadcast' };
 const NOTES_OPEN_KEY = 'paude.notesOpen';
@@ -145,6 +146,8 @@ export default class TerminalView extends View {
 
 	build() {
 		const header = new TopBar({ appendTo: this });
+
+		this.header = header;
 
 		// A guest has no home or project page here to go up to: leaving is the way out
 		if (!identity()?.owner) {
@@ -193,6 +196,8 @@ export default class TerminalView extends View {
 		});
 
 		const body = new Body({ appendTo: this });
+
+		this.bodyArea = body;
 
 		if (canBrowse()) {
 			this.filesButton = ghostButton(header, {
@@ -577,6 +582,7 @@ export default class TerminalView extends View {
 
 		this.project = body.project;
 		this.inArcade = Boolean(body.arcade);
+		if (body.watch) this.showWatch(body.watch);
 		this.arcadeButton?.classList.toggle('active', this.inArcade);
 		this.paint(body.hue);
 		this.showWatching(body.watching);
@@ -942,6 +948,20 @@ export default class TerminalView extends View {
 		if (keep !== 'output' && this.output.elem.classList.contains('open')) this.toggleOutput(false);
 		for (const key of SIDE_PANELS)
 			if (keep !== key && this[key]?.elem.classList.contains('open')) this.togglePanel(key, false);
+	}
+
+	// A watch's session: its watch beside it, open the first time it's shown
+	showWatch(watch) {
+		if (this.watch) return;
+		this.watch = new WatchPanel({
+			appendTo: this.bodyArea,
+			addClass: 'links',
+			watch,
+			close: () => this.togglePanel('watch', false),
+		});
+		addResizeHandle(this.watch.elem, PANEL_EDGES.side);
+		this.panelButton(this.header, 'watch');
+		this.togglePanel('watch', true);
 	}
 
 	// The side panels the viewer has

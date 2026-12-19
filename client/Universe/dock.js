@@ -28,6 +28,7 @@ import PeoplePanel from '../Terminal/PeoplePanel';
 import SharesPanel from '../Terminal/SharesPanel';
 import SideShell from '../Terminal/SideShell';
 import TasksPanel from '../Terminal/TasksPanel';
+import WatchPanel from '../Terminal/WatchPanel';
 import TerminalPanel from './console';
 import { heading } from './replyCard';
 
@@ -47,6 +48,8 @@ export const VERBS = [
 	{ key: 'links', hotkey: 'l', allowed: canBrowse },
 	{ key: 'activity', hotkey: 'a', allowed: canBrowse },
 	{ key: 'decisions', hotkey: 'd', allowed: canBrowse },
+	// A watch's session: its watch, as paude runs it
+	{ key: 'watch', hotkey: 'o', allowed: () => Boolean(identity()?.owner) },
 	{ key: 'shell', hotkey: 's', allowed: canType },
 	// The session as the arcade has it: the talk, and the game it builds
 	{ key: 'arcade', hotkey: 'e', allowed: () => true },
@@ -62,6 +65,8 @@ export const ARCADE_VERBS = ['arcade', 'game'];
 const offered = (key, session) => {
 	if (identity()?.role === 'play' || identity()?.view === 'arcade')
 		return ARCADE_VERBS.includes(key) && Boolean(session.arcade);
+
+	if (key === 'watch') return Boolean(session.watch);
 
 	return key !== 'arcade' || Boolean(session.arcade);
 };
@@ -245,6 +250,7 @@ export const dockCard = ({ session, live = false, open = 'git', onOpen, onClose,
 				onForked,
 			}),
 		shares: () => new SharesPanel({ ...common('shares') }),
+		watch: () => new WatchPanel({ ...common('watch'), watch: session.watch }),
 		people: () => new PeoplePanel({ ...common('people') }),
 		arcade: () => new ArcadeTalk({ ...common('arcade') }),
 		game: () => new ArcadeGame({ ...common('game'), keepRunning: Boolean(session.arcade) }),

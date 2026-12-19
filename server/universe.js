@@ -8,6 +8,7 @@ import { roleAllows } from '../shared/roles';
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { isArcadeSession } from './arcade';
+import { watchOfSession } from './watchSessions';
 import { allCabinets, guestCabinets } from './cabinets';
 
 import { activitySummary, identityKey, watchedBy, watchesAnyProject, watchesProject } from './activity';
@@ -644,6 +645,7 @@ const stoppedOf = async (identity, id) => {
 		tool: null,
 		reply: replyOf(id),
 		arcade: (await isArcadeSession(id, record.cwd)) || undefined,
+		watch: (identity?.owner && watchOfSession(id)) || undefined,
 		born: (await bornOf(id, record.cwd)) ?? record.stored?.lastModified ?? undefined,
 		stoppedAgo: record.stored?.lastModified ? Date.now() - record.stored.lastModified : undefined,
 		coldAgo: await coldAt(id, record.cwd, record.stored?.lastModified).then(at =>
@@ -738,6 +740,8 @@ export const universe = async identity => {
 				reply: replyOf(session.id),
 				// A session in the arcade: its dock offers the arcade's panels
 				arcade: (await isArcadeSession(session.id, session.cwd)) || undefined,
+				// A watch's session: its dock offers the watch's panel
+				watch: (identity?.owner && watchOfSession(session.id)) || undefined,
 				asking: session.asking() ?? undefined,
 				checkout: roots.get(session) ?? undefined,
 				context: context ?? undefined,

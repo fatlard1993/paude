@@ -9,6 +9,7 @@ import { addChat } from './notes';
 import { compare, layerOf, readWatched } from './prWatch';
 import { openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 import { watchSettings } from './watchSettings';
+import { PULL_REQUESTS, setWatchSession } from './watchSessions';
 
 // The owner's pull request watch: a session of the machine's own that paude tells what changed on their pull requests
 // and the reviews asked of them. paude reads GitHub itself and says what needs no looking into in the session's chat;
@@ -124,7 +125,7 @@ export const WATCH_RULES = [
 	'- Changes requested or new feedback: read what was said (`gh pr view <url> --comments`, and the review comments through `gh api`), say what is asked, and draft any reply for the person to post.',
 	'- A review asked of the person: read what it changes (`gh pr view <url>`, `gh pr diff <url> --name-only`) and say in a few lines what it is, how big, and where to look first.',
 	"Read only. Never merge, push, comment, review, approve, re-run, close or edit anything on GitHub, and change no file in any checkout: propose it and wait for the person. This session's permissions refuse those, and nobody answers a permission prompt here. When nothing needs saying, say nothing more than a line.",
-	"Work that needs code goes elsewhere, and paude says under each change where: the session already working on its branch, or the project that is its repository. Propose handing it on by doing it: `paude ask <session-id> -- \"<what to fix, and what you found>\"` sends the session on that branch the fix; `paude start --project <project> --worktree <short-name> --from <pull request link> -- \"<what to do>\"` starts a session in a new worktree on the pull request, for a fix no session works on, or to review one asked of the person. paude asks the person in this session before anything is sent or started, and their answer is the decision, so run it in the background (it waits for them) and say in your reply what you proposed. Only one waits at a time: if paude says one is already waiting, name the others in your reply instead.",
+	'Work that needs code goes elsewhere, and paude says under each change where: the session already working on its branch, or the project that is its repository. Propose handing it on by doing it: `paude ask <session-id> -- "<what to fix, and what you found>"` sends the session on that branch the fix; `paude start --project <project> --worktree <short-name> --from <pull request link> -- "<what to do>"` starts a session in a new worktree on the pull request, for a fix no session works on, or to review one asked of the person. paude asks the person in this session before anything is sent or started, and their answer is the decision, so run it in the background (it waits for them) and say in your reply what you proposed. Only one waits at a time: if paude says one is already waiting, name the others in your reply instead.',
 ].join('\n\n');
 
 export const WATCH_SETUP = { settings: watchSettings, systemPrompt: WATCH_RULES };
@@ -180,7 +181,10 @@ export const readOnce = async ({ read = readWatched } = {}) => {
 		kept,
 		readAt: at,
 		error: null,
-		waiting: [...state.waiting, ...changes.filter(change => layerOf(change) === 'look').map(change => ({ ...change, at }))],
+		waiting: [
+			...state.waiting,
+			...changes.filter(change => layerOf(change) === 'look').map(change => ({ ...change, at })),
+		],
 		recent: [
 			...(state.recent ?? []),
 			...changes.map(change => ({ ...change, at, layer: layerOf(change), line: lineFor(change), typedAt: null })),
@@ -242,7 +246,10 @@ const run = () => {
 	timers = state.on
 		? [
 				setInterval(readSoon, READ_EVERY_MS),
-				setInterval(() => deliver().catch(error => console.error('Watch: delivering failed:', error)), DELIVER_EVERY_MS),
+				setInterval(
+					() => deliver().catch(error => console.error('Watch: delivering failed:', error)),
+					DELIVER_EVERY_MS,
+				),
 			]
 		: [];
 };
@@ -250,6 +257,7 @@ const run = () => {
 export const initWatch = async dataDir => {
 	file = path.join(dataDir, 'watch.json');
 	state = { ...state, ...((await readJsonFile(file)) ?? {}) };
+	setWatchSession(PULL_REQUESTS, state.session);
 	run();
 
 	return () => timers.forEach(clearInterval);
@@ -270,10 +278,13 @@ export const watchOn = async (
 	const reusable = earlier && (await open(earlier));
 	const session = reusable ? earlier : await start(watchBrief(kept));
 	// The session it had wouldn't start again: said, since its conversation is left behind for a new one
-	const replaced = earlier && !reusable ? { session: earlier, why: whyNot(earlier) ?? 'it would not start again' } : null;
+	const replaced =
+		earlier && !reusable ? { session: earlier, why: whyNot(earlier) ?? 'it would not start again' } : null;
 
-	if (replaced) console.error(`Watch: its session ${earlier} wouldn't start again (${replaced.why}); started ${session}`);
+	if (replaced)
+		console.error(`Watch: its session ${earlier} wouldn't start again (${replaced.why}); started ${session}`);
 	state = { ...state, on: true, session, kept, readAt: new Date().toISOString(), error: null, waiting: [] };
+	setWatchSession(PULL_REQUESTS, session);
 	await save();
 	await setWatching(identity, session, true);
 	run();

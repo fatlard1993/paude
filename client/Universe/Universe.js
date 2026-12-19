@@ -71,6 +71,7 @@ import { logCard, manifestCard, promptCard, replyCard } from './replyCard';
 import { arrivalOf } from './sidePanel';
 import Ship, { BEAM_SECONDS, BRIDGE, LOUNGE, ZOOMS, remoteOfBay, sessionKey, triage, GROUP_SEPARATOR } from './scene';
 import { DRAWER_BESIDE, DRAWER_OPENS, FOCUS_WIDTH, Stage } from './universeStyle';
+import { watchSession } from '../watchSession';
 
 // Panels framed as void-driller frames them, corners cut by augmented-ui
 const FRAME = { large: 'tl-clip tr-2-clip-x br-clip bl-2-clip-y border', small: 'tl-clip br-clip border' };
@@ -1511,7 +1512,7 @@ export default class Universe extends View {
 				{
 					label: 'Pull request watch',
 					hotkey: 'w',
-					run: () => (window.location.hash = '#/watch'),
+					run: () => this.openWatch(),
 				},
 			),
 			{ label: 'Look closer', hotkey: 'z', run: () => this.aboard.look(BRIDGE) },
@@ -1818,6 +1819,16 @@ export default class Universe extends View {
 		if (!worker?.seat) return;
 		this.select(selectionOf({ kind: 'worker', worker }, this));
 		this.aboard.lookAt(worker.seat);
+	}
+
+	// The pull request watch's session docked on its Watch panel, started first if the watch has none; one not aboard
+	// yet opens on its own page
+	async openWatch() {
+		const id = await watchSession();
+		const worker = id && this.aboard.workers.get(sessionKey(LOCAL, id));
+
+		if (worker) this.openDock(worker, 'watch');
+		else if (id) window.location.hash = `#/sessions/${id}`;
 	}
 
 	// A session's panels docked at the side, opened on `key`; the same session's dock switches to it

@@ -29,6 +29,7 @@ export const PANELS = {
 		icon: 'scale-balanced',
 	},
 	links: { label: 'Links', about: 'the docs, tickets, repos and servers that came up', icon: 'link' },
+	watch: { label: 'Watch', about: 'what the watch this session keeps reads, found and handed it', icon: 'binoculars' },
 	shares: { label: 'Shared', about: 'services this session runs, files and sites', icon: 'share-nodes' },
 	shell: { label: 'Shell', about: 'a terminal in this folder that ends when you close it', icon: 'terminal' },
 	arcade: {

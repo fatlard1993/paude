@@ -407,6 +407,10 @@ Haiku describes each one in a few words from what was said around it, once per l
 
 A project's page has the same list across its latest sessions, each link naming the sessions it came up in.
 
+## Watch
+
+A watch's session, the pull request watch's or one of your own, has a **Watch** panel (the binoculars): what the watch reads and when, what it found, and what it handed the session. [Watching your pull requests](watching.md#watching-your-pull-requests) and [Watches of your own](watching.md#watches-of-your-own) say what each shows.
+
 ## Artifacts
 
 The shapes button opens **Made**, whose **Artifacts** gather what the session made along the way, wherever it landed (Claude's scratchpad, `/tmp`, an ignored folder): screenshots, pages, scripts, data, docs.

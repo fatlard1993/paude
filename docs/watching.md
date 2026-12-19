@@ -291,9 +291,9 @@ As from any session, paude asks you in the watch's session before anything is se
 
 Only sessions and projects on this machine's paude are known to it.
 
-### The Watch page
+### The Watch panel
 
-Most of that never reaches the session, so the watch has a page of its own, **Watch** (the pull request button on the home page's bar, or the bridge's menu in the universe). It shows:
+Most of that never reaches the session, so the watch's session has a panel of its own beside it, **Watch** (the binoculars), open when the session is. The pull request button on the home page's bar and **Pull request watch** in the bridge's menu in the universe open the session on it, starting the watch first if it has no session, or if its session was deleted. It shows:
 
 - when it last read GitHub and when it reads next
 - any trouble
@@ -301,7 +301,7 @@ Most of that never reaches the session, so the watch has a page of its own, **Wa
 - the latest changes, each with who answered it (said in the chat, typed in for the session and when, or still waiting for it to be idle)
 - every pull request it follows as paude last read it, those with something wrong first
 
-It turns the watch on and off and opens its session, and reads itself again every half minute while it's open.
+Its power button turns the watch on and off, and it reads itself again every half minute while it's open.
 
 ### From the command line
 
@@ -371,4 +371,4 @@ A run that fails (Claude Code failing, an answer paude can't read, or a check th
 
 Inside the watch's session, its Claude sets the watch's values with `paude watch set NAME value`, through the session's own `$PAUDE_START`, so it holds no login. The on-call brief uses this to record who is on call after hours once it has found out. The session may hand work on with `paude ask` and `paude start` as the pull request watch's does, asking you first, and is never allowed to edit a file.
 
-The Watch page shows each watch below the pull requests: whether it's on, the values it still needs, and each check's schedule, last run and open items.
+Its session has the same **Watch** panel, showing whether it's on, the values it still needs, and each check's schedule, last run and open items.

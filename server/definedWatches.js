@@ -9,6 +9,7 @@ import { parseCron } from './cron';
 import { typeWhenIdle } from './keepWarm';
 import { addChat } from './notes';
 import { configFile } from './serverSettings';
+import { setWatchSession } from './watchSessions';
 import { sessionEnvironment } from './sessions/PtySession';
 import { claudeCommand, openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 
@@ -441,6 +442,7 @@ export const initDefinedWatches = async data => {
 				...EMPTY(),
 				...(await readJsonFile(path.join(data, 'defined-watches', file), {})),
 			});
+	for (const [name, { session }] of states) setWatchSession(name, session);
 
 	// On each minute's turn, so a schedule's minute is met once
 	const align = setTimeout(
@@ -548,6 +550,7 @@ export const definedOn = async (
 
 	state.on = true;
 	state.session = session;
+	setWatchSession(name, session);
 	await save(name);
 	await setWatching(identity, session, true);
 
