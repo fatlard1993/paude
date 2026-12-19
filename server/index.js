@@ -6,6 +6,8 @@ import path from 'path';
 import { devConsole, handleExit } from '@vanilla-bean/components/app';
 import Argi from 'argi-cli';
 
+// Before paude's other modules, so what the image before this one left is known before this one spawns anything
+import { reapInherited } from './inheritedChildren';
 import { ensureLocalToken, initAuth, initServerId, passwordIsSet } from './auth';
 import { initActivity } from './activity';
 import { initClaudeInbox } from './claudeInbox';
@@ -64,6 +66,7 @@ import server from './server';
 
 // Every live session is a child of this process, so a stray error is logged rather than taking them all down
 handleExit({ survive: true });
+reapInherited();
 
 // Under --hot this file runs again with every module fresh; what the last run left ticking stops, or both would act
 // on (and save) their own copy of the state
