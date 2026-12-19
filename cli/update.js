@@ -21,7 +21,7 @@ export const chosen = (servers, asked) => {
 
 // Asked again until its run has ended; unanswered while the run restarts it, which isn't the end
 const finished = async server => {
-	for (const until = Date.now() + LONGEST_MS; Date.now() < until; ) {
+	for (const until = Date.now() + LONGEST_MS; Date.now() < until;) {
 		await Bun.sleep(POLL_MS);
 
 		const state = await api(server, '/api/machine/update').catch(() => null);
@@ -39,6 +39,11 @@ const updateOne = async server => {
 	if (state.kind === 'development') return 'runs from a checkout, which updates as it is saved; pull it there';
 	if (state.kind !== 'installed') return 'was started by hand, not by the installer; run scripts/install.sh there';
 	if (state.running) return 'is already updating';
+	if (state.fetchFailed) {
+		process.exitCode = 1;
+
+		return `couldn't ask its remote what's new (${state.fetchFailed}), at ${state.head}`;
+	}
 	if (!state.behind) return `is up to date (${state.head})`;
 
 	await api(server, '/api/machine/update', { method: 'POST' });

@@ -122,3 +122,15 @@ test("a failed run says so, and one already running isn't started again", async 
 
 	expect((await finished()).last.exit).toBe(3);
 });
+
+test('a fetch that fails says why rather than reporting up to date, until one gets through', async () => {
+	await sh(`git remote set-url origin "${join(base, 'nowhere')}"`, app);
+
+	const failed = await updateState({ fresh: true });
+
+	expect(failed.fetchFailed).toContain('nowhere');
+	expect((await updateState()).fetchFailed).toBe(failed.fetchFailed);
+
+	await sh(`git remote set-url origin "${origin}"`, app);
+	expect((await updateState({ fresh: true })).fetchFailed).toBeNull();
+});

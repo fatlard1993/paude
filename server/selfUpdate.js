@@ -19,6 +19,8 @@ const SERVICE_FILES = {
 
 let setup;
 let fetchedAt = 0;
+// What git said when the last fetch failed, kept until one gets through
+let fetchFailed = null;
 
 export const initSelfUpdate = ({ app = process.cwd(), data, projects, port, home = os.homedir() }) => {
 	setup = {
@@ -29,22 +31,45 @@ export const initSelfUpdate = ({ app = process.cwd(), data, projects, port, home
 		service: SERVICE_FILES[process.platform] && join(home, SERVICE_FILES[process.platform]),
 	};
 	fetchedAt = 0;
+	fetchFailed = null;
 };
 
 const logFile = () => join(setup.data, 'update.log');
 const pidFile = () => join(setup.data, 'update.pid');
 
-const git = async (args, { timeout = GIT_TIMEOUT_MS } = {}) => {
+const run = async (args, timeout = GIT_TIMEOUT_MS) => {
 	const child = Bun.spawn(['git', ...args], {
 		cwd: setup.app,
 		env: { ...gitEnvironment(), GIT_TERMINAL_PROMPT: '0' },
 		stdout: 'pipe',
-		stderr: 'ignore',
+		stderr: 'pipe',
 		timeout,
 	});
-	const out = await new Response(child.stdout).text();
+	const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
 
-	return (await child.exited) === 0 ? out.trim() : null;
+	return { ok: (await child.exited) === 0, out: out.trim(), err: err.trim() };
+};
+
+const git = async args => {
+	const { ok, out } = await run(args);
+
+	return ok ? out : null;
+};
+
+// Its remote asked what's new: null when that worked, or why it didn't, as git put it
+const fetchRemote = async () => {
+	const { ok, err } = await run(['fetch', '--quiet']);
+
+	if (ok) return null;
+
+	return (
+		err
+			.split('\n')
+			.find(line => line.startsWith('fatal:'))
+			?.replace(/^fatal: /, '') ||
+		err ||
+		'git fetch failed'
+	);
 };
 
 const alive = pid => {
@@ -98,7 +123,7 @@ export const updateState = async ({ fresh = false } = {}) => {
 
 	if (fresh || Date.now() - fetchedAt > FETCH_EVERY_MS) {
 		fetchedAt = Date.now();
-		await git(['fetch', '--quiet']);
+		fetchFailed = await fetchRemote();
 	}
 
 	const [head, upstream] = await Promise.all([git(['rev-parse', 'HEAD']), git(['rev-parse', '@{u}'])]);
@@ -114,7 +139,7 @@ export const updateState = async ({ fresh = false } = {}) => {
 		: [];
 	const behind = upstream ? Number(await git(['rev-list', '--count', 'HEAD..@{u}'])) : 0;
 
-	return { kind, running, last, head: head?.slice(0, 7) ?? null, behind, incoming };
+	return { kind, running, last, head: head?.slice(0, 7) ?? null, behind, incoming, fetchFailed };
 };
 
 export class UpdateError extends Error {}

@@ -52,6 +52,14 @@ export const updatePanel = ({ appendTo, place, addClass = [] }) => {
 			log(state.last.log);
 		}
 
+		if (state.fetchFailed) {
+			say(`Couldn't ask its remote what's new${state.head ? `, at ${state.head}` : ''}:`, 'error');
+			log(state.fetchFailed);
+			elem.append(button('Check again', () => refresh({ fresh: true }), { icon: 'rotate' }));
+
+			return;
+		}
+
 		if (!state.behind) {
 			say(`Up to date${state.head ? `, at ${state.head}` : ''}.`);
 			elem.append(button('Check again', () => refresh({ fresh: true }), { icon: 'rotate' }));

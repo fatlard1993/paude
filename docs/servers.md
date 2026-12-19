@@ -23,7 +23,7 @@ Elsewhere, run it yourself:
 ## Updating
 
 - **The installer:** running it again updates it.
-- **The universe:** **Update** on its reactor (**u**), for this paude or any other you're logged into. It lists the commits it would pull, runs the installer there, and says how it went once that paude is back.
+- **The universe:** **Update** on its reactor (**u**), for this paude or any other you're logged into. It lists the commits it would pull, runs the installer there, and says how it went once that paude is back. When it can't reach its remote to see what's new (no network, a full disk), it says so with git's reason, rather than calling itself up to date; `paude update` names it and exits nonzero.
 - **A terminal:** `paude update` does the same for this machine's paude and every server you're logged into at once, or only those named (`paude update vps htpc`, by a login's name, the name a paude goes by, or its address).
 
 ## Options
