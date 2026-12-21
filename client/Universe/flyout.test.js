@@ -16,7 +16,7 @@ import {
 	tankGauges,
 } from './flyout';
 
-test("a session's card says how much of its context is used and how much is left, as Claude's status line counts it", () => {
+test("a session's card says how much of its context is left, as Claude's status line counts it", () => {
 	const session = {
 		key: 'here/a',
 		id: 'a',
@@ -29,7 +29,7 @@ test("a session's card says how much of its context is used and how much is left
 	const { instruments } = flyoutOf({ kind: 'worker', worker: { session } }, ship);
 	const gauge = instruments.find(part => part && part.key === 'context');
 
-	expect(gauge.words).toBe('39% used, 61% left of 1M');
+	expect(gauge.words).toBe('61% left of 1M');
 	expect(gauge.fill).toBe(0.385176);
 	expect(gauge.tone).toBe('');
 });
@@ -124,9 +124,9 @@ test("a project's rack lists what each of its sessions runs under its name, or j
 		ship,
 	);
 
-	expect(one.title).toBe('What Build runs');
+	expect(one.title).toBe('Build: processes');
 	expect(one.rows.filter(Boolean).map(([key]) => key)).toEqual(['vite']);
-	expect(many.title).toBe("What paude's sessions run");
+	expect(many.title).toBe('paude: processes');
 	expect(many.rows.filter(Boolean).map(([key, value]) => (key === 'session' ? value : key))).toEqual([
 		'Build',
 		'vite',
@@ -278,7 +278,7 @@ test("what a project's made of: a segment per folder as wide as its share of the
 	expect(made.stack[0].color).toBe(made.stack[1].color);
 	expect(made.stack[0].color).not.toBe(made.stack[2].color);
 	expect(made.stack[4].label).toBe('the rest: 5 files, data');
-	expect(made.words).toBe('client, server, docs and 1 more');
+	expect(made.words).toBe('client 60% · server 20% · docs 10% and 1 more');
 });
 
 test("a terminal's card shows the prompt it answered, the end of its reply without markdown's marks, and what it's at", () => {
@@ -494,14 +494,6 @@ test("a kept-going session whose reply its keeper is reading says so, not that i
 	expect(doing({ status: 'working', tool: null, reading: { kind: 'going', ago: 0 } })).toBe('thinking');
 });
 
-test("an unmeasured tank says what's been burned and how fast, and why it isn't known as a hover", () => {
-	const [gauge] = tankGauges({ level: null, burned: 1_200_000, rate: 4000, engines: [] });
-
-	expect(gauge.tone).toBe('unknown');
-	expect(gauge.words).toBe('1.2M burned in 5h · 4k a minute');
-	expect(gauge.about).toMatch(/measured the first time a usage limit is hit/);
-});
-
 test('a room says what it holds now, with what it is for under its name', () => {
 	const ship = {
 		looking: 'all',
@@ -525,4 +517,38 @@ test('a room says what it holds now, with what it is for under its name', () => 
 		['now', 'a push leaving'],
 		['for review', 'a #7'],
 	]);
+});
+
+test("a session's card names its machine only on a ship with more than one", () => {
+	const session = { title: 'T', project: 'app', engine: { name: 'laptop' }, status: 'ready' };
+	const card = engines =>
+		flyoutOf(
+			{ kind: 'worker', worker: { session } },
+			{ engines, checkoutOf: () => null, walkers: new Map(), projectHues: new Map(), time: 0 },
+		);
+
+	expect(card([{}]).subtitle).toBe('app');
+	expect(card([{}, {}]).subtitle).toBe('app on laptop');
+});
+
+test("an unmeasured tank says what's been burned and how fast, and why it isn't known as a hover", () => {
+	const [gauge] = tankGauges({ level: null, burned: 1_200_000, rate: 4000, engines: [] });
+
+	expect(gauge.tone).toBe('unknown');
+	expect(gauge.words).toBe('1.2M burned in 5h · 4k a minute');
+	expect(gauge.about).toMatch(/measured the first time a usage limit is hit/);
+});
+
+test("a project's age is told in days once it's past two of them", () => {
+	const bay = since =>
+		flyoutOf(
+			{ kind: 'bay', bay: { name: 'p', sessions: [], engines: [], character: { since, commits: 3 } } },
+			{
+				cargo: [],
+				workers: new Map(),
+			},
+		);
+
+	expect(bay(Date.now() - 10 * 86_400_000).subtitle).toBe('3 commits in 10 days');
+	expect(bay(Date.now() - 3 * 3_600_000).subtitle).toBe('3 commits in 3h 0m');
 });

@@ -172,6 +172,10 @@ export const Stage = styled(
 			white-space: nowrap;
 		}
 
+		:is(.tip, .focus-card) .readout.zero {
+			opacity: 0.45;
+		}
+
 		:is(.tip, .focus-card) .readout.busy .value {
 			color: ${colors.light(colors.teal)};
 			text-shadow: 0 0 8px ${colors.alpha(colors.teal, 0.6)};

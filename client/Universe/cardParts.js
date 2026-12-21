@@ -183,7 +183,7 @@ const readouts = parts => {
 	const strip = element('div', 'readouts');
 
 	for (const { key, value, tone, about } of parts) {
-		const each = element('div', `readout${tone && value ? ` ${tone}` : ''}`);
+		const each = element('div', `readout${tone && value ? ` ${tone}` : ''}${value === 0 ? ' zero' : ''}`);
 
 		each.append(element('span', 'value', String(value)), element('span', 'key', key));
 		if (about) each.title = about;

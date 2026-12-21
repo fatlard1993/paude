@@ -219,8 +219,8 @@ const contextGauge = context => {
 		fill: context.fill,
 		line: CONTEXT_LINE,
 		tone: context.fill >= CONTEXT_LINE ? 'warn' : '',
-		// Used and left both, so it reads alongside Claude's own status line, which counts what's left
-		words: `${used}% used, ${100 - used}% left of ${tokenCount(context.window)}${context.fill >= CONTEXT_LINE ? ', getting full' : ''}`,
+		// What's left, as Claude's own status line counts it
+		words: `${100 - used}% left of ${tokenCount(context.window)}${context.fill >= CONTEXT_LINE ? ', getting full' : ''}`,
 	};
 };
 
@@ -242,11 +242,16 @@ export const statusLight = session =>
 const lasted = age => {
 	const minutes = Math.round(age / 60_000);
 
-	return minutes < 60 ? plural(minutes, 'minute') : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+	const hours = Math.floor(minutes / 60);
+
+	if (minutes < 60) return plural(minutes, 'minute');
+
+	return hours < 48 ? `${hours}h ${minutes % 60}m` : plural(Math.floor(hours / 24), 'day');
 };
 
 // Which project a checkout is of, and on which paude
-const whereCheckout = checkout => [checkout.project, checkout.engineName].filter(Boolean).join(' on ');
+const whereCheckout = (checkout, ship) =>
+	[checkout.project, (ship?.engines?.length ?? 0) > 1 && checkout.engineName].filter(Boolean).join(' on ');
 
 export const whereWorking = checkout =>
 	`${checkout.branch ?? 'no branch'}${checkout.trunk ? ' (the trunk)' : ''}${checkout.worktree ? `, a worktree at ${checkout.root}` : ''}`;
@@ -370,10 +375,11 @@ export const madeOf = folders => {
 			share: files / total,
 			color: LANGUAGE_COLORS[language] ?? null,
 		})),
+		// Left to right as the bar has them, each with its share, so each name finds its segment
 		words: `${named
 			.slice(0, NAMED_FOLDERS)
-			.map(({ name }) => name)
-			.join(', ')}${named.length > NAMED_FOLDERS ? ` and ${named.length - NAMED_FOLDERS} more` : ''}`,
+			.map(({ name, files }) => `${name} ${Math.round((files / total) * 100)}%`)
+			.join(' · ')}${named.length > NAMED_FOLDERS ? ` and ${named.length - NAMED_FOLDERS} more` : ''}`,
 	};
 };
 
@@ -452,6 +458,10 @@ export const latestSaid = (sessions, name) =>
 // Someone aboard by the name they go by
 const personNamed = (ship, name) => [...(ship?.people?.values() ?? [])].find(person => person.name === name);
 
+// A session's project, and its machine when the ship has more than one
+const whereSession = (session, ship) =>
+	[session.project, (ship.engines?.length ?? 0) > 1 && session.engine?.name].filter(Boolean).join(' on ');
+
 const lookHint = (ship, at) => (ship.looking === at ? 'Press to see everything' : 'Press to look closer');
 
 const ROOM_FLYOUT = (target, ship) => {
@@ -495,7 +505,7 @@ const FLYOUTS = {
 			hue: ship.projectHues?.get(session.project),
 			titleHue: session.hue,
 			title: session.title || session.project || 'A new session',
-			subtitle: [session.project, session.engine.name].filter(Boolean).join(' on '),
+			subtitle: whereSession(session, ship),
 			light: statusLight(session),
 			portrait: session,
 			instruments: [
@@ -518,14 +528,16 @@ const FLYOUTS = {
 				MODES[session.mode] && ['mode', MODES[session.mode]],
 				context?.model && ['model', context.model],
 				session.status === 'working' && session.turnAge && ['this turn', lasted(session.turnAge)],
-				session.age && ['running', lasted(session.age)],
+				session.age && ['aboard for', lasted(session.age)],
 				checkout && ['branch', whereWorking(checkout)],
 				checkout && ['changes', cargoWords(checkout)],
 				session.assets && ['made', plural(session.assets, 'file')],
-				watchers.length && ['terminal open', watchers.join(', ')],
+				watchers.length && ['watched by', watchers.join(', ')],
 				session.watching === false && ['watch', 'off: it leaves the ship when it stops'],
-				// Kept warm, its gauge says so
-				!session.warmth && LIFETIMES[session.lifetime] && ['lasts', LIFETIMES[session.lifetime].label.toLowerCase()],
+				// Kept warm, its gauge says so; ordinary goes without saying
+				!session.warmth &&
+					session.lifetime !== 'ordinary' &&
+					LIFETIMES[session.lifetime] && ['lasts', LIFETIMES[session.lifetime].label.toLowerCase()],
 			],
 			hint: live(session)
 				? 'Press for its card, its screen for its terminal · right-click or hold for orders'
@@ -539,7 +551,7 @@ const FLYOUTS = {
 			title: session.title || session.project || 'A new session',
 			hue: ship.projectHues?.get(session.project),
 			titleHue: session.hue,
-			subtitle: [session.project, session.engine?.name].filter(Boolean).join(' on '),
+			subtitle: whereSession(session, ship),
 			light: statusLight(session),
 			screen: screenOf(session),
 			rows: [!live(session) && ['screen', 'not running here']],
@@ -585,7 +597,7 @@ const FLYOUTS = {
 		const named = ({ title }) => title || project;
 
 		return {
-			title: several ? `What ${project}'s sessions run` : `What ${named(workers[0].session)} runs`,
+			title: `${several ? project : named(workers[0].session)}: processes`,
 			rows: workers.flatMap(({ session }) => [
 				several && ['session', named(session)],
 				...(session.processes ?? []).map(({ command, cpuSeconds, memoryBytes }) => [
@@ -604,7 +616,7 @@ const FLYOUTS = {
 		return {
 			title: `#${pullRequest.number} ${pullRequest.title}`,
 			hue: ship.projectHues?.get(target.checkout.project),
-			subtitle: whereCheckout(target.checkout),
+			subtitle: whereCheckout(target.checkout, ship),
 			instruments: [
 				{
 					key: 'checks',
@@ -723,7 +735,7 @@ const FLYOUTS = {
 			title: commit.subject,
 			hue: ship.projectHues?.get(checkout.project),
 			rows: [
-				['project', whereCheckout(checkout)],
+				['project', whereCheckout(checkout, ship)],
 				['commit', commit.short],
 				['branch', whereWorking(checkout)],
 			],
@@ -751,7 +763,7 @@ const FLYOUTS = {
 			title: name,
 			subtitle: role,
 			...(isHue(hue) && { sprite: { name: 'suit', colors: suitColors(hue) } }),
-			readouts: [{ key: 'terminals open', value: keys.length, tone: 'busy' }],
+			readouts: [{ key: keys.length === 1 ? 'terminal open' : 'terminals open', value: keys.length, tone: 'busy' }],
 			crew: sessions.map(session => ({
 				session,
 				light: statusLight(session),
@@ -766,9 +778,9 @@ const FLYOUTS = {
 
 		return {
 			title: 'Airlock',
-			subtitle: 'inviting someone into one session, and seeing them off',
-			readouts: [{ key: 'invited aboard', value: guests.length, tone: 'busy' }],
-			rows: [guests.length && ['aboard', guests.join(', ')]],
+			subtitle: 'invites into one session each',
+			readouts: [{ key: guests.length === 1 ? 'guest' : 'guests', value: guests.length, tone: 'busy' }],
+			rows: [guests.length && ['who', guests.join(', ')]],
 			hint: 'Press to make or revoke invites',
 		};
 	},
@@ -789,7 +801,7 @@ const FLYOUTS = {
 			instruments: fuelGauges(ship.tanks ?? []),
 			rows: [
 				['aboard', people.join(', ') || 'nobody'],
-				['terminals open', String(ship.screens.length)],
+				ship.screens.length && ['open here', plural(ship.screens.length, 'terminal')],
 			],
 			hint: lookHint(ship, BRIDGE),
 		};
@@ -817,7 +829,7 @@ const FLYOUTS = {
 				hue: ship.projectHues?.get(session.project) ?? null,
 			})),
 			rows: [!target.room.sessions.length && ['now', 'nobody resting']],
-			hint: `${lookHint(ship, LOUNGE)} · each wakes, or goes, from its orders`,
+			hint: lookHint(ship, LOUNGE),
 		};
 	},
 	system: ({ system, room }, ship) => {
@@ -871,7 +883,7 @@ const FLYOUTS = {
 			subtitle: [
 				language && `written in ${LANGUAGE_NAMES[language] ?? language}`,
 				files && plural(files, 'file'),
-				since && `since ${new Date(since).toLocaleDateString()}, ${plural(commits, 'commit')}`,
+				since && `${plural(commits, 'commit')} in ${lasted(Date.now() - since)}`,
 			]
 				.filter(Boolean)
 				.join(' · '),
