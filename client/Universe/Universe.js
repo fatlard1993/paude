@@ -2733,7 +2733,8 @@ export default class Universe extends View {
 			.map(
 				({ level, plan, unknown, engines }) =>
 					(unknown && `${engines.map(({ name }) => name).join('/')} ?`) ||
-					(level === null ? `${plan ?? 'fuel'} ?` : `${Math.round(level * 100)}%`),
+					(level !== null && `${Math.round(level * 100)}%`) ||
+					(plan ? `${plan} ?` : '?'),
 			)
 			.join(' · ');
 	}
