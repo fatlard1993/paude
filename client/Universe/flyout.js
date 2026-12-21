@@ -378,6 +378,9 @@ const verdictWords = sessions => {
 	);
 };
 
+// Someone aboard by the name they go by
+const personNamed = (ship, name) => [...(ship?.people?.values() ?? [])].find(person => person.name === name);
+
 const lookHint = (ship, at) => (ship.looking === at ? 'Press to see everything' : 'Press to look closer');
 
 const ROOM_FLYOUT = (target, ship) => ({
@@ -403,8 +406,9 @@ const FLYOUTS = {
 	}),
 	transporter: (target, ship) => ({
 		title: 'Transporter',
-		rows: ship.fleet.map(other => [other.name, shipWords(other)]),
-		hint: 'Hears from the other ships; pick one, then beam over to it',
+		subtitle: 'hears from the other ships',
+		fleet: ship.fleet.map(other => ({ ...other, about: shipWords(other) })),
+		hint: 'Pick a ship, then beam over to it',
 	}),
 
 	worker: (target, ship) => {
@@ -560,16 +564,19 @@ const FLYOUTS = {
 			hint: "paude's own helpers, on your Claude login: they draw on the same fuel",
 		};
 	},
-	talk: ({ session }) => {
-		return {
-			title: `Said in ${session.title || session.project}`,
-			rows: (session.talk?.lately ?? []).map(({ author, text, fromClaude, toClaude }) => [
-				fromClaude ? 'Claude' : author,
-				`${text}${toClaude ? ' (to Claude)' : ''}`,
-			]),
-			hint: 'Press for the chat',
-		};
-	},
+	talk: ({ session }, ship) => ({
+		title: `Said in ${session.title || session.project}`,
+		subtitle: session.talk?.open ? plural(session.talk.open, 'open comment') : undefined,
+		chat: (session.talk?.lately ?? []).map(({ author, text, fromClaude, toClaude }) => ({
+			who: fromClaude ? 'Claude' : author,
+			text,
+			fromClaude: Boolean(fromClaude),
+			toClaude: Boolean(toClaude),
+			hue: fromClaude ? null : (personNamed(ship, author)?.hue ?? null),
+		})),
+		hint: 'Press for the chat',
+	}),
+
 	journey: ({ journey }) => ({
 		title: 'Delivered',
 		subtitle: `${journey.lately} further in the last hour`,

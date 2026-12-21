@@ -1321,7 +1321,16 @@ test('the transporter is a room to press: looked at, its own flyout naming the o
 	const flyout = flyoutOf({ kind: 'transporter', room }, made);
 
 	expect(flyout.title).toBe('Transporter');
-	expect(flyout.rows.map(([name]) => name)).toEqual(['vps']);
+	expect(flyout.fleet).toEqual([
+		expect.objectContaining({
+			key: 'account:b',
+			name: 'vps',
+			needs: 0,
+			news: 1,
+			working: 0,
+			about: expect.any(String),
+		}),
+	]);
 });
 
 test("through the transporter: onto its pad and away from one ship, in on the other's pad and off to their place", async () => {

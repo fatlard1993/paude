@@ -337,6 +337,113 @@ export const Stage = styled(
 			height: 3px;
 		}
 
+		/* What was said lately: a line each, its writer's name in their color */
+		.chat {
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+			margin: 0 0 ${space.xs};
+		}
+
+		.chat .said {
+			padding: 2px 6px;
+			border-left: 2px solid ${colors.alpha(colors.white, 0.15)};
+			background: ${colors.alpha(colors.white, 0.04)};
+			overflow-wrap: anywhere;
+		}
+
+		.chat .said.claude {
+			border-left-color: ${colors.light(colors.teal)};
+			background: ${colors.alpha(colors.teal, 0.08)};
+		}
+
+		.chat .who {
+			margin-right: 6px;
+			font-weight: bold;
+		}
+
+		.chat .to {
+			margin-right: 6px;
+			padding: 0 4px;
+			border: 1px solid ${colors.alpha(colors.light(colors.teal), 0.4)};
+			color: ${colors.light(colors.teal)};
+			font-size: 0.8em;
+		}
+
+		/* The other ships: each a row with its color, its name and what's lit there */
+		.fleet {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			margin: 0 0 ${space.xs};
+		}
+
+		.fleet .ship {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			padding: 3px 6px;
+			border: 1px solid transparent;
+			background: ${colors.alpha(colors.white, 0.04)};
+		}
+
+		.fleet .ship.pressable {
+			cursor: pointer;
+		}
+
+		.fleet .ship.pressable:hover,
+		.fleet .ship.pressable:focus-visible {
+			border-color: ${colors.alpha(colors.light(colors.teal), 0.5)};
+		}
+
+		.fleet .ship.chosen {
+			border-color: ${colors.light(colors.teal)};
+			background: ${colors.alpha(colors.teal, 0.12)};
+		}
+
+		.fleet .swatch {
+			flex: none;
+			width: 10px;
+			height: 10px;
+		}
+
+		.fleet .name {
+			flex: 1;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.fleet .counts {
+			display: flex;
+			gap: 3px;
+		}
+
+		.fleet .count {
+			min-width: 1.4em;
+			padding: 0 4px;
+			text-align: center;
+			color: ${colors.black};
+		}
+
+		.fleet .count.warn {
+			background: ${colors.light(colors.warning)};
+		}
+
+		.fleet .count.news {
+			background: ${colors.light(colors.blue)};
+		}
+
+		.fleet .count.busy {
+			background: ${colors.light(colors.teal)};
+		}
+
+		.fleet .quiet {
+			color: ${colors.muted};
+			font-size: 0.85em;
+		}
+
 		.stack {
 			display: flex;
 			gap: 1px;

@@ -1,6 +1,7 @@
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 
 import { element } from '../dom';
+import { ink, isHue } from '../../shared/hues';
 import { drawSprite, spriteSize } from './art';
 import { greyLook } from './scene';
 
@@ -188,6 +189,19 @@ const readouts = parts => {
 	return strip;
 };
 
+// Pressed with the pointer, or from the keyboard as a button is
+const pressable = (node, run) => {
+	node.classList.add('pressable');
+	node.tabIndex = 0;
+	node.setAttribute('role', 'button');
+	node.addEventListener('click', run);
+	node.addEventListener('keydown', event => {
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		event.preventDefault();
+		run();
+	});
+};
+
 // The crew's portraits are drawn smaller than a card's own
 const CREW_SCALE = 2;
 
@@ -200,21 +214,63 @@ const crew = members => {
 
 		member.title = `${session.title || session.project || 'A new session'}: ${STATUS_WORDS[light] ?? light}`;
 		member.append(portrait(session, light, CREW_SCALE), statusLight(light));
-		if (run) {
-			member.classList.add('pressable');
-			member.tabIndex = 0;
-			member.setAttribute('role', 'button');
-			member.addEventListener('click', run);
-			member.addEventListener('keydown', event => {
-				if (event.key !== 'Enter' && event.key !== ' ') return;
-				event.preventDefault();
-				run();
-			});
-		}
+		if (run) pressable(member, run);
 		row.append(member);
 	}
 
 	return row;
+};
+
+const colorOf = hue => (isHue(hue) ? ink(hue, 60, 68) : '');
+
+// What was said lately, each line under its writer's name in their color, Claude's set apart, one to Claude marked
+const chat = lines => {
+	const log = element('div', 'chat');
+
+	for (const { who, text, fromClaude, toClaude, hue } of lines) {
+		const line = element('div', `said${fromClaude ? ' claude' : ''}`);
+		const name = element('span', 'who', who);
+
+		name.style.color = colorOf(hue);
+		line.append(name);
+		if (toClaude) line.append(element('span', 'to', 'to Claude'));
+		line.append(element('span', 'text', text));
+		log.append(line);
+	}
+
+	return log;
+};
+
+// The other ships, each in its color, with what needs you there, what's new and what's at work lit; in a card, each
+// pressed to pick it
+const fleet = ships => {
+	const list = element('div', 'fleet');
+
+	for (const { name, hue, needs, news, working, about, chosen, run } of ships) {
+		const ship = element('div', `ship${chosen ? ' chosen' : ''}`);
+		const swatch = element('span', 'swatch');
+		const counts = element('span', 'counts');
+
+		swatch.style.background = colorOf(hue) || 'currentColor';
+		for (const [count, tone, word] of [
+			[needs, 'warn', 'need you'],
+			[news, 'news', 'new'],
+			[working, 'busy', 'working'],
+		])
+			if (count) {
+				const badge = element('span', `count ${tone}`, String(count));
+
+				badge.title = `${count} ${word}`;
+				counts.append(badge);
+			}
+		if (!counts.childElementCount) counts.append(element('span', 'quiet', 'quiet'));
+		ship.title = about ?? '';
+		ship.append(swatch, element('span', 'name', `${chosen ? '✓ ' : ''}${name}'s ship`), counts);
+		if (run) pressable(ship, run);
+		list.append(ship);
+	}
+
+	return list;
 };
 
 // A bar cut into a segment for each part, as wide as its share, in its color
@@ -253,7 +309,16 @@ const screen = ({ prompt, lines, earlier, at, now }) => {
 };
 
 // What goes between a card's head and its rows, those parts it has: its readouts, its crew, its screen, its instruments
-export const readings = ({ readouts: numbers = [], crew: members = [], screen: shown, instruments: parts = [] }) => [
+export const readings = ({
+	readouts: numbers = [],
+	crew: members = [],
+	screen: shown,
+	chat: lines = [],
+	fleet: ships = [],
+	instruments: parts = [],
+}) => [
+	...(lines.length ? [chat(lines)] : []),
+	...(ships.length ? [fleet(ships)] : []),
 	...(numbers.length ? [readouts(numbers)] : []),
 	...(members.length ? [crew(members)] : []),
 	...(shown ? [screen(shown)] : []),
@@ -269,10 +334,14 @@ export const paintedParts = ({
 	readouts: numbers,
 	crew: members = [],
 	screen: shown,
+	chat: lines,
+	fleet: ships = [],
 	instruments: parts = [],
 }) => [
 	subtitle,
 	sprite,
+	lines,
+	ships.map(({ key, needs, news, working, chosen }) => [key, needs, news, working, chosen]),
 	numbers,
 	members.map(({ session: member, light: state }) => [member.key, state, greyLook(member).head]),
 	shown,

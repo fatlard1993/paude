@@ -2518,22 +2518,24 @@ export default class Universe extends View {
 			};
 		}
 
+		const flyout = flyoutOf({ kind, room }, aboard);
+
 		return {
-			...flyoutOf({ kind, room }, aboard),
+			...flyout,
+			// Picked, then confirmed: a slip of the hand doesn't beam anyone away
+			...(kind === 'transporter' && {
+				fleet: flyout.fleet.map(ship => ({
+					...ship,
+					chosen: ship.key === this.chosenShip,
+					run: () => {
+						this.chosenShip = ship.key;
+						this.focusPainted = null;
+						this.paintFocus();
+					},
+				})),
+			}),
 			items:
-				(kind === 'transporter' &&
-					aboard.fleet.map(ship => ({
-						label: `${ship.key === this.chosenShip ? '✓ ' : ''}${ship.name}'s ship`,
-						detail: shipWords(ship),
-						tone: (ship.key === this.chosenShip && 'busy') || (ship.needs && 'warn') || '',
-						// Picked, then confirmed: a slip of the hand doesn't beam anyone away
-						run: () => {
-							this.chosenShip = ship.key;
-							this.focusPainted = null;
-							this.paintFocus();
-						},
-					}))) ||
-				(kind === 'hold'
+				kind === 'hold'
 					? aboard.cargo.map(checkout => ({
 							label: `${checkout.path ? `${checkout.project}/${checkout.path}` : checkout.project}: ${checkout.branch ?? 'no branch'}`,
 							detail: [cargoWords(checkout), checkout.remote && `on ${checkout.engineName}`]
@@ -2549,7 +2551,7 @@ export default class Universe extends View {
 								else if (!checkout.remote) window.location.hash = `#/projects/${encodeURIComponent(checkout.project)}`;
 							},
 						}))
-					: []),
+					: [],
 			commands:
 				(kind === 'materializer' && this.placeCommands('new')) || (kind === 'transporter' && this.beamCommands()) || [],
 		};

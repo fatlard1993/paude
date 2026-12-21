@@ -377,3 +377,26 @@ test('the resting sessions in the lounge stand in its crew, each lit as it is', 
 	expect(empty.readouts).toEqual([]);
 	expect(empty.rows).toEqual([['now', 'nobody resting']]);
 });
+
+test("the chat's card names each line's writer in their color, Claude's set apart, and counts the open comments", () => {
+	const ship = { people: new Map([['sam', { name: 'sam', hue: 200, sessions: [] }]]) };
+	const session = {
+		id: 's',
+		title: 'trail-notes',
+		talk: {
+			open: 2,
+			lately: [
+				{ author: 'sam', text: 'can it say km?', toClaude: true, ago: 60_000 },
+				{ author: 'Claude', text: 'It can now.', fromClaude: true, ago: 30_000 },
+			],
+		},
+	};
+
+	const card = flyoutOf({ kind: 'talk', session }, ship);
+
+	expect(card.subtitle).toBe('2 open comments');
+	expect(card.chat).toEqual([
+		{ who: 'sam', text: 'can it say km?', fromClaude: false, toClaude: true, hue: 200 },
+		{ who: 'Claude', text: 'It can now.', fromClaude: true, toClaude: false, hue: null },
+	]);
+});
