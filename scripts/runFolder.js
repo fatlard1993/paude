@@ -89,10 +89,9 @@ export const startRun = () => {
 	]);
 
 	const dir = mkdtempSync(path.join(ROOT, `${PREFIX}${process.pid}-`));
-	const { TMPDIR: _, ...environment } = process.env;
 
 	watcher = Bun.spawn([process.execPath, import.meta.path, dir], {
-		env: environment,
+		env: { ...process.env, TMPDIR: ROOT },
 		stdin: 'pipe',
 		stdout: 'ignore',
 		stderr: 'ignore',
