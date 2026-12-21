@@ -84,7 +84,7 @@ Stopped sessions walk to the lounge to watch TV with a beer, the empties piling 
 
 What the work makes leaves its module. A reply flies forward to the bridge, a changed file rides to the hold, and each deck's QA bench lights by whether what changed was tested since. The bridge keeps a log of how far the ship has come, everything delivered added up, and space streams past faster the more was delivered in the last hour.
 
-Along the top, the ship's health reads at a glance: fuel, at work, needing you, failing tests, to push, delivered. **Projects** lists every project, the untouched ones too, to start a session in; another paude's is started there from here. What needs you is listed at the top and marked at any zoom, and a reply opens right there to read and answer.
+The ship itself is its health at a glance: each terminal shows on its screen whether its session is at work, waiting for you or has news, the tanks show the fuel, and the hold carries a pod for every repository with work not yet pushed. The bridge's card counts the same in big numbers. **Projects** lists every project, the untouched ones too, to start a session in; another paude's is started there from here. What needs you is listed at the top and marked at any zoom, and a reply opens right there to read and answer.
 
 ## Your ship's color
 
