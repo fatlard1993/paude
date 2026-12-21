@@ -1,6 +1,6 @@
 import { Elem, Notify, SectionLabel, View, styled, theme } from '@vanilla-bean/components';
 
-import { tintsOf } from '../shared/hues';
+import { huesApart, tintsOf } from '../shared/hues';
 import { byWatchedThenRecent } from '../shared/projects';
 import mergedPages from '../shared/mergedPages';
 import { matchesFilter } from '../shared/sessionSearch';
@@ -361,9 +361,12 @@ export default class Home extends View {
 
 	// Every project here and on the other servers, the watched first, then the most recently busy
 	projectList() {
+		// Spaced apart as the universe spaces them, so a project is the same color on home and aboard
+		const hues = huesApart([...this.projects, ...this.remoteProjects]);
+
 		return [...this.projects, ...this.remoteProjects].sort(byWatchedThenRecent).map(project => ({
 			...project,
-			accent: tintsOf(project.tone ?? project.hue)?.accent,
+			accent: tintsOf(hues.get(project.name) ?? project.tone ?? project.hue)?.accent,
 			icon: project.icon && `${remoteBase(project.remote?.url)}${project.icon}`,
 			server: project.remote?.name ?? (this.otherServers ? hereName() : undefined),
 			serverHue: hueOf(project.remote?.name ?? hereName()),

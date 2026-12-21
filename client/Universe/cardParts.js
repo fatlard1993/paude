@@ -76,13 +76,16 @@ export const plate = ({ title, subtitle, light, portrait: session, sprite, icon 
 	const words = element('div', 'words');
 	const line = element('div', 'name');
 
+	const under = subtitle ? element('div', 'subtitle', subtitle) : null;
+
 	if (session) head.append(portrait(session, light));
 	else if (sprite) head.append(spritePortrait(sprite));
-	if (icon) title.prepend(icon);
+	// A face is the card's own; the project it works in goes with the line that names it
+	if (icon) (under && (session || sprite) ? under : title).prepend(icon);
 	if (light) line.append(statusLight(light));
 	line.append(title);
 	words.append(line);
-	if (subtitle) words.append(element('div', 'subtitle', subtitle));
+	if (under) words.append(under);
 	head.append(words);
 
 	return head;
@@ -209,10 +212,11 @@ const CREW_SCALE = 2;
 const crew = members => {
 	const row = element('div', 'crew');
 
-	for (const { session, light, run } of members) {
+	for (const { session, light, run, hue } of members) {
 		const member = element('span', 'member');
 
-		member.title = `${session.title || session.project || 'A new session'}: ${STATUS_WORDS[light] ?? light}`;
+		member.title = `${session.title || session.project || 'A new session'}${hue === undefined ? '' : ` in ${session.project}`}: ${STATUS_WORDS[light] ?? light}`;
+		if (isHue(hue)) member.style.setProperty('--project', ink(hue, 60, 60));
 		member.append(portrait(session, light, CREW_SCALE), statusLight(light));
 		if (run) pressable(member, run);
 		row.append(member);
@@ -337,13 +341,15 @@ export const paintedParts = ({
 	chat: lines,
 	fleet: ships = [],
 	instruments: parts = [],
+	projectIcon,
 }) => [
 	subtitle,
+	projectIcon,
 	sprite,
 	lines,
 	ships.map(({ key, needs, news, working, chosen }) => [key, needs, news, working, chosen]),
 	numbers,
-	members.map(({ session: member, light: state }) => [member.key, state, greyLook(member).head]),
+	members.map(({ session: member, light: state, hue }) => [member.key, state, greyLook(member).head, hue]),
 	shown,
 	light,
 	session && [greyLook(session), session.status],

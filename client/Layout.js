@@ -7,6 +7,7 @@ import { LIFETIMES, clockTime } from '../shared/lifetimes';
 import { AskingCard, showAsking, showLimit } from './Asking';
 import { element } from './dom';
 import { contextMenu, openMenu } from './menu';
+import { markProject } from './projectLooks';
 import { hueOf } from './servers';
 
 // Each page's scrolling part: its parts down a centered column
@@ -216,6 +217,7 @@ export const LinkCard = ({
 	marks = [],
 	meta = [],
 	project,
+	projectHere = false,
 	server,
 	live,
 	busy,
@@ -261,7 +263,9 @@ export const LinkCard = ({
 	}
 
 	if (project) {
-		new Elem({ tag: 'span', appendTo: metaLine, addClass: 'project', textContent: project });
+		const label = new Elem({ tag: 'span', appendTo: metaLine, addClass: 'project', textContent: project });
+
+		if (projectHere) markProject(label.elem, project);
 		if (meta.length) metaLine.elem.append(' · ');
 	}
 
@@ -354,6 +358,7 @@ export const sessionCard = (session, { showProject = true, appendTo, menu, serve
 			title: session.title,
 			marks: lifetimeMarks(session),
 			project: showProject ? session.project : null,
+			projectHere: !session.remote,
 			server,
 			meta: [
 				when ?? relativeTime(session.lastModified ?? session.activeAt),

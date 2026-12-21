@@ -7,6 +7,7 @@ import { element } from './dom';
 import favicon from './favicon.svg';
 import { serverName } from './identity';
 import { contextMenu, openMenu } from './menu';
+import { markProject } from './projectLooks';
 import { hueOf, onServersChange } from './servers';
 import { onWaitingChange, watchedSessions } from './waiting';
 
@@ -297,6 +298,7 @@ export const breadcrumbs = ({ appendTo, trail = [], current, project, sessionId,
 	};
 	const setProject = (name, crumb) => {
 		inProject = name;
+		markProject(crumb, name);
 		if (!projectBadge || projectBadge.after !== crumb) {
 			projectBadge?.button.remove();
 			projectBadge = badge(crumb, `For you in ${name}`);

@@ -25,6 +25,7 @@ import { button, element } from '../dom';
 import { sessionCard } from '../Layout';
 import SessionBrowser from '../SessionBrowser';
 import { bulkActions, sessionMenu } from '../sessionActions';
+import { huesApart, ink, isHue } from '../../shared/hues';
 import mergedPages from '../../shared/mergedPages';
 import { matchesFilter } from '../../shared/sessionSearch';
 import ArtifactsPanel from '../Terminal/ArtifactsPanel';
@@ -191,6 +192,7 @@ export const projectsPane = ({ remotes = [], onStart, onOpenThere, onWatched }) 
 						: 'It comes aboard, and every session in it is watched, new ones too',
 				},
 			);
+		let hues = new Map();
 		const row = (project, action) => {
 			const { name, sessionCount = 0, lastActivity, server, watching } = project;
 			const line = element('div', 'project-row');
@@ -211,6 +213,7 @@ export const projectsPane = ({ remotes = [], onStart, onOpenThere, onWatched }) 
 				label.prepend(
 					Object.assign(element('img', 'icon'), { src: `${remoteBase(project.remote?.url)}${project.icon}`, alt: '' }),
 				);
+			if (isHue(hues.get(project.name))) label.style.color = ink(hues.get(project.name), 60, 68);
 			line.append(label, element('span', 'about', about), actions);
 
 			return line;
@@ -223,6 +226,7 @@ export const projectsPane = ({ remotes = [], onStart, onOpenThere, onWatched }) 
 				.filter(({ error }) => !error)
 				.flatMap(remote => (remote.projects ?? []).map(project => ({ ...project, server: remote.name, remote })));
 
+			hues = huesApart([...localProjects, ...remoteProjects]);
 			elem.replaceChildren(
 				...localProjects.map(project =>
 					row(

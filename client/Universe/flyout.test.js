@@ -400,3 +400,15 @@ test("the chat's card names each line's writer in their color, Claude's set apar
 		{ who: 'Claude', text: 'It can now.', fromClaude: true, toClaude: false, hue: null },
 	]);
 });
+
+test("a card about a project's thing wears the project's color and icon, and says which project it is", () => {
+	const ship = {
+		projectHues: new Map([['trail-notes', 200]]),
+		bays: [{ name: 'trail-notes', icon: '/api/projects/trail-notes/icon' }],
+	};
+	const session = { key: 's', project: 'trail-notes', title: 'Kilometres', status: 'working' };
+	const card = flyoutOf({ kind: 'subagent', session, task: { description: 'Find callers' } }, ship);
+
+	expect(card).toMatchObject({ project: 'trail-notes', hue: 200, projectIcon: '/api/projects/trail-notes/icon' });
+	expect(flyoutOf({ kind: 'crew', crew: { busy: [], lately: {} } }, ship).project).toBeUndefined();
+});

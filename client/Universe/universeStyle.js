@@ -337,6 +337,11 @@ export const Stage = styled(
 			height: 3px;
 		}
 
+		/* Each from its own deck: a stripe under it in its project's color */
+		.crew .member[style*='--project'] {
+			border-bottom: 2px solid var(--project);
+		}
+
 		/* What was said lately: a line each, its writer's name in their color */
 		.chat {
 			display: flex;
@@ -1221,6 +1226,8 @@ export const Stage = styled(
 
 		.tip img.icon,
 		.focus-card .title img.icon,
+		.focus-card .subtitle img.icon,
+		.focus-card .item img.icon,
 		.projects-list .project-row img.icon {
 			width: 1em;
 			height: 1em;
@@ -1316,6 +1323,11 @@ export const Stage = styled(
 
 		.focus-card .item.warn {
 			border-left-color: ${colors.light(colors.warning)};
+		}
+
+		/* Another project's: its name in that project's color */
+		.focus-card .item[style*='--project'] .label {
+			color: var(--project);
 		}
 
 		.focus-card .item.off {

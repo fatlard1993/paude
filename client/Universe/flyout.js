@@ -727,7 +727,12 @@ const FLYOUTS = {
 		return {
 			title: 'Resting',
 			readouts: target.room.sessions.length ? [{ key: 'resting', value: target.room.sessions.length }] : [],
-			crew: sessions.map(session => ({ session, light: statusLight(session) })),
+			// From every deck, so each wears its project's color
+			crew: sessions.map(session => ({
+				session,
+				light: statusLight(session),
+				hue: ship.projectHues?.get(session.project) ?? null,
+			})),
 			rows: [!target.room.sessions.length && ['now', 'nobody resting']],
 			hint: `${lookHint(ship, LOUNGE)} · each wakes, or goes, from its orders`,
 		};
@@ -814,4 +819,28 @@ const FLYOUTS = {
 	},
 };
 
-export const flyoutOf = (target, ship) => (FLYOUTS[target.kind] ?? FLYOUTS.bay)(target, ship);
+// The project a thing aboard belongs to, by what it's about: a session, a checkout, a deck, a cabinet
+export const projectOf = target =>
+	target.session?.project ??
+	target.worker?.session.project ??
+	target.workers?.[0]?.session.project ??
+	target.checkout?.project ??
+	target.use?.session?.project ??
+	target.cabinet?.project ??
+	target.bay?.name ??
+	null;
+
+// A card in its project's color, with its project's icon, when it's about one, unless it has colors of its own
+export const flyoutOf = (target, ship) => {
+	const card = (FLYOUTS[target.kind] ?? FLYOUTS.bay)(target, ship);
+	const project = projectOf(target);
+
+	if (!project) return card;
+
+	return {
+		...card,
+		project,
+		hue: card.hue === undefined ? (ship?.projectHues?.get(project) ?? undefined) : card.hue,
+		projectIcon: ship?.bays?.find(({ name }) => name === project)?.icon ?? null,
+	};
+};

@@ -280,12 +280,8 @@ const checkStatus = ({ draft, checks: { passing = 0, failing = 0, pending = 0 } 
 	(passing && 'checks pass') ||
 	'no checks';
 
-// The universe view: a ship for each subscription, one of them aboard and on the stage, with the cards, docks, panel
-// and command bar about it
-// A panel bordered in a project's color when it's about a project, its own otherwise; its title in the same color, or
-// in a session's own (`titleHue`) when it's about one of the project's sessions
-// A project's icon before its name, where its folder keeps one
-const iconOf = bay => (bay?.icon ? Object.assign(element('img', 'icon'), { src: bay.icon, alt: '' }) : null);
+// A project's icon, where its folder keeps one
+const iconOf = src => (src ? Object.assign(element('img', 'icon'), { src, alt: '' }) : null);
 
 // Verbs that start, list or add things aboard are the owner's; a guest, aboard with their one session, has none
 const owned = (...commands) => (identity()?.owner ? commands : []);
@@ -299,6 +295,8 @@ const rowsOf = rows => {
 	return table;
 };
 
+// A panel bordered in a project's color when it's about a project, its own otherwise; its title in the same color, or
+// in a session's own (`titleHue`) when it's about one of the project's sessions
 const tone = (panel, title, hue, titleHue = hue) => {
 	const colorOf = value => (isHue(value) ? ink(value, 60, 68) : '');
 
@@ -306,6 +304,8 @@ const tone = (panel, title, hue, titleHue = hue) => {
 	title.style.color = colorOf(titleHue);
 };
 
+// The universe view: a ship for each subscription, one of them aboard and on the stage, with the cards, docks, panel
+// and command bar about it
 export default class Universe extends View {
 	build() {
 		const bar = new Bar({ appendTo: this });
@@ -1005,7 +1005,7 @@ export default class Universe extends View {
 
 		tone(this.tip, heading, hue, titleHue);
 		this.tip.replaceChildren(
-			plate({ ...card, title: heading, icon: iconOf(target.bay) }),
+			plate({ ...card, title: heading, icon: iconOf(card.projectIcon) }),
 			...readings(card),
 			table,
 			...(hint ? [element('div', 'about', hint)] : []),
@@ -2375,6 +2375,7 @@ export default class Universe extends View {
 
 			return {
 				label: session.title || session.project || 'A new session',
+				project: session.project,
 				detail: [need ? NEEDS[need] : doing(session), session.tested?.said].filter(Boolean).join(' · '),
 				tone: (need === 'asking' && 'warn') || ({ working: 'busy', stopped: 'off' }[session.status] ?? ''),
 				run: () => this.openWorker(worker),
@@ -2538,6 +2539,7 @@ export default class Universe extends View {
 				kind === 'hold'
 					? aboard.cargo.map(checkout => ({
 							label: `${checkout.path ? `${checkout.project}/${checkout.path}` : checkout.project}: ${checkout.branch ?? 'no branch'}`,
+							project: checkout.project,
 							detail: [cargoWords(checkout), checkout.remote && `on ${checkout.engineName}`]
 								.filter(Boolean)
 								.join(' · '),
@@ -2597,7 +2599,7 @@ export default class Universe extends View {
 			title,
 			paintedParts(card),
 			rows,
-			items.map(({ label, detail, tone }) => [label, detail, tone]),
+			items.map(({ label, detail, tone, project }) => [label, detail, tone, project]),
 			commands.map(({ label }) => label),
 		]);
 
@@ -2608,10 +2610,16 @@ export default class Universe extends View {
 		const table = rowsOf(rows);
 		const list = element('div', 'items');
 
-		for (const { label, detail, tone, run } of items) {
+		for (const { label, detail, tone, run, project } of items) {
 			const item = element('button', `item${tone ? ` ${tone}` : ''}`);
+			const name = element('span', 'label', label);
+			// Among another project's things, or none's, each marked with its own
+			const marked = project && project !== card.project;
+			const hue = marked ? this.aboard.projectHues?.get(project) : null;
 
-			item.append(element('span', 'label', label), element('span', 'detail', detail || ''));
+			if (marked) name.prepend(...[iconOf(this.aboard.bays.find(bay => bay.name === project)?.icon)].filter(Boolean));
+			if (isHue(hue)) item.style.setProperty('--project', ink(hue, 60, 68));
+			item.append(name, element('span', 'detail', detail || ''));
 			item.addEventListener('click', run);
 			list.append(item);
 		}
@@ -2642,7 +2650,7 @@ export default class Universe extends View {
 
 		scroll.append(...readings(card), table, ...(items.length ? [list] : []));
 		this.focus.replaceChildren(
-			plate({ ...card, title: heading, icon: iconOf(focus.bay) }),
+			plate({ ...card, title: heading, icon: iconOf(card.projectIcon) }),
 			scroll,
 			...(commands.length ? [verbs] : []),
 		);
@@ -2756,6 +2764,7 @@ export default class Universe extends View {
 		return [
 			...failing.map(bay => ({
 				label: `${bay.name}: failing tests`,
+				project: bay.name,
 				detail: 'the latest run failed',
 				tone: 'warn',
 				run: () => {
@@ -2767,6 +2776,7 @@ export default class Universe extends View {
 				.filter(({ unpushed }) => unpushed > 0)
 				.map(checkout => ({
 					label: `${checkout.project}: to push`,
+					project: checkout.project,
 					detail: cargoWords(checkout),
 					run: git(checkout),
 				})),
@@ -2774,6 +2784,7 @@ export default class Universe extends View {
 				.filter(({ pullRequest }) => pullRequest?.state === 'OPEN')
 				.map(checkout => ({
 					label: `${checkout.project}: in review`,
+					project: checkout.project,
 					detail: `#${checkout.pullRequest.number} ${checkout.pullRequest.title ?? ''}`.trim(),
 					run: git(checkout),
 				})),
