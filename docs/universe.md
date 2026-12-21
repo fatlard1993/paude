@@ -102,7 +102,7 @@ Pressing a worker, a deck, the bridge or an engine selects it, and the command b
 
 The view stays where you dragged or zoomed it, and flies only when asked: **Look closer** (on every panel, and on **z**), Escape, the transporter, or arriving on a ship. The bar's zoom buttons, and the **+** and **-** keys, zoom a step in or out about the middle of the view.
 
-- **A session's verbs** open its own panels, docked at the side, the same ones as on its page: git with commit, push and pull requests, files and diffs, chat and comments, the people invited, tasks with what's shared, what it made, its record, a shell and the rest.
+- **A session's verbs** open its own panels, docked at the side, the same ones as on its page: git with commit, push and pull requests, files and diffs, chat and comments, the people invited, tasks with what's shared, what it made, its record, a shell and the rest. Opening one puts away the card about what's looked at; pressing something on the ship while it's open brings the card back beside it, on a screen wide enough to still show some of the ship between them.
 - **The ship's things** open theirs: the cargo its changes, a pull request's pod its review, a speech bubble the chat, and, for the owner, a reactor its machine's own files and a shell in its home folder (another paude's through this one).
 - **A deck's verbs** list its sessions and what they brought up and made.
 - **The bridge's verbs** list every session on every paude, to read and wake an old one right there, add a folder as a project and start in it, and make a new arcade game (**g**, on the materializer too).

@@ -82,6 +82,8 @@ const FRAME = { large: 'tl-clip tr-2-clip-x br-clip bl-2-clip-y border', small: 
 const POLL_MS = 2000;
 const HOLD_MS = 550;
 const REMOTES_MS = 60_000;
+// How much of the ship a card beside a dock still leaves to be seen at the least, else it waits for the dock to close
+const SHIP_BESIDE = 240;
 // How long another paude's crew stays aboard as last seen once it stops answering: through a restart or a blip, not
 // a paude that's gone
 const REMOTE_GRACE_MS = 3 * REMOTES_MS;
@@ -1035,6 +1037,8 @@ export default class Universe extends View {
 		if (target?.over) return this.travel(target.over, { then: () => this.press(point, mouse, { adding }) });
 		if (adding && (target?.kind === 'worker' || target?.kind === 'monitor')) return this.pickAlso(target.worker);
 		this.select(selectionOf(target, this));
+		// Something pressed is asked about, so its card comes back beside a dock; the empty dark puts things away
+		this.focusBesideDock = Boolean(target);
 		// Its terminal opens it; the grey itself only says what it is
 		if (target?.kind === 'monitor') return this.openWorker(target.worker);
 		if (target?.kind === 'worker') return this.paintFocus();
@@ -1769,6 +1773,8 @@ export default class Universe extends View {
 
 		resizable(card);
 		this.dock = { card, key };
+		// A dock opened takes the card's place; pressing something on the ship brings it back beside the dock
+		this.focusBesideDock = false;
 		this.house(card);
 
 		return card.opened();
@@ -1893,6 +1899,8 @@ export default class Universe extends View {
 
 			resizable(card);
 			this.dock = { card, key: `session:${session.key}` };
+			// A dock opened takes the card's place; pressing something on the ship brings it back beside the dock
+			this.focusBesideDock = false;
 			this.house(card);
 
 			return card.opened();
@@ -1917,6 +1925,8 @@ export default class Universe extends View {
 
 			resizable(card);
 			this.dock = { card, key: `machine:${engine.key}` };
+			// A dock opened takes the card's place; pressing something on the ship brings it back beside the dock
+			this.focusBesideDock = false;
 			this.house(card);
 
 			return card.opened();
@@ -2585,10 +2595,23 @@ export default class Universe extends View {
 		};
 	}
 
-	// No panel while they're still arriving, nor beside a dock; on a phone, whose drawer holds one thing, none under a
-	// card either
+	// No panel while they're still arriving, nor beside a dock until something on the ship is pressed while it's open,
+	// nor beside one that leaves it too little of the stage; on a phone, whose drawer holds one thing, none under a dock
+	// or a card either
 	hidesFocus() {
-		return Boolean(!this.focusedOpen || this.dock || (onPhone() && this.card));
+		if (!this.focusedOpen) return true;
+		if (onPhone()) return Boolean(this.dock || this.card);
+
+		return Boolean(this.dock) && (!this.focusBesideDock || this.besideDock() < FOCUS_WIDTH + SHIP_BESIDE);
+	}
+
+	// How much of the stage's width the dock leaves at its left, the whole stage with none open
+	besideDock() {
+		const { width } = this.stageSize ?? this.stage.elem.getBoundingClientRect();
+
+		if (!this.dock?.card?.isConnected) return width;
+
+		return this.dock.card.getBoundingClientRect().left - this.stage.elem.getBoundingClientRect().left;
 	}
 
 	// The panel beside the room looked at, painted when the room or what's in it changes
@@ -2753,7 +2776,8 @@ export default class Universe extends View {
 			bridge: this.focused.kind === 'bridge',
 			room: area.right,
 			nose: this.aboard.noseTip(),
-			stage: width,
+			// Beside a dock, the stage ends where the dock begins
+			stage: Math.min(width, this.besideDock()),
 			panel: box.width,
 		});
 		// Folded, in the top corner, clear of the ship
