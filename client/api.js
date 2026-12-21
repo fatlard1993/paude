@@ -125,14 +125,17 @@ export const createSession = async (project, text, checkout, mode, model, arcade
 // Every project on this machine gone over at once: { id }
 export const tidyMachine = async () => await POST('/api/tidy', { invalidates: [['sessions']] });
 
-// Every watch, those built in first: whether each is on, what it found and its settings
-export const getWatches = async () => await GET('/api/watches', { invalidateAfter: 0 });
+// Every watch on this paude, or on another (`remote`, its address) by way of this one, those built in first: whether
+// each is on, what it found and its settings
+export const getWatches = async remote => await GET(`${remoteBase(remote)}/api/watches`, { invalidateAfter: 0 });
 
-// A new watch from a description, in a session that writes it with the person: { id }
-export const describeWatch = async describe => await POST('/api/watches', { body: { describe } });
+// A new watch there from a description, in a session that writes it with the person: { id }
+export const describeWatch = async (describe, remote) =>
+	await POST(`${remoteBase(remote)}/api/watches`, { body: { describe } });
 
 // { on }, { set: { key, value } } or, for the pull request watch, { ignore }: the whole list of logins
-export const setWatch = async (name, body) => await POST(`/api/watches/${encodeURIComponent(name)}`, { body });
+export const setWatch = async (name, body, remote) =>
+	await POST(`${remoteBase(remote)}/api/watches/${encodeURIComponent(name)}`, { body });
 
 // What deleted sessions' signals say, read together, with what tidy-ups and the sweep did
 export const getSignals = async () => await GET('/api/signals', { invalidateAfter: 0 });

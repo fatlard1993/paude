@@ -6,9 +6,10 @@ import { button, element, icon, sendsOnEnter } from './dom';
 import WatchDetails, { readWatches, refusal, turnWatch } from './WatchDetails';
 import { summaryOf, troublesOf } from './watchWords';
 
-// Every watch there is to turn on, those built in and those defined: a row each, opening to what it found and its
-// settings. On a page of its own from home, and a pane in the universe. `openSession` is given a watch's session's id,
-// and `onStarted` that of the session a described watch is written in.
+// Every watch there is to turn on, those built in and those defined, on each paude you use: under its machine's name, a
+// row each, opening to what it found and its settings. On a page of its own from home, and a pane in the universe.
+// `machines()` gives them, { name, url } with no url for this one. `openSession` is given a watch's session's id and
+// its machine, and `onStarted` those of the session a described watch is written in.
 
 const REFRESH_MS = 30 * 1000;
 
@@ -61,14 +62,39 @@ const Sheet = styled(
 			white-space: normal;
 		}
 
+		.machine {
+			display: flex;
+			flex-direction: column;
+			gap: ${space.sm};
+		}
+
+		.machine h2 {
+			margin: ${space.sm} 0 0;
+			font-size: 1em;
+		}
+
+		.machine > .trouble {
+			padding: 0;
+		}
+
 		.describer {
+			flex-wrap: wrap;
 			display: flex;
 			align-items: flex-end;
 			gap: ${space.sm};
 		}
 
+		.describer select {
+			width: auto;
+			margin-left: auto;
+		}
+
+		.describer select[hidden] + button {
+			margin-left: auto;
+		}
+
 		.describer textarea {
-			flex: 1;
+			flex: 1 1 100%;
 			min-width: 0;
 			resize: vertical;
 			font: inherit;
@@ -111,10 +137,9 @@ const Sheet = styled(
 
 export default class WatchList extends Sheet {
 	build() {
-		this.rows = new Map();
-		this.said = element('p', 'trouble');
-		this.said.hidden = true;
-		this.elem.append(this.said, this.describer());
+		this.groups = new Map();
+		this.machines = [];
+		this.elem.append(this.describer());
 	}
 
 	// A new watch, said in a few words: a session writes it with the person, and it's listed here once it has
@@ -126,25 +151,32 @@ export default class WatchList extends Sheet {
 		});
 		const create = element('button', '', 'Create');
 
+		this.where = element('select');
+		this.where.setAttribute('aria-label', 'Machine to watch from');
+
 		text.setAttribute('aria-label', 'Describe a new watch');
 		text.addEventListener('keydown', event => {
 			if (!sendsOnEnter(event)) return;
 			event.preventDefault();
 			form.requestSubmit();
 		});
-		form.append(text, create);
+		form.append(text, this.where, create);
 		form.addEventListener('submit', async event => {
 			event.preventDefault();
 			if (!text.value.trim()) return text.focus();
 			if (create.disabled) return;
 			create.disabled = true;
 
-			const started = await describeWatch(text.value).finally(() => (create.disabled = false));
+			const machine = this.machines.find(({ url }) => (url ?? '') === this.where.value);
+			const started = await describeWatch(text.value, machine.url).finally(() => (create.disabled = false));
 
 			if (!started.response?.ok)
-				return new Notify({ intent: 'danger', content: `The new watch could not be started: ${refusal(started)}.` });
+				return new Notify({
+					intent: 'danger',
+					content: `The new watch could not be started on ${machine.name}: ${refusal(started)}.`,
+				});
 			text.value = '';
-			this.options.onStarted(started.body.id);
+			this.options.onStarted(started.body.id, machine);
 		});
 
 		return form;
@@ -155,33 +187,78 @@ export default class WatchList extends Sheet {
 	}
 
 	async refresh() {
-		const { watches = [], why } = await readWatches();
+		this.machines = await this.options.machines();
+		this.offer();
 
+		for (const [url, { node }] of this.groups)
+			if (!this.machines.some(machine => machine.url === url)) {
+				node.remove();
+				this.groups.delete(url);
+			}
+		for (const machine of this.machines)
+			if (!this.groups.has(machine.url)) {
+				const group = this.group(machine);
+
+				this.groups.set(machine.url, group);
+				this.elem.lastChild.before(group.node);
+			}
+		// Each drawn as it answers, so one that's slow or away holds up no other
+		await Promise.all([...this.groups.values()].map(group => group.refresh()));
 		clearTimeout(this.again);
 		// Read again every half minute while it shows
 		this.again = setTimeout(() => this.showing() && this.refresh(), REFRESH_MS);
-		this.said.hidden = !why;
-		if (why) return void (this.said.textContent = `Could not read the watches: ${why}.`);
-
-		// A folder named as a built-in watch is listed too, saying it needs another name
-		const keyOf = watch => `${watch.builtIn ? 'built in' : 'defined'} ${watch.name}`;
-
-		for (const [key, { node }] of this.rows)
-			if (!watches.some(watch => keyOf(watch) === key)) {
-				node.remove();
-				this.rows.delete(key);
-			}
-		for (const watch of watches) {
-			if (!this.rows.has(keyOf(watch))) this.rows.set(keyOf(watch), this.row());
-
-			const row = this.rows.get(keyOf(watch));
-
-			row.show(watch);
-			if (!row.node.parentNode) this.elem.lastChild.before(row.node);
-		}
 	}
 
-	row() {
+	// The machines a new watch can be on, the one picked kept
+	offer() {
+		const picked = this.where.value;
+		const options = this.machines.map(({ name, url }) =>
+			Object.assign(element('option', '', `on ${name}`), { value: url ?? '' }),
+		);
+
+		this.where.hidden = options.length < 2;
+		this.where.replaceChildren(...options);
+		if (options.some(({ value }) => value === picked)) this.where.value = picked;
+	}
+
+	// One machine's watches, under its name
+	group(machine) {
+		const node = element('section', 'machine');
+		const said = element('p', 'trouble', 'Reading its watches...');
+		const rows = new Map();
+		// A folder named as a built-in watch is listed too, saying it needs another name
+		const keyOf = watch => `${watch.builtIn ? 'built in' : 'defined'} ${watch.name}`;
+		const refresh = async () => {
+			const { watches = [], why } = await readWatches(machine.url);
+			const older = !why && !watches.some(({ builtIn }) => builtIn);
+
+			said.hidden = !why && !older;
+			said.textContent = why
+				? `Could not read its watches: ${why}.`
+				: 'Its paude is too old to watch your pull requests and reviews: update it first.';
+			if (why) return;
+
+			for (const [key, row] of rows)
+				if (!watches.some(watch => keyOf(watch) === key)) {
+					row.node.remove();
+					rows.delete(key);
+				}
+			for (const watch of watches) {
+				if (!rows.has(keyOf(watch))) {
+					rows.set(keyOf(watch), this.row(machine, refresh));
+					node.append(rows.get(keyOf(watch)).node);
+				}
+				rows.get(keyOf(watch)).show(watch);
+			}
+		};
+
+		if (this.machines.length > 1 || machine.url) node.append(element('h2', '', machine.name));
+		node.append(said);
+
+		return { node, refresh };
+	}
+
+	row(machine, refresh) {
 		const node = element('div', 'watch');
 		const bar = element('div', 'row');
 		const title = element('strong');
@@ -189,7 +266,7 @@ export default class WatchList extends Sheet {
 		const words = element('span', 'words');
 		const troubles = element('div');
 		const actions = element('span', 'actions');
-		const details = new WatchDetails({ addClass: ['details'], changed: () => this.refresh() });
+		const details = new WatchDetails({ addClass: ['details'], remote: machine.url, changed: refresh });
 		const chevron = icon('chevron-right');
 		const opener = button(
 			'',
@@ -205,9 +282,9 @@ export default class WatchList extends Sheet {
 			if (turning) return;
 			turning = true;
 			for (const each of actions.children) each.disabled = true;
-			await turnWatch(watch, on);
+			await turnWatch(watch, on, machine.url);
 			turning = false;
-			await this.refresh();
+			await refresh();
 		};
 
 		details.elem.hidden = true;
@@ -231,7 +308,7 @@ export default class WatchList extends Sheet {
 				actions.replaceChildren(
 					...(watch.session && !watch.sessionGone
 						? [
-								button('', () => this.options.openSession(watch.session), {
+								button('', () => this.options.openSession(watch.session, machine), {
 									icon: 'terminal',
 									title: watch.on ? 'Open its session' : 'Open its last session',
 									className: 'icon-only variant-flat',

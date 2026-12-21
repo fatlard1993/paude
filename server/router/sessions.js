@@ -551,12 +551,12 @@ const sessionsRoutes = async (request, server) => {
 	}
 
 	// A session there, its projects, or the machine itself, asked of as here: any of their routes, by any method, and its
-	// lounge cabinets' (icon, play, frame, lounge and the hub's actions), relayed on this machine's login there, so a
+	// watches, and its lounge cabinets' (icon, play, frame, lounge and the hub's actions), relayed on this machine's login there, so a
 	// session's panels and a cabinet's game work in the universe as this server's own do, and a folder there can be added
 	// and watched. Never a way out of those routes: a dot segment, spelled out or escaped, is refused before the far end
 	// could resolve it.
 	const relayed =
-		/^\/api\/remotes\/at\/([^/]+)(\/api\/(?:(?:sessions\/[\w-]+|projects|machine)(?:\/.*)?|folders|cabinets\/[\w.-]+\/\w+))$/.exec(
+		/^\/api\/remotes\/at\/([^/]+)(\/api\/(?:(?:sessions\/[\w-]+|projects|machine)(?:\/.*)?|folders|watches(?:\/[\w-]+)?|cabinets\/[\w.-]+\/\w+))$/.exec(
 			pathname,
 		);
 

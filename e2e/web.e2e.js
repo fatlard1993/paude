@@ -4471,6 +4471,56 @@ test(
 );
 
 test(
+	"another machine's watches are under its name, turned on, set and described there and not here",
+	async () => {
+		const [here, there] = await Promise.all([watchServer(), watchServer()]);
+
+		await here.logInto(there, 'workshop');
+
+		const { browser, page } = await openBrowser('dom');
+		const press = async (selector, text) => {
+			const where = await centerOf(page, selector, text);
+
+			await page.mouse.click(where.x, where.y);
+		};
+		const on = async server =>
+			(await (await server.api('/api/watches')).json()).filter(watch => watch.on).map(({ name }) => name);
+		const workshop = '.machine:nth-of-type(2)';
+
+		try {
+			await page.goto(await here.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/watches'));
+			await eventually(async () =>
+				expect(await page.$eval(workshop, node => node.innerText)).toMatch(/^workshop[^]*Reviews[^]*On call/),
+			);
+			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/machines.png` });
+			await press(`${workshop} .watch:nth-of-type(2) .turn`);
+			await eventually(async () => expect(await on(there)).toEqual(['reviews']));
+			expect(await on(here)).toEqual([]);
+
+			await press(`${workshop} .watch:nth-of-type(1) .opener`);
+			await press(`${workshop} input[aria-label="GitHub login to ignore"]`);
+			await page.keyboard.type('deploys\n');
+			await eventually(async () => expect((await (await there.api('/api/watch')).json()).ignore).toEqual(['deploys']));
+			expect((await (await here.api('/api/watch')).json()).ignore).toEqual([]);
+
+			await page.select('select[aria-label="Machine to watch from"]', there.url);
+			await press('textarea[aria-label="Describe a new watch"]');
+			await page.keyboard.type('The status page, hourly');
+			await press('.describer button', 'Create');
+			await page.waitForFunction(origin => window.location.origin === origin, {}, there.url);
+			await eventually(async () => expect(page.url()).toMatch(/#\/sessions\/[\w-]+$/));
+			expect(await (await here.api('/api/sessions')).json()).toEqual([]);
+		} finally {
+			await browser.close();
+			await Promise.all([here.stop(), there.stop()]);
+		}
+	},
+	TIMEOUT_MS * 2,
+);
+
+test(
 	"the universe has the watches at its side, to turn on and off without leaving the ship; a watch's session shows its own",
 	async () => {
 		const server = await watchServer();

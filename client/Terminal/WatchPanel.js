@@ -6,7 +6,8 @@ import { summaryOf, troublesOf } from '../watchWords';
 import Panel from './GitPanel.styles';
 
 // A watch, beside its session: most of what it does never reaches Claude, so this is where it shows, as it does in the
-// list of watches. `watch` names which; `close` gives it a close button.
+// list of watches. `watch` names which; `remote` the address of the paude it's on when that's another;
+// `close` gives it a close button.
 
 const REFRESH_MS = 30 * 1000;
 
@@ -36,7 +37,7 @@ export default class WatchPanel extends Sheet {
 		this.body = element('div', 'body');
 		this.lead = element('p', 'lead');
 		this.troubles = element('div');
-		this.details = new WatchDetails({ changed: () => this.refresh() });
+		this.details = new WatchDetails({ remote: this.options.remote, changed: () => this.refresh() });
 		this.body.append(this.lead, this.troubles, this.details.elem);
 		this.bar = element('div', 'bar');
 		this.bar.append(
@@ -57,7 +58,7 @@ export default class WatchPanel extends Sheet {
 	}
 
 	async refresh() {
-		const { watches, why } = await readWatches();
+		const { watches, why } = await readWatches(this.options.remote);
 		const watch = watches?.find(({ name }) => name === this.options.watch);
 
 		clearTimeout(this.again);
@@ -87,7 +88,7 @@ export default class WatchPanel extends Sheet {
 	async toggle() {
 		if (this.switching || !this.watch) return;
 		this.switching = true;
-		await turnWatch(this.watch, !this.watch.on).finally(() => (this.switching = false));
+		await turnWatch(this.watch, !this.watch.on, this.options.remote).finally(() => (this.switching = false));
 		await this.refresh();
 	}
 }

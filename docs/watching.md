@@ -241,6 +241,8 @@ A watch looks at something for you on a schedule and brings what it finds to a s
 
 The binoculars on the home page's bar open the list. In the universe it's the **Watches** tab at the ship's side, from the bridge's menu or **w**. Opening it turns nothing on. The box under it [makes a new watch from a description](#describing-one).
 
+Opened from a machine logged into your other paudes, it lists each machine's watches under the machine's name, and what you press acts on that machine: a watch runs, and its session starts, where you turned it on. Watching the same thing on two machines tells you of it twice. In the universe a reactor's **Watches** (**w**) shows its machine's alone.
+
 Each watch's row says whether it's on, what it holds (or, off, what turning it on would do) and anything that stops it working, with a button to turn it on or off and one to open its session. If a watch is on but its session was deleted, **New session** starts another. Pressing the row opens what the watch found and its settings: the pull request watch's ignored logins, or the values a watch of your own still needs.
 
 ## Watching your pull requests
@@ -343,7 +345,7 @@ A watch of your own runs checks you write, each on a schedule of its own, and br
 
 ### Describing one
 
-Say what you want watched in the box under the [list of watches](#the-list-of-watches), or with `paude watch new "<what to watch>"`: what to look at, how often, and what should reach you. A session starts in your home folder that asks what it can't work out, writes the watch's folder, tries its checks and says what they found. The watch is listed once its folder is written, and stays off until you turn it on or tell that session to.
+Say what you want watched in the box under the [list of watches](#the-list-of-watches), or with `paude watch new "<what to watch>"`: what to look at, how often, and what should reach you, and which machine it's on when there are several (`paude watch new` is always this one). A session starts there, in your home folder, that asks what it can't work out, writes the watch's folder, tries its checks and says what they found. The watch is listed once its folder is written, and stays off until you turn it on or tell that session to.
 
 To change a watch later, ask in the same session, or edit its files: paude reads them afresh for each run.
 

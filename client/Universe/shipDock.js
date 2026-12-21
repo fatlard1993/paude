@@ -255,11 +255,11 @@ export const projectsPane = ({ remotes = [], onStart, onOpenThere, onWatched }) 
 	},
 });
 
-// Every watch on this paude to turn on or off, what each found, and a new one to describe
-export const watchesPane = ({ openSession, onStarted }) => ({
+// Every watch on each of `machines()` to turn on or off, what each found, and a new one to describe
+export const watchesPane = ({ machines, openSession, onStarted }) => ({
 	key: 'watches',
 	label: 'Watches',
-	make: appendTo => new WatchList({ appendTo, addClass: ['pane', 'scrolling'], openSession, onStarted }),
+	make: appendTo => new WatchList({ appendTo, addClass: ['pane', 'scrolling'], machines, openSession, onStarted }),
 });
 
 // The other paudes this one is logged into, how each is doing, and a form to log into another. `onConnected` once one

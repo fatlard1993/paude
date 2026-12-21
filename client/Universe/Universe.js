@@ -34,6 +34,7 @@ import { sessionMenu } from '../sessionActions';
 import { PANELS } from '../Terminal/panels';
 import { recall, remember } from '../storage';
 import { ink, isHue } from '../../shared/hues';
+import { openSessionOn } from '../openSession';
 import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf } from './shown';
 import olderPaude from './olderPaude';
 import { dockCard, tabsFor, verbsFor } from './dock';
@@ -1555,9 +1556,17 @@ export default class Universe extends View {
 			...(remote
 				? [
 						{ label: 'Sessions', hotkey: 'h', run: () => this.openShipDock('sessions', [remote], engine.name) },
+						...owned({
+							label: 'Watches',
+							hotkey: 'w',
+							run: () => this.openShipDock('watches', [remote], engine.name),
+						}),
 						{ label: `Open ${engine.name}`, hotkey: 'o', run: () => this.openEngine(remote) },
 					]
-				: owned({ label: 'Sessions', hotkey: 'h', run: () => this.openShipDock('sessions', [], engine.name) })),
+				: owned(
+						{ label: 'Sessions', hotkey: 'h', run: () => this.openShipDock('sessions', [], engine.name) },
+						{ label: 'Watches', hotkey: 'w', run: () => this.openShipDock('watches', [], engine.name) },
+					)),
 		];
 	}
 
@@ -1657,10 +1666,18 @@ export default class Universe extends View {
 
 	openShipDock(open, remotes = this.remotes, only) {
 		const withLocal = !only || only === localName();
+		const watches = watchesPane({
+			machines: () => [
+				...(withLocal ? [{ name: localName() }] : []),
+				...((only ? remotes : this.remotes) ?? []).map(({ name, url }) => ({ name, url })),
+			],
+			openSession: (id, machine) => this.openWatchSession(id, machine),
+			onStarted: (id, { url }) => this.dockWhenAboard({ id, ...(url && { remote: { url } }) }),
+		});
 
 		this.openListDock(`ship:${only ?? 'all'}`, {
-			title: only ? `Sessions on ${only}` : 'Sessions, projects and watches',
-			about: only ? 'newest first' : 'on every paude you use: find, wake or start one',
+			title: only ? `Sessions and watches on ${only}` : 'Sessions, projects and watches',
+			about: only ? 'find, wake or start one' : 'on every paude you use: find, wake or start one',
 			entries: [
 				sessionsPane({
 					remotes,
@@ -1683,17 +1700,14 @@ export default class Universe extends View {
 									...(only ? [] : (this.remotes ?? []).filter(({ error }) => !error)),
 								],
 							}),
-							watchesPane({
-								openSession: id => this.openWatchSession(id),
-								onStarted: id => this.dockWhenAboard({ id }),
-							}),
+							watches,
 							enginesPane({
 								remotes: this.remotes,
 								localName: localName(),
 								onConnected: () => (this.closeDock(), this.findRemotes().then(() => this.poll())),
 							}),
 						]
-					: []),
+					: owned(watches)),
 			],
 			open,
 		});
@@ -1901,12 +1915,12 @@ export default class Universe extends View {
 		this.aboard.lookAt(worker.seat);
 	}
 
-	// A watch's session: docked while it runs; one not running, or not aboard yet, on its own page
-	openWatchSession(id) {
-		const worker = this.aboard.workers.get(sessionKey(LOCAL, id));
+	// A watch's session, on `machine`: docked while it runs; one not running, or not aboard yet, on its own page
+	openWatchSession(id, machine) {
+		const worker = this.aboard.workers.get(sessionKey(machine.url ?? LOCAL, id));
 
 		if (worker && live(worker.session)) this.openDock(worker, 'terminal');
-		else window.location.hash = `#/sessions/${id}`;
+		else openSessionOn(id, machine);
 	}
 
 	// A session's panels docked at the side, opened on `key`; the same session's dock switches to it

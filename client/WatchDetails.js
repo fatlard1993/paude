@@ -6,7 +6,8 @@ import { button, element, literal } from './dom';
 import { PULL_REQUESTS, changeWords, needsYou, pullRequestName } from './watchWords';
 
 // What a watch found and what it's set to, the same in the list of watches and beside the watch's session:
-// `show(watch)` draws it. `changed` is told once a setting is saved.
+// `show(watch)` draws it. `changed` is told once a setting is saved; `remote`
+// is the address of the paude it's on, when that's another.
 
 const LATELY = 8;
 
@@ -88,18 +89,18 @@ const Sheet = styled(
 export const refusal = ({ body, response }) =>
 	(typeof body === 'string' && body) || `the server answered ${response?.status ?? 'nothing'}`;
 
-// { watches } or { why }
-export const readWatches = async () => {
-	const read = await getWatches();
+// { watches } or { why }, of this paude or the one at `remote`
+export const readWatches = async remote => {
+	const read = await getWatches(remote);
 
 	return read.response?.ok ? { watches: read.body } : { why: refusal(read) };
 };
 
 // Turned on or off; whether it was, the reason said when it wasn't
-export const turnWatch = async (watch, on) => {
+export const turnWatch = async (watch, on, remote) => {
 	if (on && watch.builtIn) new Notify({ intent: 'info', content: 'Reading GitHub first: several seconds.' });
 
-	const turned = await setWatch(watch.name, { on });
+	const turned = await setWatch(watch.name, { on }, remote);
 
 	if (!turned.response?.ok)
 		new Notify({
@@ -257,13 +258,14 @@ export default class WatchDetails extends Sheet {
 	// The list is sent whole, so it's changed from what it is now, not from what was last shown here: another page or
 	// `paude watch ignore` may have changed it since
 	async changeIgnored(change) {
-		const read = await getWatches();
+		const { remote } = this.options;
+		const read = await getWatches(remote);
 
 		if (!read.response?.ok) return this.saved(read);
 
 		const { ignore } = read.body.find(({ name }) => name === PULL_REQUESTS);
 
-		return this.saved(await setWatch(PULL_REQUESTS, { ignore: change(ignore) }));
+		return this.saved(await setWatch(PULL_REQUESTS, { ignore: change(ignore) }, remote));
 	}
 
 	values({ name, missing = [] }) {
@@ -272,7 +274,7 @@ export default class WatchDetails extends Sheet {
 				label: key,
 				placeholder: key,
 				action: 'Set',
-				save: async value => this.saved(await setWatch(name, { set: { key, value } })),
+				save: async value => this.saved(await setWatch(name, { set: { key, value } }, this.options.remote)),
 			}),
 		);
 	}
