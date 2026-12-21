@@ -452,3 +452,18 @@ test("someone aboard's card has the sessions they're in as a crew, and the last 
 	expect(latestSaid([quiet, talked], 'Sam').session).toBe(talked);
 	expect(latestSaid([quiet], 'Sam')).toBe(null);
 });
+
+test('a prompt nothing has answered yet says on the glass where its session stands, rather than leaving it blank', () => {
+	const prompt = { text: 'Fix the saveHike race', at: 1000 };
+
+	expect(screenOf({ status: 'waiting', prompt })).toMatchObject({
+		prompt: 'Fix the saveHike race',
+		now: 'waiting for you',
+	});
+	expect(screenOf({ status: 'ready', prompt })).toMatchObject({ now: 'ready for a prompt' });
+	// Answered, the answer is what's there
+	expect(screenOf({ status: 'ready', prompt, reply: { text: 'Fixed.', at: 2000 } })).toMatchObject({
+		lines: ['Fixed.'],
+		now: null,
+	});
+});

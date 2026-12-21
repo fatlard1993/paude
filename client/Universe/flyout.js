@@ -337,11 +337,23 @@ const SCREEN_LINES = 5;
 // A session's screen as its terminal's card shows it: the latest prompt it was given, along its top; the end of its
 // last reply when that answers it, rather than one before it; when that came; and what it's doing now when it's at
 // work. null when it has been asked nothing, said nothing and isn't at work
+// A prompt with no answer on the glass, by how its session stands
+const UNANSWERED = {
+	needs: 'waiting for you',
+	stopped: 'off',
+	limit: 'held by a usage limit',
+	ready: 'ready for a prompt',
+};
+
 export const screenOf = session => {
 	const { reply } = session;
 	const asked = session.prompt ?? (reply?.prompt ? { text: reply.prompt, at: reply.at } : null);
 	const answered = Boolean(reply?.text) && (!session.prompt || reply.at >= session.prompt.at);
-	const now = session.status === 'working' ? doing(session) : null;
+	// At work, what it's doing; asked and not answered, where it stands, so the glass under a prompt is never blank
+	const now =
+		(session.status === 'working' && doing(session)) ||
+		(asked && !answered && UNANSWERED[statusLight(session)]) ||
+		null;
 
 	if (!asked && !answered && !now) return null;
 
