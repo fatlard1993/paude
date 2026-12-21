@@ -106,6 +106,84 @@ export const Body = styled.Component`
 		background: ${({ colors }) => colors.alpha(colors.blue, 0.45)};
 	}
 
+	/* Over the terminal, holding the bands that fold paude's own prompts away */
+	.paude-prompts {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	/* A band over a prompt paude sent: what it was, and a nudge's suggestion, set apart from Claude's text by its edge */
+	.paude-prompt {
+		position: absolute;
+		display: flex;
+		align-items: flex-start;
+		gap: ${({ space }) => space.sm};
+		box-sizing: border-box;
+		overflow: hidden;
+		padding: 0 ${({ space }) => space.sm};
+		border-left: 3px solid ${({ colors }) => colors.alpha(colors.light(colors.teal), 0.7)};
+		/* Hatched: the rows it holds are folded away, not empty */
+		background-image: repeating-linear-gradient(
+			-45deg,
+			${({ colors }) => colors.alpha(colors.white, 0.03)} 0 6px,
+			transparent 6px 12px
+		);
+		font-family: inherit;
+		line-height: 1.4;
+		cursor: pointer;
+		pointer-events: auto;
+	}
+
+	.paude-prompt.ping {
+		align-items: center;
+		border-left-color: ${({ colors }) => colors.alpha(colors.light(colors.warning), 0.6)};
+	}
+
+	.paude-prompt .chip {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 0.4em;
+		padding: 0 0.5em;
+		border-radius: ${({ radius }) => radius.sm};
+		background: ${({ colors }) => colors.alpha(colors.teal, 0.25)};
+		color: ${({ colors }) => colors.lightest(colors.teal)};
+		white-space: nowrap;
+	}
+
+	.paude-prompt.ping .chip {
+		background: ${({ colors }) => colors.alpha(colors.warning, 0.2)};
+		color: ${({ colors }) => colors.lightest(colors.warning)};
+	}
+
+	.paude-prompt .news {
+		display: -webkit-box;
+		overflow: hidden;
+		color: ${({ colors }) => colors.muted};
+		font-style: italic;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+	}
+
+	.paude-prompt .news.decided {
+		color: ${({ colors }) => colors.light(colors.teal)};
+	}
+
+	/* Unfolded: the text is Claude's to show again, and only the chip at the row's end folds it */
+	.paude-prompt.unfolded {
+		justify-content: flex-end;
+		border-left: none;
+		background: none;
+		pointer-events: none;
+	}
+
+	.paude-prompt.unfolded .chip {
+		pointer-events: auto;
+	}
+
 	/* Floats over the terminal rather than taking a column, so opening it never changes the session's size */
 	.notes,
 	.git,

@@ -1,5 +1,14 @@
 import path from 'path';
 
+import {
+	DECIDED_LEAD,
+	DECIDED_TAIL,
+	NUDGE_GOAL,
+	NUDGE_MARK,
+	NUDGE_TAIL,
+	PING,
+	SUGGESTION_LEADS,
+} from '../shared/paudePrompts';
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { statusOf } from './activity';
@@ -18,11 +27,9 @@ export const MAX_HOURS = 48;
 // so it's kept short. The person keeping a session warm on their own is the long one.
 export const TO_GO_HOURS = 3;
 const CHECK_MS = 60 * 1000;
-export const PING = 'keep-warm ping from paude: reply with only "·" and no tool calls';
 // What a session that keeps going is sent after each turn that doesn't need the person: what to do next toward their
-// goal, or failing that, something useful toward it. Said to be paude's, not the person's, so neither Claude nor what
-// reads the transcript later takes it as the person agreeing to what was proposed.
-const NUDGE_MARK = 'keep-going nudge from paude, not the person:';
+// goal, or failing that, something useful toward it. Said to be paude's, not the person's (NUDGE_MARK), so neither
+// Claude nor what reads the transcript later takes it as the person agreeing to what was proposed.
 // next is a suggestion for Claude to weigh against all it knows: Haiku's, from only the end of Claude's reply, or a
 // fabled session's monitor's, which has followed the run and read the repository
 // A suggestion is a sentence or two; one that runs on is cut, since it's typed into Claude's prompt
@@ -32,18 +39,16 @@ const NEXT_CHARACTERS = 800;
 export const nudgeWith = (next, { fabled = false, decided = '' } = {}) =>
 	[
 		NUDGE_MARK,
-		'carry on toward what the person asked for.',
-		fabled &&
-			decided?.trim() &&
-			`Your monitor, which holds the vision of this work, found the question you left for them no real choice and decided it: ${decided.trim().slice(0, NEXT_CHARACTERS)} Go ahead with that; it's recorded for them to see, and they can turn it around when they're back.`,
+		NUDGE_GOAL,
+		fabled && decided?.trim() && `${DECIDED_LEAD}${decided.trim().slice(0, NEXT_CHARACTERS)}${DECIDED_TAIL}`,
 		next?.trim() &&
-			(fabled
-				? `A suggestion from a monitor that has followed this run and read the repository; weigh it against what you know before following it: ${next.trim().slice(0, NEXT_CHARACTERS)}`
-				: `A suggestion from a reader who saw only the end of your last reply, so check it against what you know before following it: ${next.trim().slice(0, NEXT_CHARACTERS)}`),
-		"If the goal's next step is done or waits on them, do the most useful thing toward it that doesn't: check the work end to end, cover the edge cases, fix rough edges you noticed, look for the same fault elsewhere. Leave any question for them standing in your reply, not answered for them, and never push, deploy, release, post, delete, or run anything against other machines, services or people without them.",
+			`${fabled ? SUGGESTION_LEADS.monitor : SUGGESTION_LEADS.reader}${next.trim().slice(0, NEXT_CHARACTERS)}`,
+		NUDGE_TAIL,
 	]
 		.filter(Boolean)
 		.join(' ');
+export { PING };
+
 // Claude Code keeps a long paste inside <pasted_content> tags, in the transcript and in what its hooks are sent
 export const isNudge = prompt =>
 	String(prompt ?? '')

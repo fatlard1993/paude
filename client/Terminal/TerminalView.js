@@ -49,6 +49,7 @@ import {
 	gpuRenderer,
 	touchToClaude,
 } from './claudeTerminal';
+import { paudePrompts } from './paudePrompts';
 import claudeKeys from './claudeKeys';
 import { claudePointer, wheelToClaude } from './claudePointer';
 import { acceptFiles, attachFiles, pickFiles } from './fileDrop';
@@ -657,6 +658,7 @@ export default class TerminalView extends View {
 		phoneTyping(this.terminal);
 		gpuRenderer(this.terminal);
 		redrawWhenSymbolsLoad(this.terminal);
+		paudePrompts({ terminal: this.terminal, screen: this.screen.elem });
 		if (identity()?.owner)
 			forkButtons({
 				terminal: this.terminal,

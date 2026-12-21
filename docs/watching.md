@@ -96,6 +96,8 @@ Claude Code keeps a conversation in its prompt cache for an hour after Claude la
 
 A ping waits while Claude is working, asking something, or has something typed in its prompt box, and its turn isn't counted as news for anyone watching.
 
+In the session's terminal in the browser, a ping and Claude's dot answering it are folded under one band that says the session was kept warm.
+
 Each ping costs a cached read of the whole conversation (about a tenth of reading it fresh), so it's worth it for deep work you'll come back to, not for every session.
 
 A session kept warm isn't closed for sitting unattended, and stops being kept warm when it ends.
@@ -151,6 +153,10 @@ A nudge goes in under the same rules as a ping: not while Claude works or asks, 
 - Its 12 hours count from your last real prompt.
 
 paude's log says what each turn was sent to do, or why it waited.
+
+### In the terminal
+
+In the session's terminal in the browser, each nudge is folded under a band of its own. The band says it was paude's, with the suggestion the nudge passed on (and what a monitor decided, for a fabled session), rather than showing the same paragraph again. Press the band to read what was sent, and its **Fold** chip to put it away again. Claude Code lays out its own rows, so a folded nudge keeps its height, hatched.
 
 ### In the universe
 
