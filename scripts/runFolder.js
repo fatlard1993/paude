@@ -11,8 +11,9 @@ import path from 'path';
 // paths otherwise wouldn't
 const ROOT = realpathSync(os.tmpdir());
 const PREFIX = 'paude-test-';
+const NAME_END = '-[^\\0 /]+';
 const RUN_DIR = new RegExp(
-	`(?:^|\\0| )TMPDIR=(${ROOT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/${PREFIX}(\\d+)-[^\\0 /]+)`,
+	`(?:^|\\0| )TMPDIR=(${ROOT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:/${PREFIX}\\d+${NAME_END})*/${PREFIX}(\\d+)${NAME_END})`,
 );
 
 const alive = pid => {
@@ -61,10 +62,10 @@ const kill = pids => {
 };
 
 export const reap = dirs => {
-	const doomed = new Set(dirs);
+	const doomed = dir => dirs.some(gone => dir === gone || dir.startsWith(`${gone}/`));
 
-	kill(runProcesses().flatMap(found => (doomed.has(found.dir) ? [found.pid] : [])));
-	for (const dir of doomed) rmSync(dir, { recursive: true, force: true });
+	kill(runProcesses().flatMap(found => (doomed(found.dir) ? [found.pid] : [])));
+	for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 };
 
 // Held, so its pipe stays open as long as this run does

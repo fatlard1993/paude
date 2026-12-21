@@ -1,7 +1,9 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import { join } from 'path';
 import { afterEach, expect, test } from 'bun:test';
+
+import { reap } from './runFolder';
 
 let folder;
 let left = [];
@@ -56,4 +58,27 @@ setInterval(() => {}, 1000);
 		serverAlive: false,
 		folderLeft: false,
 	});
+});
+
+test("a run inside another run's folder has its processes ended with its folder, and with the outer one's", async () => {
+	folder = mkdtempSync(join(realpathSync(os.tmpdir()), '..', `paude-test-${process.pid}-`));
+	const inner = join(folder, `paude-test-${process.pid}-inner`);
+	const sleepIn = dir => {
+		mkdirSync(dir, { recursive: true });
+
+		return Bun.spawn(['sleep', '60'], { env: { ...process.env, TMPDIR: dir }, detached: true }).pid;
+	};
+
+	const reapedByItsOwn = sleepIn(inner);
+	const reapedByTheOuter = sleepIn(join(folder, `paude-test-${process.pid}-other`));
+
+	left = [reapedByItsOwn, reapedByTheOuter];
+	reap([inner]);
+	await Bun.sleep(100);
+	const ownAfterItsOwn = alive(reapedByItsOwn);
+
+	reap([folder]);
+	await Bun.sleep(100);
+
+	expect({ own: ownAfterItsOwn, outer: alive(reapedByTheOuter) }).toEqual({ own: false, outer: false });
 });
