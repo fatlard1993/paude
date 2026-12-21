@@ -176,15 +176,26 @@ const readouts = parts => {
 // The crew's portraits are drawn smaller than a card's own
 const CREW_SCALE = 2;
 
-// A grey for each session at it, its light at its feet, named by its title
+// A grey for each session at it, its light at its feet, named by its title; one with `run` is pressed to go to it
 const crew = members => {
 	const row = element('div', 'crew');
 
-	for (const { session, light } of members) {
+	for (const { session, light, run } of members) {
 		const member = element('span', 'member');
 
 		member.title = `${session.title || session.project || 'A new session'}: ${STATUS_WORDS[light] ?? light}`;
 		member.append(portrait(session, light, CREW_SCALE), statusLight(light));
+		if (run) {
+			member.classList.add('pressable');
+			member.tabIndex = 0;
+			member.setAttribute('role', 'button');
+			member.addEventListener('click', run);
+			member.addEventListener('keydown', event => {
+				if (event.key !== 'Enter' && event.key !== ' ') return;
+				event.preventDefault();
+				run();
+			});
+		}
 		row.append(member);
 	}
 

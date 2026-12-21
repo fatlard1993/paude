@@ -2296,6 +2296,20 @@ export default class Universe extends View {
 		};
 	}
 
+	// A card's crew, each face pressed as its grey on the ship is: picked, the card about it
+	pressableCrew(crew = []) {
+		return crew.map(member => ({
+			...member,
+			run: () => {
+				const worker = this.aboard.workers.get(member.session.key);
+
+				if (!worker) return;
+				this.select(selectionOf({ kind: 'worker', worker }, this));
+				this.paintFocus();
+			},
+		}));
+	}
+
 	// The view flown to what the panel is about: a grey where it is (its seat, its couch, its way), a project's machine,
 	// engineering, the bridge, the lounge or another room
 	lookCloser({ kind, worker, group, bay, engine, room }) {
@@ -2374,6 +2388,7 @@ export default class Universe extends View {
 
 			return {
 				...flyout,
+				crew: this.pressableCrew(flyout.crew),
 				items: [
 					...workersIn(bay.sessions).map(workerItem),
 					...checkouts.map(checkout => ({

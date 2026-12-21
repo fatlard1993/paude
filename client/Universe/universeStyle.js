@@ -317,6 +317,17 @@ export const Stage = styled(
 			gap: 2px;
 		}
 
+		.crew .member.pressable {
+			padding: 2px 2px 0;
+			cursor: pointer;
+		}
+
+		.crew .member.pressable:hover,
+		.crew .member.pressable:focus-visible {
+			outline: 1px solid ${colors.light(colors.teal)};
+			background: ${colors.alpha(colors.white, 0.06)};
+		}
+
 		.crew .portrait {
 			image-rendering: pixelated;
 		}
