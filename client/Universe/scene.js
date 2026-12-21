@@ -553,12 +553,19 @@ const loadOf = uses => Math.min(1, Math.log2(1 + uses) / 6);
 // An engine's appliances: Claude itself (its reactor), then one for each thing it can reach, its MCP servers among
 // them; each with the sessions at it, its uses and failures in the last ten minutes (`usage`, as the server counts
 // them), and its latest uses, each with its session where that's still known (`log`)
+// Two counts by the minute added, either of which may not be known (an older paude doesn't count them)
+export const addMinutes = (a, b) => (a && b ? a.map((count, index) => count + (b[index] ?? 0)) : (a ?? b ?? null));
+
 export const appliancesOf = (tools, sessions, usage = {}, log = {}) => {
 	const working = sessions.filter(({ status }) => status === 'working');
 	const at = key => working.filter(({ tool }) => tool && facilityOf(tool) === key);
 	const all = Object.values(usage).reduce(
-		(sum, { uses, failures }) => ({ uses: sum.uses + uses, failures: sum.failures + failures }),
-		{ uses: 0, failures: 0 },
+		(sum, { uses, failures, minutes }) => ({
+			uses: sum.uses + uses,
+			failures: sum.failures + failures,
+			minutes: addMinutes(sum.minutes, minutes),
+		}),
+		{ uses: 0, failures: 0, minutes: null },
 	);
 
 	return [
@@ -577,6 +584,7 @@ export const appliancesOf = (tools, sessions, usage = {}, log = {}) => {
 			users: at(key),
 			uses: usage[key]?.uses ?? 0,
 			failures: usage[key]?.failures ?? 0,
+			minutes: usage[key]?.minutes ?? null,
 			log: (log[key] ?? []).map(use => ({ ...use, session: sessions.find(({ id }) => id === use.session) })),
 		})),
 	].map(appliance => ({ ...appliance, active: appliance.users.length > 0, load: loadOf(appliance.uses) }));
@@ -886,6 +894,7 @@ const systemsOf = (engines, keyOf = (engine, appliance) => appliance.key) => {
 				users: [],
 				uses: 0,
 				failures: 0,
+				minutes: null,
 				log: [],
 				engines: [],
 			};
@@ -894,6 +903,7 @@ const systemsOf = (engines, keyOf = (engine, appliance) => appliance.key) => {
 			known.log = [...known.log, ...(appliance.log ?? [])].sort((a, b) => a.ago - b.ago).slice(0, LOG_LENGTH);
 			known.uses += appliance.uses;
 			known.failures += appliance.failures;
+			known.minutes = addMinutes(known.minutes, appliance.minutes);
 			known.engines.push({ name: engine.name, hue: engine.hue, uses: appliance.uses });
 			systems.set(keyOf(engine, appliance), known);
 		}

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { huesApart } from '../../shared/hues';
 import Ship, {
+	addMinutes,
 	BEFORE_SCREEN,
 	BEHIND_CONSOLE,
 	FLOOR_LAYER,
@@ -4360,4 +4361,11 @@ test("a phone's drawer put away refits a view resting on its frame, and keeps wh
 	expect(made.flyingTo).toEqual({ x, y: y - 200 / zoom, zoom });
 	run(made, 20);
 	expect(made.camera.zoom).toBe(zoom);
+});
+
+test("two paudes' uses by the minute add up minute for minute, and one that doesn't count them adds nothing", () => {
+	expect(addMinutes([1, 0, 2], [0, 3, 1])).toEqual([1, 3, 3]);
+	expect(addMinutes(null, [0, 3, 1])).toEqual([0, 3, 1]);
+	expect(addMinutes([1, 0, 2], undefined)).toEqual([1, 0, 2]);
+	expect(addMinutes(null, null)).toBe(null);
 });

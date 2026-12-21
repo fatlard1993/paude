@@ -52,6 +52,14 @@ The glance adds what the session is doing, what's in its way, and what it has le
 
 The bridge's card leads with the ship's numbers: at work, needing you, commits to push, and how far it has come. Under them is a fuel gauge for each of the account's limits as `/usage` tells them, the 5 hours, the week and each model's week. Each gauge shows what's left, warns under a fifth, and is alarmed once a limit is in force. Where the limits aren't known, the gauge is paude's estimate of the tank, or striped until a limit first measures it. Engineering's card and each tank's glance show the same gauges.
 
+The rest of the ship's cards carry instruments of their own:
+
+- A deck's card counts its sessions, its files changed and its commits to push, with what it's written in, its size and its age under its name.
+- The hold's cargo counts what's changed and what's to push.
+- A pull request's pod has a pip for each check: red failing, amber running, teal passing.
+- A shared system's card draws its uses minute by minute over the last ten, amber when some failed.
+- The connection to another paude shows bars of signal by how fast it answers.
+
 ![A session's card beside its grey on the bridge: its portrait and light, its context and cache gauges, then what it's doing, its branch and changes, and its verbs](universe-card.png)
 
 A fabled session's monitor stands behind it: a taller grey of another strain, brought to the airlock by a long dark craft of Fable's livery and walked to its place. It's walked back to the airlock, where such a craft comes for it, when the session stops being fabled or is deleted. When the session stops to ask you something, the monitor takes it in for a moment with its skull aglow, then raises an arm to point at the terminal. It jabs at the terminal for a few seconds each time it prompts the session.

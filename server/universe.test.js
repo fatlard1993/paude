@@ -162,6 +162,19 @@ test("each facility's uses in the last ten minutes, and how many failed", async 
 	expect(usageOf(Date.now() + 11 * 60_000)).toEqual({});
 });
 
+test("each facility's uses are counted by the minute, the latest minute last", async () => {
+	const session = {};
+
+	await noteTool(session, 'Read');
+	await noteTool(session, 'Grep');
+
+	const now = Date.now();
+
+	expect(usageOf(now).library.minutes).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+	// Three and a half minutes on, they're three minutes before the latest
+	expect(usageOf(now + 3.5 * 60_000).library.minutes).toEqual([0, 0, 0, 0, 0, 0, 2, 0, 0, 0]);
+});
+
 test("each facility's log says what its latest uses were used on, newest first", async () => {
 	const session = { id: 's1', cwd: '/home/me/app' };
 

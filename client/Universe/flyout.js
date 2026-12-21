@@ -266,6 +266,36 @@ export const cargoWords = ({ changed, unpushed }) =>
 		.filter(Boolean)
 		.join(' · ') || 'all shipped';
 
+// What's not shipped from checkouts, in big numbers: files changed, commits to push
+const cargoReadouts = checkouts => {
+	const sum = key => checkouts.reduce((total, checkout) => total + (checkout[key] ?? 0), 0);
+
+	return [
+		{ key: 'changed', value: sum('changed'), tone: 'busy' },
+		{ key: 'to push', value: sum('unpushed'), tone: 'warn' },
+	];
+};
+
+// The most of a pull request's checks shown a pip each
+const MOST_PIPS = 24;
+
+// A pip for each of a pull request's checks: failing first, then running, then passing
+export const checkPips = ({ passing, failing, pending }) =>
+	[...Array(failing).fill('fail'), ...Array(pending).fill('now'), ...Array(passing).fill('done')].slice(0, MOST_PIPS);
+
+// How a connection's answer time reads as bars of signal, 0 to 4: none for no answer
+const SIGNAL_MS = [80, 200, 500];
+
+export const signalOf = ms => (ms === null ? 0 : 4 - SIGNAL_MS.filter(limit => ms >= limit).length);
+
+// A system's uses minute by minute over the last ten, as a sparkline
+const useSpark = ({ minutes, uses, failures }) => ({
+	key: 'lately',
+	spark: minutes,
+	tone: failures ? 'warn' : '',
+	words: `${plural(uses, 'use')} in the last ten minutes${failures ? `, ${failures} failed` : ''}`,
+});
+
 const lookHint = (ship, at) => (ship.looking === at ? 'Press to see everything' : 'Press to look closer');
 
 const ROOM_FLYOUT = (target, ship) => ({
@@ -374,12 +404,16 @@ const FLYOUTS = {
 			hint: 'Press to see what it was used on',
 		};
 	},
-	link: ({ engine }) => {
-		return {
-			title: `Connection to ${engine.name}`,
-			rows: [['answers in', engine.link === null ? 'no answer' : `${engine.link} ms`]],
-		};
-	},
+	link: ({ engine }) => ({
+		title: `Connection to ${engine.name}`,
+		instruments: [
+			{
+				key: 'signal',
+				signal: signalOf(engine.link),
+				words: engine.link === null ? 'no answer' : `answers in ${engine.link} ms`,
+			},
+		],
+	}),
 	// A project's rack: what each of its sessions there runs beside Claude, each under its name when there are several
 	processes: target => {
 		const workers = target.workers ?? [target.worker];
@@ -408,11 +442,17 @@ const FLYOUTS = {
 		return {
 			title: `#${pullRequest.number} ${pullRequest.title}`,
 			hue: ship.projectHues?.get(target.checkout.project),
+			subtitle: whereCheckout(target.checkout),
+			instruments: [
+				{
+					key: 'checks',
+					pips: checkPips(pullRequest.checks),
+					words: `${passing} passing, ${failing} failing, ${pending} running`,
+				},
+			],
 			rows: [
-				['project', whereCheckout(target.checkout)],
 				['branch', branch],
 				['state', pullRequest.draft ? 'a draft' : 'waiting for sign-off'],
-				['checks', `${passing} passing, ${failing} failing, ${pending} running`],
 			],
 			hint: 'Press to review it',
 		};
@@ -522,9 +562,8 @@ const FLYOUTS = {
 		return {
 			title: `${checkout.project}: changes`,
 			hue: ship.projectHues?.get(checkout.project),
+			readouts: cargoReadouts([checkout]),
 			rows: [
-				['changed', plural(checkout.changed, 'file')],
-				['to push', plural(checkout.unpushed, 'commit')],
 				['branch', whereWorking(checkout)],
 				['checkout', `${checkout.root} on ${checkout.engineName}`],
 			],
@@ -601,15 +640,16 @@ const FLYOUTS = {
 
 		return {
 			title: system.key.startsWith('mcp:') ? `${system.word} (MCP)` : titled(room?.name ?? system.label),
+			subtitle: system.about,
+			instruments: [system.minutes && useSpark(system)],
 			rows: [
-				['for', system.about],
 				['now', system.active ? system.users.map(({ title, project }) => title || project).join(', ') : 'not in use'],
-				['lately', `${plural(system.uses, 'use')} in the last ten minutes`],
+				!system.minutes && ['lately', `${plural(system.uses, 'use')} in the last ten minutes`],
 				system.engines.length > 1 && [
 					'by machine',
 					system.engines.map(({ name, uses }) => `${name} ${uses}`).join(', '),
 				],
-				system.failures && ['failed', `${system.failures} of them`],
+				!system.minutes && system.failures && ['failed', `${system.failures} of them`],
 			],
 			hint,
 		};
@@ -629,15 +669,24 @@ const FLYOUTS = {
 	},
 
 	bay: ({ bay }, ship) => {
-		const cargo = (bay.cargo ?? []).map(cargoWords).join('; ');
 		const { language, files, since, commits } = bay.character ?? {};
 
 		return {
 			title: bay.name,
 			hue: bay.hue,
+			subtitle: [
+				language && `written in ${LANGUAGE_NAMES[language] ?? language}`,
+				files && plural(files, 'file'),
+				since && `since ${new Date(since).toLocaleDateString()}, ${plural(commits, 'commit')}`,
+			]
+				.filter(Boolean)
+				.join(' · '),
+			readouts: [
+				{ key: 'sessions', value: bay.sessions.length, tone: 'busy' },
+				...cargoReadouts((ship.cargo ?? []).filter(({ project }) => project === bay.name)),
+			],
 			rows: [
 				bay.own && ['core', 'the ship runs on this project: the paude showing it runs from here'],
-				['sessions', plural(bay.sessions.length, 'session')],
 				[
 					'on',
 					bay.engines.length > 1
@@ -649,10 +698,6 @@ const FLYOUTS = {
 								.join(', ')
 						: bay.engines.map(({ name }) => name).join(', '),
 				],
-				cargo && ['changes', cargo],
-				language && ['written in', LANGUAGE_NAMES[language] ?? language],
-				files && ['size', plural(files, 'file')],
-				since && ['since', `${new Date(since).toLocaleDateString()}, ${plural(commits, 'commit')}`],
 			],
 			hint: `${lookHint(ship, bay.name)} · right-click or hold for orders`,
 		};

@@ -102,14 +102,51 @@ const pips = states => {
 	return row;
 };
 
-// Each of a card's instruments: its name, its gauge or pips, and its reading in words under them
+// A count for each stretch of time as a bar, each as tall as its share of the busiest, oldest first
+const spark = (counts, tone) => {
+	const row = element('div', `spark${tone ? ` ${tone}` : ''}`);
+	const most = Math.max(1, ...counts);
+
+	for (const count of counts) {
+		const bar = element('span', count ? 'bar' : 'bar none');
+
+		bar.style.height = `${Math.max(1, Math.round((count / most) * 100))}%`;
+		row.append(bar);
+	}
+
+	return row;
+};
+
+// A connection's bars, each taller than the last, `lit` of them lit
+const SIGNAL_BARS = 4;
+
+const signal = lit => {
+	const row = element('div', `signal${lit <= 1 ? ' weak' : ''}`);
+
+	for (let bar = 0; bar < SIGNAL_BARS; bar++) {
+		const each = element('span', bar < lit ? 'bar lit' : 'bar');
+
+		each.style.height = `${((bar + 1) / SIGNAL_BARS) * 100}%`;
+		row.append(each);
+	}
+
+	return row;
+};
+
+const dial = part =>
+	(part.pips && pips(part.pips)) ||
+	(part.spark && spark(part.spark, part.tone)) ||
+	(part.signal !== undefined && signal(part.signal)) ||
+	gauge(part);
+
+// Each of a card's instruments: its name, its gauge, pips, sparkline or signal, and its reading in words under them
 const instruments = parts => {
 	const panel = element('div', 'instruments');
 
 	for (const part of parts) {
 		const each = element('div', 'instrument');
 
-		each.append(element('span', 'key', part.key), part.pips ? pips(part.pips) : gauge(part));
+		each.append(element('span', 'key', part.key), dial(part));
 		each.append(element('span', 'reading', part.words));
 		panel.append(each);
 	}
@@ -146,5 +183,12 @@ export const paintedParts = ({ subtitle, light, portrait: session, readouts: num
 	session && [greyLook(session), session.status],
 	parts
 		.filter(Boolean)
-		.map(({ key, fill, words, pips: states, drain }) => [key, drain ? 'drain' : fill, words, states]),
+		.map(({ key, fill, words, pips: states, spark: counts, signal: lit, drain }) => [
+			key,
+			drain ? 'drain' : fill,
+			words,
+			states,
+			counts,
+			lit,
+		]),
 ];

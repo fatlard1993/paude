@@ -158,15 +158,18 @@ export const noteTool = async (session, name, failed = false, input = undefined)
 	if (toolsFile) await writeJsonFile(toolsFile, () => [...tools]);
 };
 
-// Each facility's uses in the last ten minutes, and how many of them failed: { [facility]: { uses, failures } }
+// Each facility's uses in the last ten minutes, how many of them failed, and how many each minute, oldest first:
+// { [facility]: { uses, failures, minutes } }
 export const usageOf = (now = Date.now()) => {
 	uses = uses.filter(({ at }) => now - at < USAGE_MS);
 
 	const usage = {};
+	const minutes = USAGE_MS / 60_000;
 
-	for (const { facility, failed } of uses) {
-		usage[facility] ??= { uses: 0, failures: 0 };
+	for (const { at, facility, failed } of uses) {
+		usage[facility] ??= { uses: 0, failures: 0, minutes: Array(minutes).fill(0) };
 		usage[facility].uses += 1;
+		usage[facility].minutes[minutes - 1 - Math.floor((now - at) / 60_000)] += 1;
 		if (failed) usage[facility].failures += 1;
 	}
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { doing, flyoutOf, fuelGauges, shipReadouts, statusLight, tankGauges } from './flyout';
+import { checkPips, doing, flyoutOf, fuelGauges, shipReadouts, signalOf, statusLight, tankGauges } from './flyout';
 
 test("a session's card says how much of its context is used and how much is left, as Claude's status line counts it", () => {
 	const session = {
@@ -188,4 +188,57 @@ test("the bridge's readouts count what's at work, what needs you, the commits to
 		'to push': [5, 'busy'],
 		delivered: [41, undefined],
 	});
+});
+
+test("a pull request's checks are a pip each, failing first, then running, then passing", () => {
+	expect(checkPips({ passing: 2, failing: 1, pending: 1 })).toEqual(['fail', 'now', 'done', 'done']);
+	expect(checkPips({ passing: 40, failing: 0, pending: 0 })).toHaveLength(24);
+});
+
+test("a connection's signal: four bars for a quick answer, fewer the slower it is, none for no answer", () => {
+	expect([10, 80, 200, 500, 2000, null].map(signalOf)).toEqual([4, 3, 2, 1, 1, 0]);
+});
+
+test("a system's card draws its uses minute by minute when its paude counts them, and says them in words when not", () => {
+	const ship = { looking: 'all' };
+	const system = { key: 'reactor', about: 'shell commands', users: [], uses: 3, failures: 1, engines: [] };
+	const counted = flyoutOf(
+		{ kind: 'system', room: { name: 'reactor' }, system: { ...system, minutes: [0, 1, 2] } },
+		ship,
+	);
+	const older = flyoutOf({ kind: 'system', room: { name: 'reactor' }, system: { ...system, minutes: null } }, ship);
+	const keys = card => card.rows.filter(Boolean).map(([key]) => key);
+
+	expect(counted.instruments[0]).toEqual({
+		key: 'lately',
+		spark: [0, 1, 2],
+		tone: 'warn',
+		words: '3 uses in the last ten minutes, 1 failed',
+	});
+	expect(keys(counted)).not.toContain('lately');
+	expect(older.instruments.filter(Boolean)).toEqual([]);
+	expect(keys(older)).toEqual(['now', 'lately', 'failed']);
+});
+
+test("a project's card counts its sessions, files changed and commits to push across its checkouts", () => {
+	const bay = {
+		name: 'shop',
+		sessions: ['here/a', 'here/b'],
+		engines: [{ key: 'here', name: 'dellbook' }],
+		character: { language: 'js', files: 120 },
+	};
+	// Its project's checkouts among the ship's, not another project's
+	const cargo = [
+		{ project: 'shop', changed: 3, unpushed: 1 },
+		{ project: 'shop', changed: 1, unpushed: 0 },
+		{ project: 'demo', changed: 9, unpushed: 9 },
+	];
+	const card = flyoutOf({ kind: 'bay', bay }, { looking: 'all', cargo });
+
+	expect(card.readouts.map(({ key, value }) => [key, value])).toEqual([
+		['sessions', 2],
+		['changed', 4],
+		['to push', 1],
+	]);
+	expect(card.subtitle).toBe('written in JavaScript · 120 files');
 });

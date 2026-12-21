@@ -293,6 +293,44 @@ export const Stage = styled(
 			background: ${colors.light(colors.warning)};
 		}
 
+		.pip.fail {
+			background: ${colors.light(colors.danger)};
+		}
+
+		.spark,
+		.signal {
+			display: flex;
+			align-items: flex-end;
+			gap: 2px;
+			height: 18px;
+		}
+
+		.spark .bar {
+			flex: 1;
+			background: ${colors.light(colors.teal)};
+		}
+
+		.spark.warn .bar {
+			background: ${colors.light(colors.warning)};
+		}
+
+		.spark .bar.none {
+			background: ${colors.alpha(colors.white, 0.12)};
+		}
+
+		.signal .bar {
+			width: 5px;
+			background: ${colors.alpha(colors.white, 0.12)};
+		}
+
+		.signal .bar.lit {
+			background: ${colors.light(colors.teal)};
+		}
+
+		.signal.weak .bar.lit {
+			background: ${colors.light(colors.warning)};
+		}
+
 		@media (prefers-reduced-motion: no-preference) {
 			.light.working,
 			.pip.now {
