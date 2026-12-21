@@ -47,6 +47,15 @@ test('a login is believed for 30 seconds', async () => {
 	expect(status.asked).toBe(2);
 });
 
+test('a login past its time limit is a logout, though Claude still calls it logged in', async () => {
+	const at = Date.parse('2026-12-20T16:00:00Z');
+	const status = expires => async () => ({ loggedIn: true, loginExpiresAt: expires });
+
+	expect(await loginChecker({ status: status('2026-12-20T15:59:59Z'), now: () => at })()).toBe(false);
+	expect(await loginChecker({ status: status('2027-01-17T08:03:52Z'), now: () => at })()).toBe(true);
+	expect(await loginChecker({ status: status(undefined), now: () => at })()).toBe(true);
+});
+
 test("a Claude that can't say starts as before", async () => {
 	expect(await loginChecker({ status: async () => ({}) })()).toBeNull();
 	expect(await loginChecker({ status: () => Promise.reject(new Error('unknown command')) })()).toBeNull();

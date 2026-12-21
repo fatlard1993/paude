@@ -24,7 +24,12 @@ export const loginChecker = ({ status = () => readStatus(claudeCommand()), now =
 		if (now() - loggedInAt < LOGGED_IN_FOR_MS) return Promise.resolve(true);
 
 		asking ??= status()
-			.then(({ loggedIn }) => (typeof loggedIn === 'boolean' ? loggedIn : null))
+			.then(({ loggedIn, loginExpiresAt }) => {
+				if (typeof loggedIn !== 'boolean') return null;
+
+				// A login past its time limit is still reported as logged in, while every request fails asking for /login
+				return loggedIn && !(Date.parse(loginExpiresAt) <= now());
+			})
 			.catch(() => null)
 			.then(loggedIn => {
 				if (loggedIn) loggedInAt = now();
