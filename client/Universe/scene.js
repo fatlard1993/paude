@@ -1757,14 +1757,6 @@ export default class Ship {
 			},
 			{ busy: [], lately: {} },
 		);
-		this.journey = answers.reduce(
-			(sum, { journey }) => {
-				for (const kind of Object.keys(sum)) sum[kind] += journey?.[kind] ?? 0;
-
-				return sum;
-			},
-			{ replies: 0, commits: 0, artifacts: 0, distance: 0, lately: 0 },
-		);
 		this.bridge = this.layout.bridge;
 		this.lounge = this.layout.lounge;
 
@@ -2830,7 +2822,7 @@ export default class Ship {
 			if (joining) Object.assign(this.camera, this.joinGoal() ?? {});
 		}
 		if (this.openWanted && this.arrived() && !this.joining()) this.open();
-		// The ship under way: space streams past astern, faster the more was delivered in the last hour
+		// The ship under way: space streams past astern, faster the faster its fuel burns
 		const burning = flowOf(this.tanks.reduce((sum, { rate }) => sum + rate, 0));
 
 		const pace = 1 + (STAR_PACE.most - 1) * burning ** 2;
@@ -3275,7 +3267,6 @@ export default class Ship {
 			standing.push(
 				...drawHangar(ctx, art, label, this.layout.hangar, {
 					time: this.time,
-					journey: this.journey,
 					launching: this.haulers.length > 0,
 					tugAway: this.haulers.length > 0,
 				}),
@@ -3689,8 +3680,6 @@ export default class Ship {
 		if (engineering) rooms.push(box(engineering, running ? WARM : IDLE, running ? 0.55 : 0.3));
 		if (this.bridge) {
 			rooms.push(box(this.bridge, [170, 200, 255], this.people.size ? 0.95 : 0.45));
-			if (this.layout.hangar?.log)
-				lights.push({ ...this.layout.hangar.log, r: 22, color: [255, 190, 90], strength: 0.6 });
 		}
 		if (this.lounge) rooms.push(box(this.lounge, [255, 186, 140], 0.5));
 		if (this.layout.materializer)
@@ -4749,9 +4738,6 @@ export default class Ship {
 			if (this.camera.zoom >= 4) label('new session', cloner, { color: PALETTE.t, align: 'center', size: 1, gap: 6 });
 		}
 
-		const log = this.layout.hangar?.log;
-
-		if (log) this.hits.push({ ...this.toScreen(log), r: 8 * this.camera.zoom, kind: 'journey', journey: this.journey });
 		// The airlock, where invites are made and revoked
 		this.hits.push({
 			...this.toScreen(this.art({ x: this.airlock.x, y: bridge.y + (bridge.face ?? FACE) / 2 })),

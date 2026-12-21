@@ -133,7 +133,7 @@ export const tankGauges = (tank, { named = false } = {}) => {
 // Every tank's gauges, its plan named in each when there's more than one
 export const fuelGauges = tanks => tanks.flatMap(tank => tankGauges(tank, { named: tanks.length > 1 }));
 
-// The ship's health in big numbers: at work, needing you, commits waiting to be pushed, and how far it's come
+// The ship's health in big numbers: at work, needing you, and commits waiting to be pushed
 export const shipReadouts = ship => {
 	const needs = triage(ship.sessions, ship.read).length;
 	const unpushed = ship.cargo.reduce((sum, { unpushed: count }) => sum + (count ?? 0), 0);
@@ -142,11 +142,6 @@ export const shipReadouts = ship => {
 		{ key: 'working', value: ship.sessions.filter(({ status }) => status === 'working').length, tone: 'busy' },
 		{ key: 'needs you', value: needs, tone: needs ? 'warn' : '' },
 		{ key: 'to push', value: unpushed, tone: unpushed ? 'busy' : '' },
-		{
-			key: 'delivered',
-			value: ship.journey?.distance ?? 0,
-			about: 'A reply counts one, an artifact two, a pushed commit five',
-		},
 	];
 };
 
@@ -662,17 +657,6 @@ const FLYOUTS = {
 		hint: 'Press for the chat',
 	}),
 
-	journey: ({ journey }) => ({
-		title: 'Delivered',
-		subtitle: `${journey.lately} further in the last hour`,
-		readouts: [
-			{ key: 'distance', value: journey.distance, tone: 'busy' },
-			{ key: journey.replies === 1 ? 'reply' : 'replies', value: journey.replies },
-			{ key: 'artifacts', value: journey.artifacts },
-			{ key: 'pushed', value: journey.commits },
-		],
-		hint: 'A reply counts one, an artifact two, a pushed commit five',
-	}),
 	inspection: ({ bay, sessions }) => ({
 		title: `${bay.name}: tested?`,
 		instruments: [

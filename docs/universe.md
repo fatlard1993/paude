@@ -51,7 +51,7 @@ Pointing at a grey gives a glance at its session. The glance shows the grey's po
 
 The glance adds what the session is doing, what's in its way, and what it has left to ship. Pressing the grey gives its whole card beside the room: the same gauges, then everything else about it, and its verbs.
 
-The bridge's card leads with the ship's numbers: at work, needing you, commits to push, and how far it has come. Under them is a fuel gauge for each of the account's limits as `/usage` tells them, the 5 hours, the week and each model's week. Each gauge shows what's left, warns under a fifth, and is alarmed once a limit is in force. Where the limits aren't known, the gauge is paude's estimate of the tank, or striped until a limit first measures it, saying meanwhile what's been burned in the last five hours and how fast. Engineering's card and each tank's glance show the same gauges.
+The bridge's card leads with the ship's numbers: at work, needing you, and commits to push. Under them is a fuel gauge for each of the account's limits as `/usage` tells them, the 5 hours, the week and each model's week. Each gauge shows what's left, warns under a fifth, and is alarmed once a limit is in force. Where the limits aren't known, the gauge is paude's estimate of the tank, or striped until a limit first measures it, saying meanwhile what's been burned in the last five hours and how fast. Engineering's card and each tank's glance show the same gauges.
 
 The rest of the ship's cards carry instruments of their own:
 
@@ -65,7 +65,7 @@ The rest of the ship's cards carry instruments of their own:
 - Someone aboard is drawn in their suit in their own color, a subagent as its small grey, and a Fable monitor as itself, with a light for what its session is doing.
 - A machine's card lights by its sessions, red while a usage limit holds them, and counts them; a cabinet's lights by whether it's on and played. A cabinet wears its game's icon, on its side art and its card, or where the game has none (or its hub won't give it), its project's.
 - A QA bench has a pip for each session's verdict: teal tested since its changes, amber changed since, red failing.
-- The journey's log shows how far the ship has come and what made the distance, and paude's own jobs, the other ships and the airlock count what they hold.
+- paude's own jobs, the other ships and the airlock count what they hold.
 - A room says what's in it now, with what it's for in a line under its name: the hold counts its repositories, what's changed and what's to push; shipping, the pushes leaving and the pull requests waiting for review; the materializer, whether a session is on its way; engineering, each machine; the uplinks, each MCP server reached; the transporter, the other ships.
 - A count at nothing is dimmed, so the ones that hold something stand out.
 - The hold's cargo counts what's changed and what's to push.
@@ -83,7 +83,7 @@ Stopped sessions walk to the lounge to watch TV with a beer, the empties piling 
 
 ## What the work makes
 
-What the work makes leaves its module. A reply flies forward to the bridge, a changed file rides to the hold, and each deck's QA bench lights by whether what changed was tested since. The bridge keeps a log of how far the ship has come, everything delivered added up, and space streams past faster the more was delivered in the last hour.
+What the work makes leaves its module. A reply flies forward to the bridge, a changed file rides to the hold, and each deck's QA bench lights by whether what changed was tested since. Space streams past faster the faster the ship burns its fuel.
 
 The ship itself is its health at a glance: each terminal shows on its screen whether its session is at work, waiting for you or has news, the tanks show the fuel, and the hold carries a pod for every repository with work not yet pushed. The bridge's card counts the same in big numbers. **Projects** lists every project, the untouched ones too, to start a session in; another paude's is started there from here. What needs you is listed at the top and marked at any zoom, and a reply opens right there to read and answer.
 

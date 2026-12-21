@@ -38,26 +38,6 @@ import {
 	walls,
 } from './station';
 
-// The ship's log on a room's back wall: how far it has come
-// `on`, where to mount it instead, in art pixels (its foot's middle)
-const stationLog = (ctx, art, label, room, journey, on) => ({
-	y: room.y + (room.face ?? FACE),
-	draw: () => {
-		// Clear of the room's name over its wall's top
-		const at = on ?? art({ x: room.x + room.w / 2, y: room.y + (room.face ?? FACE) + 0.7 });
-		const log = { x: at.x - 13, y: at.y - 10 };
-
-		box(ctx, log.x, log.y, 26, 10, PALETTE.k);
-		rect(ctx, log.x + 2, log.y + 2, 22, 6, '#1a1408');
-		label(
-			String(journey?.distance ?? 0),
-			{ x: log.x + 13, y: log.y + 5 },
-			{ color: PALETTE.y, align: 'center', gap: 6, width: 22, least: 3 },
-		);
-		room.log = { x: log.x + 13, y: log.y + 5 };
-	},
-});
-
 // What's drawn after this stays inside the rooms, until ctx.restore()
 export const clipToShip = (ctx, layout) => {
 	const { left, right, top, bottom } = layout.building;
@@ -1822,19 +1802,17 @@ const ARCH_TALL = 14;
 
 // The hangar: its landing pad under an arch, lights chasing round it, and the tug waiting on it, unless it's away
 // (`tugAway`); its doors are in the hull below
-export const drawHangar = (ctx, art, label, room, { time, journey, launching = false, tugAway = false }) => {
+export const drawHangar = (ctx, art, label, room, { time, launching = false, tugAway = false }) => {
 	floor(ctx, art, room);
 
 	const pad = art(padAt(room));
 
 	return [
 		...walls(ctx, art, label, room, { name: room.name, color: PALETTE.y }),
-		// Its count of what's gone out, the sign atop the pad's arch
-		stationLog(ctx, art, label, room, journey, { x: pad.x, y: pad.y - ARCH_TALL + 2 }),
 		{
 			y: padAt(room).y,
 			draw: () => {
-				// Its arch over the pad, its sign atop it, a warning lamp at each end lit while a pod's going out
+				// Its arch over the pad, a warning lamp at each end lit while a pod's going out
 				for (const side of [-22, 21]) {
 					rect(ctx, pad.x + side, pad.y - ARCH_TALL, 2, ARCH_TALL, PALETTE.k);
 					rect(ctx, pad.x + side, pad.y - ARCH_TALL + 1, 1, ARCH_TALL - 2, PALETTE.l);

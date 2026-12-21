@@ -27,7 +27,6 @@ import { getNotes } from './notes';
 import { pullRequest } from './pullRequests';
 import { sharesOf } from './shares';
 import { processesOf } from './tasks';
-import { journeyOf, noteDelivered } from './journey';
 import { combinedHistory, foldersOf, languageOf } from './character';
 import { defaultBase, gitLog, gitStatus, linkedWorktree, openBase, repoHistory, repoRoot, trackedFiles } from './git';
 import { pinnedName } from './names';
@@ -215,7 +214,6 @@ export const promptOf = id => prompts.get(id) ?? null;
 
 // Claude Code hands the turn's last message to the Stop hook; a turn that ended without writing one keeps none
 export const noteTurnDone = (session, reply) => {
-	noteDelivered('replies');
 	replies.set(session.id, {
 		turn: (replies.get(session.id)?.turn ?? 0) + 1,
 		at: Date.now(),
@@ -366,9 +364,6 @@ const placeOf = root =>
 		return { base, worktree };
 	});
 
-// Each checkout's commits not pushed when last looked, and on which branch
-const pushedBefore = new Map();
-
 // A checkout's cargo: files changed and not committed, and commits not pushed (ahead of its upstream, or of where it
 // left the default branch when it has none, less those on any remote branch); and where it is: its branch, whether that's the one work is compared
 // with (the trunk), and whether it's a worktree beside the repository's first checkout. The files and commits it names
@@ -396,12 +391,6 @@ const cargoOf = root =>
 		}));
 
 		const unpushed = status.upstream ? status.ahead : commits.length;
-		const before = pushedBefore.get(root);
-
-		// Fewer not pushed on the same branch than when last looked: those went
-		if (before?.branch === status.branch && unpushed < before.unpushed)
-			noteDelivered('commits', before.unpushed - unpushed);
-		pushedBefore.set(root, { branch: status.branch, unpushed });
 
 		return {
 			changed: changed.size,
@@ -634,18 +623,9 @@ const reposIn = async folder => {
 	}
 };
 
-// How many artifacts a session has made; more than when last counted is more delivered (the first count only sets
-// where it starts)
-const madeBefore = new Map();
+// How many artifacts a session has made
 const assetsOf = session =>
-	cached(`assets:${session.id}`, ASSETS_MS, async () => {
-		const made = (await sessionArtifacts(session.id, session.cwd)).length;
-
-		if (madeBefore.has(session.id)) noteDelivered('artifacts', made - madeBefore.get(session.id));
-		madeBefore.set(session.id, made);
-
-		return made;
-	});
+	cached(`assets:${session.id}`, ASSETS_MS, async () => (await sessionArtifacts(session.id, session.cwd)).length);
 
 // When a stopped session's prompt cache went cold, by its last answer and the cache's lifetime; null before any answer.
 // Cached per stop (`since`), so one resumed and stopped again isn't given its earlier stop's.
@@ -720,7 +700,7 @@ export const isOwnProject = folder => {
 };
 
 // A guest's ship is their session and its project alone: nothing else aboard, and none of the ship's figures (fuel,
-// usage, the log, the crew, the journey, the tools), which are the machine's, not the session's. The owner sees all.
+// usage, the log, the crew, the tools), which are the machine's, not the session's. The owner sees all.
 const scopeOf = identity =>
 	identity.owner ? null : new Set(identity.maker ? identity.sessionIds : [identity.sessionId]);
 
@@ -816,7 +796,6 @@ export const universe = async identity => {
 		// The mother hub's games as arcade cabinets in the lounge, each saying whether it's watched: all of them for the
 		// owner; a guest sees the watched ones, without where they're reached
 		cabinets: scope ? await guestCabinets() : await allCabinets(),
-		journey: scope ? undefined : journeyOf(),
 		projects: await Promise.all(
 			(await listProjects())
 				.filter(name => !theirs || theirs.has(name))

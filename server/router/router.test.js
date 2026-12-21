@@ -116,7 +116,7 @@ test("a guest's universe is their session and its project alone, none of the shi
 	expect(seen.people.every(person => person.sessions.every(id => id === session.id))).toBe(true);
 	expect(seen.tools).toEqual([]);
 	expect(seen.fuel).toBeNull();
-	for (const figure of ['usage', 'log', 'crew', 'journey']) expect(seen[figure]).toBeUndefined();
+	for (const figure of ['usage', 'log', 'crew']) expect(seen[figure]).toBeUndefined();
 	expect((await (await call('/api/universe', { token: tokens.watch })).json()).checkouts).toEqual([]);
 	// The owner's has every session
 	const whole = await (await call('/api/universe', { token: tokens.owner })).json();

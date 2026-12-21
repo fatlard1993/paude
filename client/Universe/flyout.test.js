@@ -183,7 +183,7 @@ test("with more than one tank, each gauge names its tank's plan", () => {
 	expect(fuelGauges([tank('Max'), tank('Pro')]).map(({ key }) => key)).toEqual(['fuel (Max)', 'fuel (Pro)']);
 });
 
-test("the bridge's readouts count what's at work, what needs you, the commits to push and how far the ship has come", () => {
+test("the bridge's readouts count what's at work, what needs you and the commits to push", () => {
 	const ship = {
 		sessions: [
 			{ key: 'a', status: 'working' },
@@ -192,7 +192,6 @@ test("the bridge's readouts count what's at work, what needs you, the commits to
 		],
 		read: new Map(),
 		cargo: [{ unpushed: 2 }, { unpushed: 0 }, { unpushed: 3 }],
-		journey: { distance: 41 },
 	};
 	const readouts = Object.fromEntries(shipReadouts(ship).map(({ key, value, tone }) => [key, [value, tone]]));
 
@@ -200,7 +199,6 @@ test("the bridge's readouts count what's at work, what needs you, the commits to
 		working: [2, 'busy'],
 		'needs you': [0, ''],
 		'to push': [5, 'busy'],
-		delivered: [41, undefined],
 	});
 });
 
