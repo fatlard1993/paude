@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import { expect, test } from 'bun:test';
 
-import { WINDOWS, modelFor, windowFor } from './contextWindow';
+import { WINDOWS, capOf, capsFor, modelFor, windowFor } from './contextWindow';
 
 test("a session's window is the million when its model is chosen with it, or it holds more than the usual could", () => {
 	expect(windowFor('opus[1m]', 167_747)).toBe(WINDOWS.million);
@@ -35,4 +35,27 @@ test("the model is the environment's, else the project's local settings, its sha
 		if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
 		else process.env.CLAUDE_CONFIG_DIR = was;
 	}
+});
+
+test("a session's window is its model's cap, as Claude Code keeps them, while its context fits under it", async () => {
+	const home = await fs.mkdtemp(path.join(os.tmpdir(), 'paude-window-caps-'));
+
+	await fs.writeFile(
+		path.join(home, '.claude.json'),
+		JSON.stringify({
+			cachedFeatureFlags: { tengu_glimmering_blanket: { windows: { 'claude-opus-5-5': 400_000 } } },
+		}),
+	);
+
+	const caps = await capsFor(home);
+
+	expect(capOf(caps, 'claude-opus-5-5')).toBe(400_000);
+	expect(capOf(caps, 'claude-opus-5-5[1m]')).toBe(400_000);
+	expect(capOf(caps, 'claude-opus-5-5-20261101')).toBe(400_000);
+	expect(capOf(caps, 'claude-haiku-4-5')).toBe(null);
+	expect(windowFor('opus', 120_000, 400_000)).toBe(400_000);
+	// Past it, the cap isn't what holds it
+	expect(windowFor('opus', 450_000, 400_000)).toBe(WINDOWS.million);
+	expect(windowFor('opus', 120_000, null)).toBe(WINDOWS.usual);
+	expect(await capsFor(path.join(home, 'nowhere'))).toEqual({});
 });

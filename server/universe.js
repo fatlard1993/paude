@@ -17,7 +17,7 @@ import { ownerName } from './serverSettings';
 import { sessionArtifacts } from './artifacts';
 import { backgroundOf } from './backgroundWork';
 import { meterOf } from './cacheMeter';
-import { modelFor, windowFor } from './contextWindow';
+import { capOf, capsFor, modelFor, windowFor } from './contextWindow';
 import { boostOf, keptOf, readingOf, spentOf, toGoOf } from './keepWarm';
 import { lifetimeOf } from './lifetime';
 import { crewOf } from './crew';
@@ -534,7 +534,9 @@ const contextOf = session =>
 
 		if (!meter) return null;
 
-		const window = windowFor(await modelFor(session.cwd), meter.context);
+		const chosen = await modelFor(session.cwd);
+		const caps = await cached('context:caps', CONTEXT_MS, () => capsFor());
+		const window = windowFor(chosen, meter.context, capOf(caps, meter.model ?? chosen));
 
 		return {
 			tokens: meter.context,
