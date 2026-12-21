@@ -6,6 +6,7 @@ import serializeAddon from '@xterm/addon-serialize';
 import { measureGraphemes } from '../../shared/graphemes';
 import { sessionHue } from '../../shared/hues';
 import inputKind, { FOCUS_IN } from '../../shared/inputKind';
+import { terminalEditor } from '../../shared/terminalEditor';
 import { setStatus, statusOf } from '../activity';
 import { launchSettings } from '../arcadeSettings';
 import { hookSettings, soundsAddress, startAddress } from '../hookSettings';
@@ -150,8 +151,13 @@ export default class PtySession {
 
 		const sounds = soundsAddress(id);
 		const starts = startAddress(id);
+		const inherited = sessionEnvironment();
+		const editor = terminalEditor(inherited, Bun.which);
 		const env = {
-			...sessionEnvironment(),
+			...inherited,
+			// What Claude's Ctrl+G opens: one in the session's terminal, which anyone attached can see and close
+			EDITOR: editor,
+			VISUAL: editor,
 			TERM: 'xterm-256color',
 			COLORTERM: 'truecolor',
 			PAUDE_SESSION: id,

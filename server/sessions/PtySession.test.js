@@ -131,6 +131,24 @@ test('a Ctrl+Z typed in any client never reaches Claude, and the keys around it 
 	session.process.kill();
 });
 
+test("Claude's editor is one in the session's terminal, not the desktop one the server was given", async () => {
+	const given = { VISUAL: process.env.VISUAL, EDITOR: process.env.EDITOR };
+
+	Object.assign(process.env, { VISUAL: 'code -w', EDITOR: 'nano' });
+	const { session } = start();
+	const owner = socket();
+	const shown = () => owner.sent.map(chunk => (chunk.type ? '' : new TextDecoder().decode(chunk))).join('');
+
+	session.attach(owner, { kind: 'terminal', role: 'owner', cols: 100, rows: 30 });
+	session.input([...session.clients][0], 'editor\r');
+	expect(await until(() => shown().includes('editor: nano | nano'))).toBe(true);
+
+	session.process.kill();
+	for (const [name, value] of Object.entries(given))
+		if (value === undefined) delete process.env[name];
+		else process.env[name] = value;
+});
+
 test('someone reading the feed is here with those attached, under their name and where they read from, until they stop', async () => {
 	const { session } = start();
 	const owner = socket();
