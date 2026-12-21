@@ -72,6 +72,8 @@ The rest of the ship's cards carry instruments of their own:
 
 ![A session's card beside its grey on the bridge: its portrait and light, its context and cache gauges, then what it's doing, its branch and changes, and its verbs](universe-card.png)
 
+![A terminal's glance: the question Sam asked as a band across the green glass, then the start of Claude's answer and when it came](universe-terminal.png)
+
 A fabled session's monitor stands behind it: a taller grey of another strain, brought to the airlock by a long dark craft of Fable's livery and walked to its place. It's walked back to the airlock, where such a craft comes for it, when the session stops being fabled or is deleted. When the session stops to ask you something, the monitor takes it in for a moment with its skull aglow, then raises an arm to point at the terminal. It jabs at the terminal for a few seconds each time it prompts the session.
 
 Stopped sessions walk to the lounge to watch TV with a beer, the empties piling up the longer they sit, until they're woken or put away. A new prompt, from the materializer or a deck, is placed as it is from home: the new session's worker is made in the materializer and walks to its desk.

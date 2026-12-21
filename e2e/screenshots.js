@@ -203,6 +203,16 @@ try {
 		tool_input: { command: 'bun test src/format.test.js' },
 		tool_response: { stdout: '4 pass\n0 fail', exitCode: 0 },
 	});
+	// Its last turn, Sam's question and the answer on its screen, for its terminal's glance
+	await hook(sessions.formatting, {
+		hook_event_name: 'UserPromptSubmit',
+		prompt: "Sam's asking: should the summary line drop the .0 on whole numbers?",
+	});
+	await hook(sessions.formatting, {
+		hook_event_name: 'Stop',
+		last_assistant_message:
+			"It would read better: 5 mi rather than 5.0 mi. That's **formatDistance**'s `toFixed(1)`; I'd trim a trailing .0 there so the table and the summary agree.\n\nWant me to?",
+	});
 	await mkdir(path.join(root, 'data', 'sessions'), { recursive: true });
 	await writeFile(
 		path.join(root, 'data', 'sessions', `${sessions.formatting}.json`),
@@ -430,6 +440,38 @@ try {
 		},
 
 		// A session's grey on the bridge, pressed: its card beside the room
+		// A session's terminal, pointed at: the prompt it last answered as a band across its glass, the reply under it
+		'universe-terminal': async ({ page, visit }) => {
+			await page.setViewport({ width: 1600, height: 1000 });
+			await visit('#/universe');
+			await page.waitForSelector('.focus-card', { timeout: 30_000 });
+			await Bun.sleep(9000);
+
+			let found = null;
+
+			// A strip at a time, in the page, as a sweep of thousands of the browser's own moves would take minutes
+			for (let top = 120; top < 900 && !found; top += 60)
+				found = await page.evaluate(top => {
+					const canvas = document.querySelector('canvas');
+					const tip = document.querySelector('.tip');
+
+					for (let y = top; y < top + 60; y += 4)
+						for (let x = 300; x < 1400; x += 4) {
+							canvas.dispatchEvent(
+								new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }),
+							);
+							if (tip.style.display !== 'none' && tip.querySelector('.crt .prompt')) return { x, y };
+						}
+
+					return null;
+				}, top);
+			if (!found) throw new Error('No terminal on the ship with a prompt on its glass');
+
+			const tip = await page.$eval('.tip', tip => tip.getBoundingClientRect().toJSON());
+
+			return { x: tip.x - 60, y: tip.y - 60, width: tip.width + 120, height: tip.height + 120 };
+		},
+
 		'universe-card': async ({ page, visit }) => {
 			await page.setViewport({ width: 1600, height: 1000 });
 			await visit('#/universe');
