@@ -485,3 +485,11 @@ test("a session kept warm has a gauge of what's left of its hours, run down sinc
 	).toBe('warn');
 	expect(warmthGauge({ session: {} }, ship)).toBe(null);
 });
+
+test("a kept-going session whose reply its keeper is reading says so, not that it's waiting", () => {
+	expect(doing({ status: 'ready', reading: { kind: 'going', ago: 2000 } })).toBe(
+		'paude reading its reply to send it on',
+	);
+	expect(doing({ status: 'waiting', reading: { kind: 'fabled', ago: 2000 } })).toBe('its monitor reading its reply');
+	expect(doing({ status: 'working', tool: null, reading: { kind: 'going', ago: 0 } })).toBe('thinking');
+});

@@ -160,7 +160,7 @@ In the session's terminal in the browser, each nudge is folded under a band of i
 
 ### In the universe
 
-While Haiku has the reply its grey drinks from its giant cup and its terminal shows the reply going out, so a session at rest between nudges reads differently from one waiting on you.
+While Haiku has the reply its grey drinks from its giant cup and its terminal shows the reply going out, so a session at rest between nudges reads differently from one waiting on you. Its card says paude is reading its reply (its monitor, for a fabled session) rather than that it's waiting, and how much of its hours is left.
 
 ## Fabled
 

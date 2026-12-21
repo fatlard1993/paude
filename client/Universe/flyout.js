@@ -26,8 +26,11 @@ export const shipWords = ({ needs, news, working }) =>
 		.filter(Boolean)
 		.join(' · ') || 'quiet';
 
-export const doing = ({ status, tool, background }) => {
+export const doing = ({ status, tool, background, reading }) => {
 	if (awaitingBackground({ status, background })) return backgroundWords(background);
+	// Kept going, its reply in its keeper's hands: not waiting on anyone, about to be sent on
+	if (reading && status !== 'working')
+		return reading.kind === 'fabled' ? 'its monitor reading its reply' : 'paude reading its reply to send it on';
 	if (status !== 'working') return STATUS[status];
 	if (!tool) return 'thinking';
 
