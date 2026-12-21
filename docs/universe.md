@@ -66,6 +66,7 @@ The rest of the ship's cards carry instruments of their own:
 - A machine's card lights by its sessions, red while a usage limit holds them, and counts them; a cabinet's lights by whether it's on and played. A cabinet wears its game's icon, on its side art and its card, or where the game has none (or its hub won't give it), its project's.
 - A QA bench has a pip for each session's verdict: teal tested since its changes, amber changed since, red failing.
 - The journey's log shows how far the ship has come and what made the distance, and paude's own jobs, the other ships and the airlock count what they hold.
+- A room says what's in it now, with what it's for in a line under its name: the hold counts its repositories, what's changed and what's to push; shipping, the pushes leaving and the pull requests waiting for review; the materializer, whether a session is on its way; engineering, each machine; the uplinks, each MCP server reached; the transporter, the other ships.
 - The hold's cargo counts what's changed and what's to push.
 - A pull request's pod has a pip for each check: red failing, amber running, teal passing.
 - A shared system's card draws its uses minute by minute over the last ten, amber when some failed.

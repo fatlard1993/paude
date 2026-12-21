@@ -251,21 +251,48 @@ const whereCheckout = checkout => [checkout.project, checkout.engineName].filter
 export const whereWorking = checkout =>
 	`${checkout.branch ?? 'no branch'}${checkout.trunk ? ' (the trunk)' : ''}${checkout.worktree ? `, a worktree at ${checkout.root}` : ''}`;
 
-// What the ship's other rooms are for, as their flyouts say
+// Each room by its purpose, as a dim line under its name, and what's in it now: { about, rows, readouts }
 export const ROOMS = {
-	engineering: ship =>
-		`a reactor for each machine: ${ship.engines.map(({ name, detail }) => `${name}, ${detail}`).join('; ')}`,
-	materializer: ship =>
-		ship.charged ? 'a new session is on its way' : 'where new sessions start; press it to write a prompt',
-	hold: ship =>
-		`a pod for each repository a session works in or your watched projects haven't shipped, its changes and commits not pushed: ${plural(ship.cargo.length, 'repo')}`,
-	hangar: () => 'pushes leaving, and pull requests waiting for review',
-	uplinks: ship =>
-		`a rack for each MCP server Claude has reached, its antenna on the hull over it: ${plural(ship.layout.uplinks?.racks.length ?? 0, 'server')}`,
-	transporter: ship =>
-		ship.fleet.length
-			? `beams you to the ship of another subscription: ${ship.fleet.map(({ name }) => name).join(', ')}`
-			: 'beams you to the ship of another subscription',
+	engineering: ship => ({
+		about: 'a reactor for each machine',
+		rows: ship.engines.map(({ name, detail }) => [name, detail]),
+	}),
+	materializer: ship => ({
+		about: 'where new sessions start',
+		rows: [['now', ship.charged ? 'a new session is on its way' : 'ready for a prompt']],
+	}),
+	hold: ship => ({
+		about: 'a pod for each repository with work not pushed',
+		readouts: [{ key: 'repos', value: ship.cargo.length }, ...cargoReadouts(ship.cargo)],
+	}),
+	hangar: ship => {
+		const leaving = (ship.haulers ?? []).filter(({ gone }) => !gone).length;
+		const open = ship.deliveries ?? [];
+
+		return {
+			about: 'pushes leaving, and pull requests waiting for review',
+			rows: [
+				['now', (leaving > 1 && `${leaving} pushes leaving`) || (leaving && 'a push leaving') || 'nothing leaving'],
+				open.length
+					? ['for review', open.map(({ project, pullRequest }) => `${project} #${pullRequest.number}`).join(', ')]
+					: ['for review', 'no pull requests open'],
+			],
+		};
+	},
+	uplinks: ship => {
+		const racks = ship.layout.uplinks?.racks ?? [];
+
+		return {
+			about: 'a rack for each MCP server Claude has reached',
+			rows: [
+				['servers', racks.length ? racks.map(({ key }) => key.replace(/^mcp:/, '')).join(', ') : 'none reached yet'],
+			],
+		};
+	},
+	transporter: ship => ({
+		about: "beams you to another subscription's ship",
+		rows: [['ships', ship.fleet.map(({ name }) => name).join(', ') || 'no others in reach']],
+	}),
 };
 
 const MODES = {
@@ -427,11 +454,11 @@ const personNamed = (ship, name) => [...(ship?.people?.values() ?? [])].find(per
 
 const lookHint = (ship, at) => (ship.looking === at ? 'Press to see everything' : 'Press to look closer');
 
-const ROOM_FLYOUT = (target, ship) => ({
-	title: titled(target.room.name),
-	rows: [['for', ROOMS[target.kind](ship)]],
-	hint: lookHint(ship, target.room.name),
-});
+const ROOM_FLYOUT = (target, ship) => {
+	const { about, rows = [], readouts } = ROOMS[target.kind](ship);
+
+	return { title: titled(target.room.name), subtitle: about, readouts, rows, hint: lookHint(ship, target.room.name) };
+};
 
 // By the kind of thing under the pointer: { title, rows: [[label, words] or false], hint }; any other kind is a bay's
 const FLYOUTS = {
@@ -747,9 +774,9 @@ const FLYOUTS = {
 	},
 	cloner: (target, ship) => ({
 		title: 'New sessions',
-		subtitle: 'a new prompt: paude finds the session it carries on, or the project to start one in',
+		subtitle: 'where new sessions start',
 		light: ship.charged ? 'working' : 'ready',
-		rows: [ship.charged && ['now', 'waiting for the new session']],
+		rows: [['now', ship.charged ? 'waiting for the new session' : 'ready for a prompt']],
 		hint: 'Press to write one',
 	}),
 	bridge: (target, ship) => {

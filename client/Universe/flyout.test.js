@@ -501,3 +501,28 @@ test("an unmeasured tank says what's been burned and how fast, and why it isn't 
 	expect(gauge.words).toBe('1.2M burned in 5h · 4k a minute');
 	expect(gauge.about).toMatch(/measured the first time a usage limit is hit/);
 });
+
+test('a room says what it holds now, with what it is for under its name', () => {
+	const ship = {
+		looking: 'all',
+		cargo: [
+			{ project: 'a', changed: 2, unpushed: 1 },
+			{ project: 'b', changed: 0, unpushed: 3 },
+		],
+		haulers: [{ gone: false }, { gone: true }],
+		deliveries: [{ project: 'a', pullRequest: { number: 7 } }],
+	};
+	const hold = flyoutOf({ kind: 'hold', room: { name: 'hold' } }, ship);
+	const hangar = flyoutOf({ kind: 'hangar', room: { name: 'shipping' } }, ship);
+
+	expect(hold.subtitle).toBe('a pod for each repository with work not pushed');
+	expect(hold.readouts.map(({ key, value }) => [key, value])).toEqual([
+		['repos', 2],
+		['changed', 2],
+		['to push', 4],
+	]);
+	expect(hangar.rows).toEqual([
+		['now', 'a push leaving'],
+		['for review', 'a #7'],
+	]);
+});
