@@ -77,6 +77,7 @@ test("what was heard is the latest from a person who isn't the author, a bot, or
 	});
 
 	expect(itemOf(talk, 'mine', 'me', ['buildbot'])).toMatchObject({ heard: { at: '2026-12-05', from: 'cy' }, unresolved: 1 });
+	expect(itemOf(talk, 'mine', 'me', ['BuildBot']).heard.from).toBe('cy');
 	expect(itemOf(talk, 'mine', 'me').heard).toMatchObject({ at: '2026-12-07', from: 'buildbot' });
 });
 

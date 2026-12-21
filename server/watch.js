@@ -6,7 +6,7 @@ import { recordChange, setWatching } from './activity';
 import { typeWhenIdle } from './keepWarm';
 import { ownersFor } from './branchOwners';
 import { addChat } from './notes';
-import { compare, layerOf, readWatched } from './prWatch';
+import { compare, layerOf, readWatched, sameLogin } from './prWatch';
 import { openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 import { watchSettings } from './watchSettings';
 import { PULL_REQUESTS, setWatchSession } from './watchSessions';
@@ -302,7 +302,9 @@ export const watchOff = async () => {
 
 // Logins of accounts a team runs as bots that GitHub counts as people, so what they say isn't feedback
 export const setIgnored = async logins => {
-	state.ignore = [...new Set(logins.map(login => String(login).trim()).filter(Boolean))];
+	const named = logins.map(login => String(login).trim().replace(/^@/, '')).filter(Boolean);
+
+	state.ignore = named.filter((login, index) => named.findIndex(each => sameLogin(each, login)) === index);
 	await save();
 
 	return watchState();

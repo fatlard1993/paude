@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { initActivity } from './activity';
 import { getNotes, initNotes } from './notes';
-import { MARK, WATCH_RULES, WATCH_SETUP, deliver, ownerWords, initWatch, lookPrompt, readOnce, sayLine, watchBrief, watchOff, watchOn, watchSetupOf, watchState } from './watch';
+import { MARK, WATCH_RULES, WATCH_SETUP, deliver, ownerWords, initWatch, lookPrompt, readOnce, sayLine, setIgnored, watchBrief, watchOff, watchOn, watchSetupOf, watchState } from './watch';
 
 const about = { key: 'me/app#1', repo: 'me/app', number: 1, title: 'Lock per user', url: 'https://github.com/me/app/pull/1' };
 const item = more => ({
@@ -242,4 +242,9 @@ test("a session that won't start again is replaced, and what was left behind and
 	);
 
 	expect(state).toMatchObject({ session: 'watch-session-new', replaced: { session: first, why: 'another Claude holds it' } });
+});
+
+test('ignored logins are kept once each, whatever their case, without the @ they may be typed with', async () => {
+	expect((await setIgnored(['@BuildBot', ' buildbot ', '', 'deploys'])).ignore).toEqual(['BuildBot', 'deploys']);
+	expect((await setIgnored([])).ignore).toEqual([]);
 });

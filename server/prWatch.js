@@ -47,6 +47,9 @@ const ciOf = rollup => ({
 		.sort(),
 });
 
+// GitHub's logins are one whatever their case
+export const sameLogin = (one, other) => one.toLowerCase() === other.toLowerCase();
+
 // The latest word on it from a person other than its author: a comment, a review, or the last in a review thread.
 // GitHub's bots are typed as bots; an account a team runs as one is a person to GitHub, so `ignore` names those.
 const heardOf = (node, me, ignore) =>
@@ -55,7 +58,7 @@ const heardOf = (node, me, ignore) =>
 		...node.latestReviews.nodes.map(review => ({ ...review, createdAt: review.submittedAt })),
 		...node.reviewThreads.nodes.flatMap(thread => thread.comments.nodes),
 	]
-		.filter(({ author }) => author && author.__typename !== 'Bot' && author.login !== me && !ignore.includes(author.login))
+		.filter(({ author }) => author && author.__typename !== 'Bot' && author.login !== me && !ignore.some(login => sameLogin(login, author.login)))
 		.reduce((latest, said) => (!latest || said.createdAt > latest.at ? { at: said.createdAt, from: said.author.login, link: said.url } : latest), null);
 
 export const itemOf = (node, role, me, ignore = []) => {
