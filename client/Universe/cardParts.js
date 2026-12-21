@@ -103,10 +103,10 @@ const pips = states => {
 };
 
 // Each of a card's instruments: its name, its gauge or pips, and its reading in words under them
-export const instruments = parts => {
+const instruments = parts => {
 	const panel = element('div', 'instruments');
 
-	for (const part of parts.filter(Boolean)) {
+	for (const part of parts) {
 		const each = element('div', 'instrument');
 
 		each.append(element('span', 'key', part.key), part.pips ? pips(part.pips) : gauge(part));
@@ -117,9 +117,31 @@ export const instruments = parts => {
 	return panel;
 };
 
+// Numbers that matter most, each big over its name
+const readouts = parts => {
+	const strip = element('div', 'readouts');
+
+	for (const { key, value, tone, about } of parts) {
+		const each = element('div', `readout${tone && value ? ` ${tone}` : ''}`);
+
+		each.append(element('span', 'value', String(value)), element('span', 'key', key));
+		if (about) each.title = about;
+		strip.append(each);
+	}
+
+	return strip;
+};
+
+// A card's readouts and instruments, those it has, to go between its head and its rows
+export const gauges = ({ readouts: numbers = [], instruments: parts = [] }) => [
+	...(numbers.length ? [readouts(numbers)] : []),
+	...(parts.some(Boolean) ? [instruments(parts.filter(Boolean))] : []),
+];
+
 // What of a card's parts goes into the key it's painted again by: what it shows, not how far a drain has run
-export const paintedParts = ({ subtitle, light, portrait: session, instruments: parts = [] }) => [
+export const paintedParts = ({ subtitle, light, portrait: session, readouts: numbers, instruments: parts = [] }) => [
 	subtitle,
+	numbers,
 	light,
 	session && [greyLook(session), session.status],
 	parts

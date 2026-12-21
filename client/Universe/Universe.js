@@ -44,6 +44,7 @@ import {
 	cargoWords,
 	doing,
 	flyoutOf,
+	fuelGauges,
 	limitWords,
 	live,
 	plural,
@@ -67,7 +68,7 @@ import {
 } from './shipDock';
 import refusal from './reason';
 import { airlockCard } from './airlockCard';
-import { instruments, paintedParts, plate } from './cardParts';
+import { gauges, paintedParts, plate } from './cardParts';
 import { logCard, manifestCard, promptCard, replyCard } from './replyCard';
 import { arrivalOf } from './sidePanel';
 import Ship, { BEAM_SECONDS, BRIDGE, LOUNGE, ZOOMS, remoteOfBay, sessionKey, triage, GROUP_SEPARATOR } from './scene';
@@ -1005,7 +1006,7 @@ export default class Universe extends View {
 		tone(this.tip, heading, hue, titleHue);
 		this.tip.replaceChildren(
 			plate({ ...card, title: heading, icon: iconOf(target.bay) }),
-			...(card.instruments?.some(Boolean) ? [instruments(card.instruments)] : []),
+			...gauges(card),
 			table,
 			...(hint ? [element('div', 'about', hint)] : []),
 		);
@@ -2435,10 +2436,13 @@ export default class Universe extends View {
 		if (kind === 'engineering')
 			return {
 				title: titled(room.name),
-				rows: aboard.tanks.map(({ plan, level, rate }) => [
-					`fuel${plan ? ` (${plan})` : ''}`,
-					`${level === null ? 'size not known yet' : `${Math.round(level * 100)}% left`}, burning ${tokenCount(rate)} a minute`,
-				]),
+				instruments: fuelGauges(aboard.tanks),
+				rows: aboard.tanks
+					.filter(({ unknown }) => !unknown)
+					.map(({ plan, rate }) => [
+						`burning${plan && aboard.tanks.length > 1 ? ` (${plan})` : ''}`,
+						`${tokenCount(rate)} a minute`,
+					]),
 				items: aboard.engines.map(engine => ({
 					label: engine.name,
 					detail: [engine.detail, engine.limit && limitWords(engine.limit.resetAt)].filter(Boolean).join(' · '),
@@ -2475,7 +2479,6 @@ export default class Universe extends View {
 				// Bordered in the ship's own color, as the ship is trimmed in it
 				hue: aboard.own?.hue,
 				rows: [
-					...this.healthRows(),
 					...flyout.rows,
 					...this.aboard.fleet.map(ship => [`${ship.name}'s ship`, shipWords(ship)]),
 					...this.elsewhereRows(),
@@ -2617,11 +2620,7 @@ export default class Universe extends View {
 		// Only what's between the title and the verbs scrolls, so closing and acting stay in reach however long it runs
 		const scroll = element('div', 'scroll');
 
-		scroll.append(
-			...(card.instruments?.some(Boolean) ? [instruments(card.instruments)] : []),
-			table,
-			...(items.length ? [list] : []),
-		);
+		scroll.append(...gauges(card), table, ...(items.length ? [list] : []));
 		this.focus.replaceChildren(
 			plate({ ...card, title: heading, icon: iconOf(focus.bay) }),
 			scroll,
@@ -2656,9 +2655,7 @@ export default class Universe extends View {
 		const needs = triage(aboard.sessions, aboard.read).length;
 		const working = aboard.sessions.filter(({ status }) => status === 'working').length;
 		const line = [
-			...this.healthRows()
-				.filter(([key]) => key === 'fuel')
-				.map(([, value]) => `fuel ${value}`),
+			...(aboard.tanks.length ? [`fuel ${this.fuelWords()}`] : []),
 			`${working} working`,
 			needs ? `${needs} need${needs === 1 ? 's' : ''} you` : 'nothing needs you',
 		].join(' · ');
@@ -2712,23 +2709,15 @@ export default class Universe extends View {
 		return { elem: this.focus, left: `${Math.round(left)}px`, top: `${Math.round(folded ? 12 : top)}px` };
 	}
 
-	// The ship's health, for the bridge's panel: fuel, what's at work, what needs you, and how far it has come
-	healthRows() {
-		const { aboard } = this;
-		const sessions = aboard.sessions;
-		const needs = triage(sessions, aboard.read).length;
-		const tanks = aboard.tanks.map(
-			({ level, plan, unknown, engines }) =>
-				(unknown && `${engines.map(({ name }) => name).join('/')} ?`) ||
-				(level === null ? `${plan ?? 'fuel'} ?` : `${Math.round(level * 100)}%`),
-		);
-
-		return [
-			tanks.length && ['fuel', tanks.join(' · ')],
-			['working', String(sessions.filter(({ status }) => status === 'working').length)],
-			['needs you', needs ? String(needs) : 'nothing'],
-			['delivered', `${aboard.journey?.distance ?? 0} (a reply 1, an artifact 2, a pushed commit 5)`],
-		].filter(Boolean);
+	// Each tank's level in a word, for the bridge's folded summary
+	fuelWords() {
+		return this.aboard.tanks
+			.map(
+				({ level, plan, unknown, engines }) =>
+					(unknown && `${engines.map(({ name }) => name).join('/')} ?`) ||
+					(level === null ? `${plan ?? 'fuel'} ?` : `${Math.round(level * 100)}%`),
+			)
+			.join(' · ');
 	}
 
 	// What's failing its tests, waiting to be pushed or in review, each going where it's dealt with

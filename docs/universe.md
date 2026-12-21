@@ -4,7 +4,7 @@ The universe (the globe on the home page) shows all your work as one ship under 
 
 It's played rather than only watched: press anything aboard, and the bar along the bottom says what you can do to it.
 
-![The universe: the ship under way, its engine firing at the stern, a machine for each project along the spine, workers at their desks on the bridge, two of them asking, and the bridge card listing who's aboard and what needs you](universe.png)
+![The universe: the ship under way, its engine firing at the stern, a machine for each project along the spine, workers at their desks on the bridge, two of them asking, and the bridge card with the ship's numbers lit across its top, its fuel, and what needs you](universe.png)
 
 ## The ship, stern to bow
 
@@ -49,6 +49,8 @@ Pointing at a grey gives a glance at its session. The glance shows the grey's po
 - **todos**, a pip each, the one under way lit amber
 
 The glance adds what the session is doing, what's in its way, and what it has left to ship. Pressing the grey gives its whole card beside the room: the same gauges, then everything else about it, and its verbs.
+
+The bridge's card leads with the ship's numbers: at work, needing you, commits to push, and how far it has come. Under them is a fuel gauge for each of the account's limits as `/usage` tells them, the 5 hours, the week and each model's week. Each gauge shows what's left, warns under a fifth, and is alarmed once a limit is in force. Where the limits aren't known, the gauge is paude's estimate of the tank, or striped until a limit first measures it. Engineering's card and each tank's glance show the same gauges.
 
 ![A session's card beside its grey on the bridge: its portrait and light, its context and cache gauges, then what it's doing, its branch and changes, and its verbs](universe-card.png)
 

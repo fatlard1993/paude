@@ -5,7 +5,7 @@ import { facilitiesFor, facilityOf } from '../../shared/facilities';
 import { LIFETIMES } from '../../shared/lifetimes';
 import tokenCount from '../../shared/tokenCount';
 import { identity } from '../identity';
-import { BRIDGE, LOUNGE } from './scene';
+import { BRIDGE, LOUNGE, triage } from './scene';
 
 // A guest plays a cabinet's game through paude, never knowing where it's reached
 const cabinetHint = cabinet => {
@@ -57,16 +57,91 @@ const clock = time => new Date(time).toLocaleTimeString([], { hour: 'numeric', m
 
 export const limitWords = resetAt => (resetAt ? `resets at ${clock(resetAt)}` : "Claude didn't say when it resets");
 
-// How much of a limit is used and when it resets: the time today, else the day and time
+// How much of a limit is used and left, and when it resets: the time today, else the day and time
 const usedWords = ({ percent, resetsAt }) => {
-	if (!resetsAt) return `${Math.round(percent)}% used`;
+	const used = `${Math.round(percent)}% used, ${100 - Math.round(percent)}% left`;
+
+	if (!resetsAt) return used;
 
 	// To the minute: a reset a moment before the hour is told as the hour
 	const at = new Date(Math.round(new Date(resetsAt).getTime() / 60_000) * 60_000);
 	const today = at.toDateString() === new Date().toDateString();
 	const when = today ? clock(at) : at.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
-	return `${Math.round(percent)}% used, resets ${when}`;
+	return `${used}, resets ${when}`;
+};
+
+// Below this much left, a tank's gauge warns
+const LOW_FUEL = 0.2;
+
+// A limit's gauge, as a tank: what's left of it lit
+const limitGauge = (key, limit, empty) => {
+	const left = 1 - (limit.percent ?? 0) / 100;
+
+	return {
+		key,
+		fill: left,
+		tone: (empty && 'alarm') || (left < LOW_FUEL && 'warn') || '',
+		words: usedWords(limit),
+	};
+};
+
+// A tank's gauges: each of the account's limits as /usage tells them, or else what's left of it as estimated from
+// what was burned against when a limit last measured it; `named` puts its plan in each gauge's name, for a ship with
+// more than one tank
+export const tankGauges = (tank, { named = false } = {}) => {
+	const name = key => (named && tank.plan ? `${key} (${tank.plan})` : key);
+
+	if (tank.unknown)
+		return [
+			{
+				key: name('fuel'),
+				fill: 0,
+				tone: 'unknown',
+				words: `not known for ${tank.engines.map(({ name: engine }) => engine).join(', ')}: older paudes`,
+			},
+		];
+	if (tank.usage)
+		return [
+			tank.usage.session.resetsAt
+				? limitGauge(name('5 hours'), tank.usage.session, tank.empty)
+				: { key: name('5 hours'), fill: 1, words: 'none used: the window opens with the next prompt' },
+			tank.usage.week && limitGauge(name('week'), tank.usage.week, tank.empty),
+			...tank.usage.models.map(model => limitGauge(name(`${model.name} week`), model, tank.empty)),
+		];
+
+	return [
+		{
+			key: name('fuel'),
+			fill: tank.empty ? 0 : (tank.level ?? 0),
+			tone: (tank.empty && 'alarm') || (tank.level === null && 'unknown') || (tank.level < LOW_FUEL && 'warn') || '',
+			words:
+				(tank.empty && 'none: a usage limit is in force') ||
+				(tank.level === null
+					? 'not known until a limit is first hit, which measures the tank'
+					: `about ${Math.round(tank.level * 100)}% left, against the tank measured ${lasted(tank.capacityAgo)} ago`),
+		},
+	];
+};
+
+// Every tank's gauges, its plan named in each when there's more than one
+export const fuelGauges = tanks => tanks.flatMap(tank => tankGauges(tank, { named: tanks.length > 1 }));
+
+// The ship's health in big numbers: at work, needing you, commits waiting to be pushed, and how far it's come
+export const shipReadouts = ship => {
+	const needs = triage(ship.sessions, ship.read).length;
+	const unpushed = ship.cargo.reduce((sum, { unpushed: count }) => sum + (count ?? 0), 0);
+
+	return [
+		{ key: 'working', value: ship.sessions.filter(({ status }) => status === 'working').length, tone: 'busy' },
+		{ key: 'needs you', value: needs, tone: needs ? 'warn' : '' },
+		{ key: 'to push', value: unpushed, tone: unpushed ? 'busy' : '' },
+		{
+			key: 'delivered',
+			value: ship.journey?.distance ?? 0,
+			about: 'A reply counts one, an artifact two, a pushed commit five',
+		},
+	];
 };
 
 const short = ms => {
@@ -390,53 +465,21 @@ const FLYOUTS = {
 			hint: "From each session's test runs, against when each file it changed last changed",
 		};
 	},
-	fuel: ({ tank }) => {
-		if (tank.unknown)
-			return {
-				title: 'Fuel: not known',
-				rows: [
-					['feeds', tank.engines.map(({ name }) => name).join(', ')],
-					['account', 'not said: older paudes; update them there to see which account each runs on'],
-				],
-				hint: "One tank for every machine that doesn't say which account it runs on",
-			};
-
-		if (tank.usage)
-			return {
-				title: tank.plan ? `Fuel: ${tank.plan}` : 'Fuel',
-				rows: [
-					['feeds', tank.engines.map(({ name }) => name).join(', ')],
-					[
-						'5 hours',
-						tank.usage.session.resetsAt
-							? usedWords(tank.usage.session)
-							: 'none used: the window opens with the next prompt',
-					],
-					tank.usage.week && ['week', usedWords(tank.usage.week)],
-					...tank.usage.models.map(model => [`${model.name} week`, usedWords(model)]),
-					tank.empty && ['now', 'a usage limit is in force'],
-					['burning', `${tokenCount(tank.rate)} a minute`],
-				],
-				hint: `The account's limits, as /usage shows them, ${lasted(tank.usage.ago)} ago`,
-			};
-
-		return {
-			title: tank.plan ? `Fuel: ${tank.plan}` : 'Fuel',
-			rows: [
-				['feeds', tank.engines.map(({ name }) => name).join(', ')],
-				['burned', `${tokenCount(tank.burned)} in the last five hours`],
-				['burning', `${tokenCount(tank.rate)} a minute`],
-				[
-					'left',
-					(tank.empty && 'none: a usage limit is in force') ||
-						(tank.level === null
-							? 'not known until a limit is first hit, which measures the tank'
-							: `about ${Math.round(tank.level * 100)}%, against the tank measured ${lasted(tank.capacityAgo)} ago`),
-				],
-			],
-			hint: 'Tokens as input-token equivalents; the level is an estimate',
-		};
-	},
+	fuel: ({ tank }) => ({
+		title: tank.plan ? `Fuel: ${tank.plan}` : (tank.unknown && 'Fuel: not known') || 'Fuel',
+		subtitle: `feeds ${tank.engines.map(({ name }) => name).join(', ')}`,
+		instruments: tankGauges(tank),
+		rows: [
+			tank.unknown && ['account', 'not said: older paudes; update them there to see which account each runs on'],
+			tank.usage && tank.empty && ['now', 'a usage limit is in force'],
+			!tank.unknown && !tank.usage && ['burned', `${tokenCount(tank.burned)} in the last five hours`],
+			!tank.unknown && ['burning', `${tokenCount(tank.rate)} a minute`],
+		],
+		hint:
+			(tank.unknown && "One tank for every machine that doesn't say which account it runs on") ||
+			(tank.usage && `The account's limits, as /usage shows them, ${lasted(tank.usage.ago)} ago`) ||
+			'Tokens as input-token equivalents; the level is an estimate',
+	}),
 	watcher: ({ session }) => {
 		return {
 			title: 'Fable monitor',
@@ -525,6 +568,8 @@ const FLYOUTS = {
 		return {
 			title: ship.own?.name ? `Bridge of ${ship.own.name}` : 'Bridge',
 			hue: ship.own?.hue,
+			readouts: shipReadouts(ship),
+			instruments: fuelGauges(ship.tanks ?? []),
 			rows: [
 				['aboard', people.join(', ') || 'nobody'],
 				['terminals open', String(ship.screens.length)],

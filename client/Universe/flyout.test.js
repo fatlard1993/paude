@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { doing, flyoutOf, statusLight } from './flyout';
+import { doing, flyoutOf, fuelGauges, shipReadouts, statusLight, tankGauges } from './flyout';
 
 test("a session's card says how much of its context is used and how much is left, as Claude's status line counts it", () => {
 	const session = {
@@ -128,4 +128,64 @@ test('a session that ended its turn with work left in the background is waiting 
 		'waiting on one thing in the background',
 	);
 	expect(doing({ status: 'ready', background: [{}, {}] })).toBe('waiting on 2 things in the background');
+});
+
+test("a tank's gauges are its account's limits, each lit by what's left of it, warning when low and alarmed when spent", () => {
+	const engines = [{ name: 'dellbook' }];
+	const usage = {
+		ago: 60_000,
+		session: { percent: 85, resetsAt: '2026-12-20T15:00:00Z' },
+		week: { percent: 30, resetsAt: '2026-12-24T15:00:00Z' },
+		models: [{ name: 'Opus', percent: 10 }],
+	};
+	const [session, week, opus] = tankGauges({ engines, usage, empty: false });
+
+	expect(session.key).toBe('5 hours');
+	expect(session.fill).toBeCloseTo(0.15);
+	expect(session.tone).toBe('warn');
+	expect(session.words).toStartWith('85% used, 15% left, resets ');
+	expect([week.fill, week.tone]).toEqual([0.7, '']);
+	expect([opus.key, opus.words]).toEqual(['Opus week', '10% used, 90% left']);
+	expect(tankGauges({ engines, usage, empty: true }).every(({ tone }) => tone === 'alarm')).toBe(true);
+});
+
+test("a tank without the account's limits is gauged by its estimate, or striped as not known", () => {
+	const engines = [{ name: 'dellbook' }];
+	const [estimated] = tankGauges({ engines, level: 0.6, capacityAgo: 3_600_000 });
+	const [unmeasured] = tankGauges({ engines, level: null });
+	const [older] = tankGauges({ engines, unknown: true });
+
+	expect([estimated.fill, estimated.tone]).toEqual([0.6, '']);
+	expect(estimated.words).toBe('about 60% left, against the tank measured 1h 0m ago');
+	expect(unmeasured.tone).toBe('unknown');
+	expect(older.tone).toBe('unknown');
+	expect(older.words).toContain('dellbook');
+});
+
+test("with more than one tank, each gauge names its tank's plan", () => {
+	const tank = plan => ({ plan, engines: [], level: 0.5, capacityAgo: 0 });
+
+	expect(fuelGauges([tank('Max')]).map(({ key }) => key)).toEqual(['fuel']);
+	expect(fuelGauges([tank('Max'), tank('Pro')]).map(({ key }) => key)).toEqual(['fuel (Max)', 'fuel (Pro)']);
+});
+
+test("the bridge's readouts count what's at work, what needs you, the commits to push and how far the ship has come", () => {
+	const ship = {
+		sessions: [
+			{ key: 'a', status: 'working' },
+			{ key: 'b', status: 'working' },
+			{ key: 'c', status: 'stopped' },
+		],
+		read: new Map(),
+		cargo: [{ unpushed: 2 }, { unpushed: 0 }, { unpushed: 3 }],
+		journey: { distance: 41 },
+	};
+	const readouts = Object.fromEntries(shipReadouts(ship).map(({ key, value, tone }) => [key, [value, tone]]));
+
+	expect(readouts).toEqual({
+		working: [2, 'busy'],
+		'needs you': [0, ''],
+		'to push': [5, 'busy'],
+		delivered: [41, undefined],
+	});
 });

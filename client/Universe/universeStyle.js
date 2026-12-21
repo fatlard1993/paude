@@ -131,6 +131,55 @@ export const Stage = styled(
 			box-shadow: 0 0 6px ${colors.danger};
 		}
 
+		/* Big numbers in lit windows, as a console's readouts */
+		.readouts {
+			display: grid;
+			grid-auto-columns: minmax(0, 1fr);
+			grid-auto-flow: column;
+			gap: 4px;
+			margin: 2px 0 ${space.xs};
+		}
+
+		.readout {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			min-width: 0;
+			padding: 4px 2px 3px;
+			border: 1px solid ${colors.alpha(colors.white, 0.08)};
+			background: ${colors.alpha(colors.black, 0.45)};
+		}
+
+		.readout .value {
+			color: ${colors.white};
+			font-size: 1.7em;
+			line-height: 1.1;
+		}
+
+		.readout .key {
+			overflow: hidden;
+			max-width: 100%;
+			color: ${colors.muted};
+			font-size: 0.7em;
+			text-overflow: ellipsis;
+			text-transform: uppercase;
+			white-space: nowrap;
+		}
+
+		.readout.busy .value {
+			color: ${colors.light(colors.teal)};
+			text-shadow: 0 0 8px ${colors.alpha(colors.teal, 0.6)};
+		}
+
+		.readout.warn {
+			border-color: ${colors.alpha(colors.warning, 0.5)};
+		}
+
+		.readout.warn .value {
+			color: ${colors.light(colors.warning)};
+			text-shadow: 0 0 8px ${colors.alpha(colors.warning, 0.6)};
+		}
+
 		.instruments {
 			display: grid;
 			grid-template-columns: auto minmax(0, 1fr);
@@ -182,6 +231,18 @@ export const Stage = styled(
 
 		.gauge.warn .lit {
 			background: ${colors.light(colors.warning)};
+		}
+
+		.gauge.alarm .track {
+			background: ${colors.alpha(colors.danger, 0.35)};
+		}
+
+		.gauge.unknown .track {
+			background: repeating-linear-gradient(
+				-45deg,
+				${colors.alpha(colors.white, 0.1)} 0 3px,
+				transparent 0 6px
+			);
 		}
 
 		.gauge.cool .lit {
