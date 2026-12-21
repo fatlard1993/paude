@@ -1649,19 +1649,21 @@ export default class Ship {
 		// Each in its project's color, as the project's machine and its greys are
 		this.cabinets = [
 			...new Map(
-				answers.flatMap(({ cabinets, remote }) =>
-					(cabinets ?? []).map(cabinet => [
-						cabinet.id,
-						// Another paude's icon address is its own: asked of it by way of this one, as a project's icon is
-						{
-							...cabinet,
-							icon:
-								cabinet.icon && remote
-									? `/api/remotes/at/${encodeURIComponent(remote.url)}${cabinet.icon}`
-									: cabinet.icon,
-							remote,
-						},
-					]),
+				answers.flatMap(({ cabinets, remote, projects }) =>
+					(cabinets ?? []).map(cabinet => {
+						// The game's own icon, or where it has none, its project's
+						const icon = cabinet.icon ?? projects?.find(({ name }) => name === cabinet.project)?.icon ?? null;
+
+						return [
+							cabinet.id,
+							// Another paude's icon address is its own: asked of it by way of this one, as a project's icon is
+							{
+								...cabinet,
+								icon: icon && remote ? `/api/remotes/at/${encodeURIComponent(remote.url)}${icon}` : icon,
+								remote,
+							},
+						];
+					}),
 				),
 			).values(),
 		].map(cabinet => ({ ...cabinet, hue: this.projectHues?.get(cabinet.project) ?? null }));

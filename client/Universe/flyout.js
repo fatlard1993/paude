@@ -734,6 +734,7 @@ const FLYOUTS = {
 	cabinet: ({ cabinet }) => ({
 		title: cabinet.title,
 		hue: cabinet.hue ?? undefined,
+		projectIcon: cabinet.icon ?? undefined,
 		subtitle: 'a game on the mother hub',
 		light: (!cabinet.running && 'idle') || (cabinet.players && 'working') || 'ready',
 		readouts: cabinet.running ? [{ key: 'playing', value: cabinet.players ?? 0, tone: 'busy' }] : [],
@@ -860,6 +861,6 @@ export const flyoutOf = (target, ship) => {
 		...card,
 		project,
 		hue: card.hue === undefined ? (ship?.projectHues?.get(project) ?? undefined) : card.hue,
-		projectIcon: ship?.bays?.find(({ name }) => name === project)?.icon ?? null,
+		projectIcon: card.projectIcon ?? ship?.bays?.find(({ name }) => name === project)?.icon ?? null,
 	};
 };

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 
 import {
 	allCabinets,
+	cabinetIcon,
 	cabinetOf,
 	cabinetShare,
 	forgetCabinets,
@@ -16,6 +17,7 @@ import {
 	watchCabinet,
 	watchedCabinets,
 } from './cabinets';
+import { setProjectsRoot } from './projects';
 
 let dir;
 let hub;
@@ -178,4 +180,22 @@ test('a guest of the lounge is shown a cabinet without where its game is reached
 	expect(seen).toMatchObject({ id: 'humanity', title: 'Humanity', running: true, players: 2, state: 'up' });
 	for (const hidden of ['url', 'publicUrl', 'lanUrl', 'hub', 'hubIcon', 'port'])
 		expect(seen).not.toHaveProperty(hidden);
+});
+
+test("a game the hub has no icon for wears its project's, as its folder keeps it", async () => {
+	forgetCabinets();
+
+	const root = join(dir, 'projects');
+	const svg =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#0a0"/></svg>';
+
+	await mkdir(join(root, 'sand-sorter'), { recursive: true });
+	await writeFile(join(root, 'sand-sorter', 'favicon.svg'), svg);
+	setProjectsRoot(root);
+	await allCabinets({ hub: { url: `http://127.0.0.1:${hub.port}`, token: 't' } });
+
+	const icon = await cabinetIcon('sand-sorter');
+
+	expect(icon.type).toBe('image/svg+xml');
+	expect(new TextDecoder().decode(icon.body)).toBe(svg);
 });

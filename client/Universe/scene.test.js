@@ -4378,3 +4378,29 @@ test("two paudes' uses by the minute add up minute for minute, and one that does
 	expect(addMinutes([1, 0, 2], undefined)).toEqual([1, 0, 2]);
 	expect(addMinutes(null, null)).toBe(null);
 });
+
+test("a cabinet whose game has no icon of its own wears its project's, and another paude's is asked of it through this one", () => {
+	const games = [
+		{ id: 'frog', project: 'frog-hop', name: 'Frog Hop', icon: '/api/cabinets/frog/icon?v=1' },
+		{ id: 'birds', project: 'field-guide', name: 'Birds' },
+		{ id: 'bare', project: 'nothing', name: 'Bare' },
+	];
+	const projects = [
+		{ name: 'frog-hop', hue: 10, icon: '/api/projects/frog-hop/icon' },
+		{ name: 'field-guide', hue: 40, icon: '/api/projects/field-guide/icon' },
+	];
+	const made = shipWith([{ ...answer('here', [session()], { projects }), cabinets: games }]);
+	const iconOf = id => made.cabinets.find(cabinet => cabinet.id === id).icon;
+
+	expect(iconOf('frog')).toBe('/api/cabinets/frog/icon?v=1');
+	expect(iconOf('birds')).toBe('/api/projects/field-guide/icon');
+	expect(iconOf('bare')).toBe(null);
+
+	const there = shipWith([
+		{ ...answer('there', [session()], { projects }), remote: { url: 'https://vps', name: 'vps' }, cabinets: games },
+	]);
+
+	expect(there.cabinets.find(cabinet => cabinet.id === 'birds').icon).toBe(
+		`/api/remotes/at/${encodeURIComponent('https://vps')}/api/projects/field-guide/icon`,
+	);
+});

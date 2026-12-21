@@ -62,7 +62,7 @@ The rest of the ship's cards carry instruments of their own:
 - The transporter's card lists the other ships, each in its color with what needs you there, what's new and what's at work counted; in its card, pressing one picks it to beam to.
 - Someone aboard has the sessions they're in as a crew, each on a stripe of its project's color, and the last thing they said in any of them. Pressing them opens that chat, or the chat of the one session they're in, or asks which of theirs.
 - Someone aboard is drawn in their suit in their own color, a subagent as its small grey, and a Fable monitor as itself, with a light for what its session is doing.
-- A machine's card lights by its sessions, red while a usage limit holds them, and counts them; a cabinet's lights by whether it's on and played.
+- A machine's card lights by its sessions, red while a usage limit holds them, and counts them; a cabinet's lights by whether it's on and played. A cabinet wears its game's icon, on its side art and its card, or where the game has none (or its hub won't give it), its project's.
 - A QA bench has a pip for each session's verdict: teal tested since its changes, amber changed since, red failing.
 - The journey's log shows how far the ship has come and what made the distance, and paude's own jobs, the other ships and the airlock count what they hold.
 - The hold's cargo counts what's changed and what's to push.

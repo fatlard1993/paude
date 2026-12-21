@@ -4,7 +4,9 @@ import path from 'path';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
+import { iconOf } from './brand';
 import { HubError, askHub, connectedHub, tellHub } from './motherHub';
+import { projectPath } from './projects';
 
 // The games of the mother hub this paude is connected to, as arcade cabinets in the universe's lounge: one for each
 // game watched (every game, until one is unwatched), lit while its game runs, opening the game itself. Asked of the
@@ -134,13 +136,12 @@ export const cabinetShare = name => {
 	return { name, kind: 'port', host: known.host, port: cabinet.port, cabinet: id };
 };
 
-// A cabinet's game icon, fetched from the hub as its token: { body, type }, or null when it has none or the hub won't
-// give it. Kept a while, by game and version, since the universe asks for it on every load.
+// A cabinet's game icon, fetched from the hub as its token: { body, type }; where the game has none or the hub won't
+// give it, its project's, as its folder keeps it; null when neither has one. The hub's is kept a while, by game and
+// version, since the universe asks for it on every load.
 const icons = new Map();
 
-export const cabinetIcon = async id => {
-	const cabinet = known.games.find(game => game.id === id) ?? (await allCabinets()).find(game => game.id === id);
-
+const hubIcon = async cabinet => {
 	if (!cabinet?.hubIcon) return null;
 	if (icons.has(cabinet.hubIcon)) return icons.get(cabinet.hubIcon);
 
@@ -159,6 +160,19 @@ export const cabinetIcon = async id => {
 	icons.set(cabinet.hubIcon, icon);
 
 	return icon;
+};
+
+const projectIcon = async cabinet => {
+	const folder = cabinet?.project && projectPath(cabinet.project);
+	const icon = folder ? await iconOf(folder).catch(() => null) : null;
+
+	return icon ? { body: new Uint8Array(await Bun.file(icon.path).arrayBuffer()), type: icon.type } : null;
+};
+
+export const cabinetIcon = async id => {
+	const cabinet = known.games.find(game => game.id === id) ?? (await allCabinets()).find(game => game.id === id);
+
+	return (await hubIcon(cabinet)) ?? (await projectIcon(cabinet));
 };
 
 // For tests: forget what was last asked
