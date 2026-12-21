@@ -84,6 +84,9 @@ const HOLD_MS = 550;
 const REMOTES_MS = 60_000;
 // How much of the ship a card beside a dock still leaves to be seen at the least, else it waits for the dock to close
 const SHIP_BESIDE = 240;
+
+// A session's panels for talking with it and about it, grouped with its reply among its verbs
+const TALK_PANELS = ['notes', 'people'];
 // How long another paude's crew stays aboard as last seen once it stops answering: through a restart or a blip, not
 // a paude that's gone
 const REMOTE_GRACE_MS = 3 * REMOTES_MS;
@@ -1333,31 +1336,49 @@ export default class Universe extends View {
 		const { remote } = session.engine;
 		const stopped = session.status === 'stopped';
 
+		// Talking to it first, then its work, then how the ship keeps it
+		const panels = tabsFor(verbsFor(session)).map(({ key, label, hotkey, title }) => ({
+			label,
+			hotkey,
+			about: title,
+			group: TALK_PANELS.includes(key) ? 'talk' : 'work',
+			run: () => this.openDock(worker, key),
+		}));
+
 		return [
 			{
 				label: stopped ? 'Wake' : 'Reply',
 				hotkey: 'r',
+				group: 'talk',
 				run: () => (stopped ? this.wake(worker) : this.openReply(worker)),
 			},
 			...(live(session)
-				? [{ label: PANELS.terminal.label, hotkey: 't', run: () => this.dockOrReply(worker, 'terminal') }]
+				? [
+						{
+							label: PANELS.terminal.label,
+							hotkey: 't',
+							about: PANELS.terminal.about,
+							group: 'talk',
+							run: () => this.dockOrReply(worker, 'terminal'),
+						},
+					]
 				: []),
 			// Another paude's session's panels are relayed through this one, its side shell among them
-			...tabsFor(verbsFor(session)).map(({ key, label, hotkey }) => ({
-				label,
-				hotkey,
-				run: () => this.openDock(worker, key),
-			})),
+			...panels.filter(({ group }) => group === 'talk'),
+			...panels.filter(({ group }) => group === 'work'),
 			{
 				label: session.watching ? 'Stop watching' : 'Watch',
 				hotkey: 'u',
+				group: 'ship',
 				run: () => this.watch(worker, !session.watching),
 			},
 			...(!identity()?.owner || !session.lifetime
 				? []
-				: [{ label: 'Lifetime', hotkey: 'i', run: event => this.lifetimeMenu(worker, event) }]),
-			{ label: remote ? `Open on ${remote.name}` : 'Open', hotkey: 'o', run: () => this.open(session) },
-			...(!identity()?.owner ? [] : [{ label: 'Delete', hotkey: 'x', run: () => this.remove(worker) }]),
+				: [{ label: 'Lifetime', hotkey: 'i', group: 'ship', run: event => this.lifetimeMenu(worker, event) }]),
+			{ label: remote ? `Open on ${remote.name}` : 'Open', hotkey: 'o', group: 'ship', run: () => this.open(session) },
+			...(!identity()?.owner
+				? []
+				: [{ label: 'Delete', hotkey: 'x', group: 'ship', danger: true, run: () => this.remove(worker) }]),
 		];
 	}
 
@@ -2336,7 +2357,7 @@ export default class Universe extends View {
 			...panel,
 			commands: [
 				...(panel.commands ?? []).filter(({ hotkey }) => hotkey !== 'z'),
-				{ label: 'Look closer', hotkey: 'z', run: () => this.lookCloser(focus) },
+				{ label: 'Look closer', hotkey: 'z', group: 'ship', run: () => this.lookCloser(focus) },
 			],
 		};
 	}
@@ -2657,7 +2678,7 @@ export default class Universe extends View {
 			paintedParts(card),
 			rows,
 			items.map(({ label, detail, tone, project }) => [label, detail, tone, project]),
-			commands.map(({ label }) => label),
+			commands.map(({ label, group: each }) => [label, each]),
 		]);
 
 		this.focusCommands = commands;
@@ -2683,10 +2704,17 @@ export default class Universe extends View {
 
 		const verbs = element('div', 'verbs');
 
-		for (const { label, hotkey, run } of commands) {
-			const press = element('button');
+		// Each group of verbs on rows of its own, and what can't be taken back last, apart from the rest
+		const ordered = [...commands.filter(({ danger }) => !danger), ...commands.filter(({ danger }) => danger)];
+		let group;
 
+		for (const { label, hotkey, run, about, danger, group: each } of ordered) {
+			const press = element('button', danger ? 'danger' : '');
+
+			if (group && each && each !== group) verbs.append(element('span', 'break'));
+			group = each ?? group;
 			press.append(element('kbd', '', hotkey), document.createTextNode(label));
+			if (about) press.title = about;
 			press.addEventListener('click', run);
 			verbs.append(press);
 		}

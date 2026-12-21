@@ -1342,6 +1342,25 @@ export const Stage = styled(
 			border-color: ${colors.light(colors.teal)};
 		}
 
+		.focus-card .verbs .break {
+			flex-basis: 100%;
+			height: 0;
+		}
+
+		.focus-card .verbs button.danger {
+			margin-left: auto;
+			border-color: ${colors.alpha(colors.light(colors.red), 0.45)};
+			color: ${colors.light(colors.red)};
+		}
+
+		.focus-card .verbs button.danger:hover {
+			border-color: ${colors.light(colors.red)};
+		}
+
+		.focus-card .verbs button.danger kbd {
+			color: inherit;
+		}
+
 		.focus-card kbd {
 			color: ${colors.light(colors.teal)};
 			font: inherit;
