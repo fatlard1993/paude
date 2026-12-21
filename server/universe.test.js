@@ -1,5 +1,5 @@
 import { mkdtemp, readFile, rm } from 'fs/promises';
-import { tmpdir } from 'os';
+import { homedir, tmpdir } from 'os';
 import { join } from 'path';
 
 import { expect, test } from 'bun:test';
@@ -223,6 +223,20 @@ test("each facility's log says what its latest uses were used on, newest first",
 	]);
 	expect(log.reactor[0]).toMatchObject({ tool: 'Bash', detail: 'bun test', failed: true });
 	expect(logOf(Date.now() + 11 * 60_000)).toEqual({});
+});
+
+test("a file outside the session's folder is named from home, or whole, not by climbing out of the folder", async () => {
+	const session = { id: 's2', cwd: join(homedir(), 'Projects', 'app') };
+
+	await noteTool(session, 'Read', false, { file_path: join(homedir(), '.claude', 'settings.json') });
+	await noteTool(session, 'Read', false, { file_path: '/etc/hosts' });
+	await noteTool(session, 'Read', false, { file_path: join(homedir(), 'Projects', 'app', 'src', 'format.js') });
+
+	expect(
+		logOf()
+			.library.slice(0, 3)
+			.map(({ detail }) => detail),
+	).toEqual(['src/format.js', '/etc/hosts', '~/.claude/settings.json']);
 });
 
 test('a look kept from before is still an answer on its way, as one worked out now is', async () => {

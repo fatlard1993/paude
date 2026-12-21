@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from 'fs';
 import fs from 'fs/promises';
+import os from 'os';
 import path from 'path';
 
 import { facilityOf } from '../shared/facilities';
@@ -98,14 +99,25 @@ let uses = [];
 // Past this many, the old ones are let go as the next is noted
 const USES_KEPT = 2000;
 
-// A tool's use in a few words: the file relative to the session's folder, a command's first line, the address,
-// the pattern or query, a subagent's task
+// A file by the shortest name that still says where it is: inside the session's folder from there, else from home
+// (~/...), else whole
+const fileName = (file, cwd) => {
+	const inside = cwd ? path.relative(cwd, file) : '';
+
+	if (inside && !inside.startsWith('..') && !path.isAbsolute(inside)) return inside;
+
+	const fromHome = path.relative(os.homedir(), file);
+
+	return fromHome && !fromHome.startsWith('..') && !path.isAbsolute(fromHome) ? `~/${fromHome}` : file;
+};
+
+// A tool's use in a few words: its file, a command's first line, the address, the pattern or query, a subagent's task
 const detailOf = (input, cwd) => {
 	if (!input || typeof input !== 'object') return null;
 
 	const file = input.file_path ?? input.notebook_path ?? input.path;
 	const text = file
-		? path.relative(cwd ?? '', String(file)) || String(file)
+		? fileName(String(file), cwd)
 		: (input.command ?? input.url ?? input.pattern ?? input.query ?? input.description ?? input.prompt);
 
 	return typeof text === 'string' && text ? text.split('\n')[0].slice(0, DETAIL_LENGTH) : null;
