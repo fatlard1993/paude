@@ -87,6 +87,13 @@ export const endHeld = id => {
 	return true;
 };
 
+// A Claude that suspended itself waits for this (see suspendKey)
+export const continueHeld = id => {
+	const pid = folder && heldPid(id);
+
+	if (pid) process.kill(pid, 'SIGCONT');
+};
+
 const readMeta = id => {
 	try {
 		return JSON.parse(readFileSync(files(id).meta, 'utf8'));

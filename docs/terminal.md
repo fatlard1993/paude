@@ -4,7 +4,7 @@ This page covers paude inside a terminal session: the box and its keys, the read
 
 ## Opening the box
 
-Inside a session everything goes to Claude except **Ctrl+]** (**Cmd+]** on a Mac, in a terminal that passes it on, such as kitty), which floats the box over Claude's screen. Claude keeps working behind it.
+Inside a session everything goes to Claude except **Ctrl+]** (**Cmd+]** on a Mac, in a terminal that passes it on, such as kitty), which floats the box over Claude's screen. Claude keeps working behind it. **Ctrl+Z** goes nowhere, here or in the browser: Claude would suspend itself on it, waiting for an `fg` from a shell it doesn't have.
 
 A terminal that keeps **Cmd+]** for itself (iTerm2, Ghostty) can be set to send **Ctrl+]** (the byte `0x1d`) for it instead.
 

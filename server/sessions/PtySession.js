@@ -14,12 +14,13 @@ import { warmUntil } from '../keepWarm';
 import { limitOf } from '../usageLimit';
 import { pinnedName } from '../names';
 import { markProcess } from '../processMarks';
+import withoutSuspendKey from './suspendKey';
 import parseTitle from './claudeTitle';
 import untilCompact from './untilCompact';
 import answerInWords from './answerInWords';
 import readDialog from './dialog';
 import readPromptDraft from './promptBox';
-import { endHeld, heldCommand, heldModes, holdModes, releaseHeld } from './holder';
+import { continueHeld, endHeld, heldCommand, heldModes, holdModes, releaseHeld } from './holder';
 
 const { Terminal } = xtermHeadless;
 const { SerializeAddon } = serializeAddon;
@@ -185,9 +186,11 @@ export default class PtySession {
 
 	// Taken back after a restart, Claude has drawn nothing for this server to show, and the redraw dtach asks for on
 	// attaching doesn't come (its size didn't change). A size that really changes, for a moment, has it draw it all.
+	// Continued first, so one left suspended draws at all; once attached, as dtach keeps nothing drawn before that.
 	redrawSoon() {
 		setTimeout(() => {
 			if (this.ended) return;
+			continueHeld(this.id);
 			this.process.terminal.resize(this.cols, this.rows - 1);
 			setTimeout(() => !this.ended && this.process.terminal.resize(this.cols, this.rows), REDRAW_NUDGE_MS);
 		}, REDRAW_NUDGE_MS);
@@ -319,7 +322,11 @@ export default class PtySession {
 	// Every attached terminal answers Claude's queries; if answers claimed the size, two clients would take turns
 	// resizing forever. Only the driver's answers reach Claude, and no answer or pointer report claims the size.
 	// A terminal's focus-in does: that person just switched to it.
-	input(client, data) {
+	input(client, typed) {
+		const data = withoutSuspendKey(typed);
+
+		if (!data) return;
+
 		const kind = inputKind(data);
 		const driving = this.driver === client;
 

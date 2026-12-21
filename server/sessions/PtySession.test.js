@@ -116,6 +116,21 @@ test('a typed answer clears needs you, and the session ending is reported', asyn
 	expect(await until(() => exits.length === 1)).toBe(true);
 });
 
+test('a Ctrl+Z typed in any client never reaches Claude, and the keys around it do', async () => {
+	const { session } = start();
+	const owner = socket();
+	const echoed = () =>
+		owner.sent.some(chunk =>
+			typeof chunk !== 'object' || !chunk.type ? new TextDecoder().decode(chunk).includes('echo: ab\r') : false,
+		);
+
+	session.attach(owner, { kind: 'terminal', role: 'owner', cols: 100, rows: 30 });
+	session.input([...session.clients][0], 'a\x1b[122;5ub\r');
+	expect(await until(echoed)).toBe(true);
+
+	session.process.kill();
+});
+
 test('someone reading the feed is here with those attached, under their name and where they read from, until they stop', async () => {
 	const { session } = start();
 	const owner = socket();

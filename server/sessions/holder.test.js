@@ -46,6 +46,12 @@ test.skipIf(!Bun.which('dtach'))(
 			{ send: message => output.push(message), close: () => {} },
 			{ kind: 'web', role: 'owner', cols: 100, rows: 30 },
 		);
+		// One left suspended is continued, in case it was waiting for that
+		const shown = () =>
+			output
+				.map(chunk => (typeof chunk === 'string' ? JSON.parse(chunk).data : new TextDecoder().decode(chunk)))
+				.join('');
+		expect(await until(() => shown().includes('continued'))).toBe(true);
 		second.input([...second.clients][0], 'still here\r');
 		expect(
 			await until(() =>

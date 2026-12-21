@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Stands in for the claude CLI in tests: titles itself the way Claude Code does, goes busy on "work", redraws on a
-// resize, echoes other lines, and exits on "exit"
+// resize, says so when continued, echoes other lines, and exits on "exit"
 const write = text => process.stdout.write(text);
 const title = text => write(`\x1b]0;${text}\x07`);
 
@@ -17,6 +17,8 @@ process.stdout.on('resize', () => {
 	title('✳ Fake session');
 	write(`redrawn at ${process.stdout.columns}x${process.stdout.rows}\r\n`);
 });
+
+process.on('SIGCONT', () => write('continued\r\n'));
 
 for await (const line of console) {
 	if (line === 'exit') process.exit(0);
