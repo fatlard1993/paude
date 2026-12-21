@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { doing, flyoutOf } from './flyout';
+import { doing, flyoutOf, statusLight } from './flyout';
 
 test("a session's card says how much of its context is used and how much is left, as Claude's status line counts it", () => {
 	const session = {
@@ -12,10 +12,31 @@ test("a session's card says how much of its context is used and how much is left
 		context: { tokens: 385_176, window: 1_000_000, fill: 0.385176 },
 	};
 	const ship = { checkoutOf: () => null, walkers: new Map(), projectHues: new Map() };
-	const { rows } = flyoutOf({ kind: 'worker', worker: { session } }, ship);
-	const [, words] = rows.find(row => row && row[0] === 'context');
+	const { instruments } = flyoutOf({ kind: 'worker', worker: { session } }, ship);
+	const gauge = instruments.find(part => part && part.key === 'context');
 
-	expect(words).toBe('39% used, 61% left of 1M');
+	expect(gauge.words).toBe('39% used, 61% left of 1M');
+	expect(gauge.fill).toBe(0.385176);
+	expect(gauge.tone).toBe('');
+});
+
+test("a session's context gauge turns to a warning at the line where its grey's skull swells, which it marks", () => {
+	const ship = { checkoutOf: () => null, walkers: new Map(), projectHues: new Map() };
+	const gaugeAt = fill => {
+		const session = {
+			status: 'ready',
+			project: 'paude',
+			engine: { name: 'dellbook' },
+			context: { tokens: fill * 200_000, window: 200_000, fill },
+		};
+
+		return flyoutOf({ kind: 'worker', worker: { session } }, ship).instruments.find(part => part?.key === 'context');
+	};
+
+	expect(gaugeAt(0.74).tone).toBe('');
+	expect(gaugeAt(0.8).tone).toBe('warn');
+	expect(gaugeAt(0.8).line).toBe(0.75);
+	expect(gaugeAt(0.8).words).toEndWith(', getting full');
 });
 
 test("a session's card counts down how long its context stays cached, as its grey dozes, and says when it went cold", () => {
@@ -29,19 +50,52 @@ test("a session's card counts down how long its context stays cached, as its gre
 			engine: { name: 'dellbook' },
 			context: { tokens: 150_000, window: 1_000_000, fill: 0.15, warm: cache.left > 0, cache },
 		};
-		const { rows } = flyoutOf({ kind: 'worker', worker: { session, ...worker } }, ship);
+		const { instruments } = flyoutOf({ kind: 'worker', worker: { session, ...worker } }, ship);
 
-		return rows.find(row => row && row[0] === 'cache')?.[1];
+		return instruments.find(part => part?.key === 'cache');
 	};
 	const HOUR = 3_600_000;
 
 	// Read 60 seconds ago with 24 minutes left: 23 now
-	expect(cacheOf({ left: 24 * 60_000, life: HOUR, ago: 0 }, { cacheAt: 40 })).toBe('warm: 23m of 1h left');
-	expect(cacheOf({ left: 30_000, life: HOUR, ago: 0 }, { cacheAt: 100 })).toBe('warm: under 1m of 1h left');
-	expect(cacheOf({ left: 0, life: 5 * 60_000, ago: 9 * 60_000 }, { cacheAt: 40 })).toBe(
-		'cold 10m: next turn re-caches 150k',
-	);
-	expect(cacheOf({})).toBe('gone cold: its next turn costs more');
+	const warm = cacheOf({ left: 24 * 60_000, life: HOUR, ago: 0 }, { cacheAt: 40 });
+
+	expect(warm.words).toBe('warm: 23m of 1h left');
+	// Drained from where it is now, through what's left of its hour
+	expect(warm.drain).toEqual({ life: HOUR, spent: 37 * 60_000 });
+	expect(warm.fill).toBeCloseTo(23 / 60);
+	expect(cacheOf({ left: 30_000, life: HOUR, ago: 0 }, { cacheAt: 100 }).words).toBe('warm: under 1m of 1h left');
+
+	const cold = cacheOf({ left: 0, life: 5 * 60_000, ago: 9 * 60_000 }, { cacheAt: 40 });
+
+	expect(cold.words).toBe('cold 10m: next turn re-caches 150k');
+	expect([cold.fill, cold.tone, cold.drain]).toEqual([0, 'cold', undefined]);
+	expect(cacheOf({}).words).toBe('gone cold: its next turn costs more');
+});
+
+test("a session's todos are a pip each: done, the one under way, and those still to do", () => {
+	const ship = { checkoutOf: () => null, walkers: new Map(), projectHues: new Map() };
+	const session = {
+		status: 'working',
+		project: 'paude',
+		engine: { name: 'dellbook' },
+		todos: [
+			{ status: 'completed', text: 'Read it' },
+			{ status: 'in_progress', text: 'Build it' },
+			{ status: 'pending', text: 'Test it' },
+		],
+	};
+	const todos = flyoutOf({ kind: 'worker', worker: { session } }, ship).instruments.find(part => part?.key === 'todos');
+
+	expect(todos.pips).toEqual(['done', 'now', '']);
+	expect(todos.words).toBe('1 of 3 done · now Build it');
+});
+
+test("a session's light: at work, asking, held by a limit, ready, or stopped", () => {
+	expect(statusLight({ status: 'working', limit: {} })).toBe('working');
+	expect(statusLight({ status: 'waiting' })).toBe('needs');
+	expect(statusLight({ status: 'ready', limit: { resetAt: 1 } })).toBe('limit');
+	expect(statusLight({ status: 'ready' })).toBe('ready');
+	expect(statusLight({ status: 'stopped', limit: {} })).toBe('stopped');
 });
 
 test("a project's rack lists what each of its sessions runs under its name, or just the one's when it's alone", () => {

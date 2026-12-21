@@ -34,9 +34,10 @@ export const Stage = styled(
 			cursor: pointer;
 		}
 
+		/* Over the cards: it's where the pointer is, and only there */
 		.tip {
 			position: absolute;
-			z-index: 1;
+			z-index: 3;
 			max-width: min(320px, calc(100% - 32px));
 			padding: ${space.sm} ${space.md};
 			background: ${colors.alpha(colors.black, 0.9)};
@@ -63,6 +64,195 @@ export const Stage = styled(
 
 		.tip .about {
 			color: ${colors.muted};
+		}
+
+		/* A card's head: the grey's portrait beside its name and what it is */
+		.plate {
+			display: flex;
+			align-items: flex-end;
+			gap: ${space.sm};
+			margin-bottom: 2px;
+		}
+
+		/* Not the stage's canvas, which fills it */
+		.plate .portrait {
+			position: static;
+			flex: none;
+			image-rendering: pixelated;
+		}
+
+		.plate .words {
+			display: flex;
+			flex: 1;
+			flex-direction: column;
+			gap: 2px;
+			min-width: 0;
+		}
+
+		.plate .name {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.plate .name strong {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.plate .subtitle {
+			color: ${colors.muted};
+			font-size: 0.85em;
+		}
+
+		.light {
+			flex: none;
+			width: 8px;
+			height: 8px;
+			background: ${colors.alpha(colors.white, 0.2)};
+		}
+
+		.light.working {
+			background: ${colors.light(colors.teal)};
+			box-shadow: 0 0 6px ${colors.teal};
+		}
+
+		.light.needs {
+			background: ${colors.light(colors.warning)};
+			box-shadow: 0 0 6px ${colors.warning};
+		}
+
+		.light.ready {
+			background: ${colors.green};
+		}
+
+		.light.limit {
+			background: ${colors.danger};
+			box-shadow: 0 0 6px ${colors.danger};
+		}
+
+		.instruments {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: center;
+			gap: 1px ${space.sm};
+			margin: 2px 0 ${space.xs};
+		}
+
+		.instrument {
+			display: contents;
+		}
+
+		.instrument .key {
+			grid-column: 1;
+		}
+
+		.instrument .gauge,
+		.instrument .pips,
+		.instrument .reading {
+			grid-column: 2;
+		}
+
+		.instrument .reading {
+			margin-bottom: 3px;
+			color: ${colors.muted};
+			font-size: 0.85em;
+		}
+
+		.gauge {
+			position: relative;
+			height: 8px;
+		}
+
+		/* Cut into segments, as the ship's own meters are */
+		.gauge .track {
+			height: 100%;
+			background: ${colors.alpha(colors.white, 0.1)};
+			mask-image: repeating-linear-gradient(
+				to right,
+				#000 0 calc(100% / var(--segments) - 2px),
+				transparent 0 calc(100% / var(--segments))
+			);
+		}
+
+		.gauge .lit {
+			height: 100%;
+			background: ${colors.light(colors.teal)};
+		}
+
+		.gauge.warn .lit {
+			background: ${colors.light(colors.warning)};
+		}
+
+		.gauge.cool .lit {
+			background: ${colors.light(colors.blue)};
+		}
+
+		.gauge .lit.draining {
+			width: 100%;
+			transform-origin: left;
+			animation: drain var(--life) linear calc(-1 * var(--spent)) forwards;
+		}
+
+		@keyframes drain {
+			from {
+				transform: scaleX(1);
+			}
+			to {
+				transform: scaleX(0);
+			}
+		}
+
+		.gauge .line {
+			position: absolute;
+			top: -2px;
+			bottom: -2px;
+			width: 2px;
+			margin-left: -1px;
+			background: ${colors.light(colors.danger)};
+		}
+
+		.pips {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 2px;
+		}
+
+		.pip {
+			width: 8px;
+			height: 8px;
+			background: ${colors.alpha(colors.white, 0.12)};
+		}
+
+		.pip.done {
+			background: ${colors.light(colors.teal)};
+		}
+
+		.pip.now {
+			background: ${colors.light(colors.warning)};
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			.light.working,
+			.pip.now {
+				animation: glow 1.2s ease-in-out infinite alternate;
+			}
+
+			.light.needs {
+				animation: blink 0.8s steps(1) infinite;
+			}
+		}
+
+		@keyframes glow {
+			to {
+				opacity: 0.45;
+			}
+		}
+
+		@keyframes blink {
+			50% {
+				opacity: 0.2;
+			}
 		}
 
 		.reply-card {

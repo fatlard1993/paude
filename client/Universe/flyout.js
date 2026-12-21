@@ -69,28 +69,76 @@ const usedWords = ({ percent, resetsAt }) => {
 	return `${Math.round(percent)}% used, resets ${when}`;
 };
 
-// How long its context stays cached, counted down as its grey dozes off, or how long since it went cold and what its
-// next turn costs for it; null when it isn't known
-const freshness = (worker, ship) => {
+const short = ms => {
+	const minutes = Math.round(ms / 60_000);
+
+	if (minutes < 60) return `${minutes}m`;
+
+	return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
+};
+
+// How long its context stays cached, as a gauge draining while its grey dozes off, or empty once it's gone cold, with
+// what its next turn costs for it; null when it isn't known. `drain` is how far through its life it is, so the card
+// drains it on its own between paints
+const cacheGauge = (worker, ship) => {
 	const { context } = worker.session;
 	const { cache } = context;
 
-	if (!cache?.life) return context.warm === false ? 'gone cold: its next turn costs more' : null;
+	if (!cache?.life)
+		return context.warm === false
+			? { key: 'cache', fill: 0, tone: 'cold', words: 'gone cold: its next turn costs more' }
+			: null;
 
 	const since = (ship.time - (worker.cacheAt ?? ship.time)) * 1000;
 	const left = cache.left - since;
-	const short = ms => {
-		const minutes = Math.round(ms / 60_000);
 
-		if (minutes < 60) return `${minutes}m`;
+	if (left > 0)
+		return {
+			key: 'cache',
+			fill: left / cache.life,
+			tone: 'cool',
+			drain: { life: cache.life, spent: cache.life - left },
+			words: `warm: ${left < 60_000 ? 'under 1m' : short(left)} of ${short(cache.life)} left`,
+		};
 
-		return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
+	return {
+		key: 'cache',
+		fill: 0,
+		tone: 'cold',
+		words: `cold ${short(Math.max(60_000, (cache.ago ?? 0) + since - cache.left))}: next turn re-caches ${tokenCount(context.tokens)}`,
 	};
-
-	if (left > 0) return `warm: ${left < 60_000 ? 'under 1m' : short(left)} of ${short(cache.life)} left`;
-
-	return `cold ${short(Math.max(60_000, (cache.ago ?? 0) + since - cache.left))}: next turn re-caches ${tokenCount(context.tokens)}`;
 };
+
+// How full its context is, with the line past which its grey's skull swells and veins stand out
+const CONTEXT_LINE = 0.75;
+
+const contextGauge = context => {
+	const used = Math.round(context.fill * 100);
+
+	return {
+		key: 'context',
+		fill: context.fill,
+		line: CONTEXT_LINE,
+		tone: context.fill >= CONTEXT_LINE ? 'warn' : '',
+		// Used and left both, so it reads alongside Claude's own status line, which counts what's left
+		words: `${used}% used, ${100 - used}% left of ${tokenCount(context.window)}${context.fill >= CONTEXT_LINE ? ', getting full' : ''}`,
+	};
+};
+
+// Its todos as a pip each, done, under way or to do
+const todoPips = todos => ({
+	key: 'todos',
+	pips: todos.map(({ status }) => ({ completed: 'done', in_progress: 'now' })[status] ?? ''),
+	words: todoWords(todos),
+});
+
+// The light on a session's card: at work, asking, ready, held by a usage limit, or stopped
+export const statusLight = session =>
+	(session.status === 'working' && 'working') ||
+	(session.status === 'waiting' && 'needs') ||
+	(session.status === 'stopped' && 'stopped') ||
+	(session.limit && 'limit') ||
+	'ready';
 
 const lasted = age => {
 	const minutes = Math.round(age / 60_000);
@@ -184,16 +232,19 @@ const FLYOUTS = {
 			hue: ship.projectHues?.get(session.project),
 			titleHue: session.hue,
 			title: session.title || session.project || 'A new session',
+			subtitle: [session.project, session.engine.name].filter(Boolean).join(' on '),
+			light: statusLight(session),
+			portrait: session,
+			instruments: [
+				context && contextGauge(context),
+				session.status !== 'stopped' && context && cacheGauge(target.worker, ship),
+				session.todos?.length && todoPips(session.todos),
+			],
+			// What a glance from the pointer shows: what it's doing, what's in its way, and what it's left
+			glance: ['doing', 'usage limit', 'failed', 'changes'],
 			rows: [
 				['doing', doing(session)],
-				['where', [session.project, session.engine.name].filter(Boolean).join(' on ')],
-				context && [
-					'context',
-					// Used and left both, so it reads alongside Claude's own status line, which counts what's left
-					`${Math.round(context.fill * 100)}% used, ${100 - Math.round(context.fill * 100)}% left of ${tokenCount(context.window)}${context.fill >= 0.75 ? ', getting full' : ''}`,
-				],
 				session.limit && ['usage limit', limitWords(session.limit.resetAt)],
-				session.todos?.length && ['todos', todoWords(session.todos)],
 				session.agents && ['subagents', `${session.agents} out`],
 				session.background?.length && [
 					'background',
@@ -202,7 +253,6 @@ const FLYOUTS = {
 				session.faults && ['failed', `${plural(session.faults, 'tool')} this turn`],
 				MODES[session.mode] && ['mode', MODES[session.mode]],
 				context?.model && ['model', context.model],
-				session.status !== 'stopped' && context && ['cache', freshness(target.worker, ship)],
 				session.status === 'working' && session.turnAge && ['this turn', lasted(session.turnAge)],
 				session.age && ['running', lasted(session.age)],
 				checkout && ['branch', whereWorking(checkout)],

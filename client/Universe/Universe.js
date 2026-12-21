@@ -67,6 +67,7 @@ import {
 } from './shipDock';
 import refusal from './reason';
 import { airlockCard } from './airlockCard';
+import { instruments, paintedParts, plate } from './cardParts';
 import { logCard, manifestCard, promptCard, replyCard } from './replyCard';
 import { arrivalOf } from './sidePanel';
 import Ship, { BEAM_SECONDS, BRIDGE, LOUNGE, ZOOMS, remoteOfBay, sessionKey, triage, GROUP_SEPARATOR } from './scene';
@@ -287,6 +288,15 @@ const iconOf = bay => (bay?.icon ? Object.assign(element('img', 'icon'), { src: 
 
 // Verbs that start, list or add things aboard are the owner's; a guest, aboard with their one session, has none
 const owned = (...commands) => (identity()?.owner ? commands : []);
+
+// A card's facts that are words, each under its name
+const rowsOf = rows => {
+	const table = element('div', 'rows');
+
+	for (const row of rows.filter(Boolean)) table.append(element('span', 'key', row[0]), element('span', '', row[1]));
+
+	return table;
+};
 
 const tone = (panel, title, hue, titleHue = hue) => {
 	const colorOf = value => (isHue(value) ? ink(value, 60, 68) : '');
@@ -986,15 +996,19 @@ export default class Universe extends View {
 			return;
 		}
 
-		const { title, rows = [], hint, hue, titleHue } = flyoutOf(target, this.ships.get(target.over) ?? this.aboard);
-		const table = element('div', 'rows');
+		const card = flyoutOf(target, this.ships.get(target.over) ?? this.aboard);
+		const { title, rows = [], hint, hue, titleHue, glance } = card;
 		const heading = element('strong', '', title);
-		const icon = iconOf(target.bay);
+		// A glance: the instruments, and of the rows only those it names
+		const table = rowsOf(glance ? rows.filter(row => row && glance.includes(row[0])) : rows);
 
-		if (icon) heading.prepend(icon);
-		for (const row of rows.filter(Boolean)) table.append(element('span', 'key', row[0]), element('span', '', row[1]));
 		tone(this.tip, heading, hue, titleHue);
-		this.tip.replaceChildren(heading, table, ...(hint ? [element('div', 'about', hint)] : []));
+		this.tip.replaceChildren(
+			plate({ ...card, title: heading, icon: iconOf(target.bay) }),
+			...(card.instruments?.some(Boolean) ? [instruments(card.instruments)] : []),
+			table,
+			...(hint ? [element('div', 'about', hint)] : []),
+		);
 		this.tip.style.display = '';
 
 		const { width, height } = this.stage.elem.getBoundingClientRect();
@@ -2552,11 +2566,13 @@ export default class Universe extends View {
 		if (whole && focus.kind === 'bridge' && (tight ? !this.bridgeOpen : this.bridgeFolded))
 			return this.paintSummary(focus);
 
-		const { title, rows = [], items = [], commands = [], hue, titleHue } = this.focusOf(focus);
+		const card = this.focusOf(focus);
+		const { title, rows = [], items = [], commands = [], hue, titleHue } = card;
 		const painted = JSON.stringify([
 			tight,
 			focus.key,
 			title,
+			paintedParts(card),
 			rows,
 			items.map(({ label, detail, tone }) => [label, detail, tone]),
 			commands.map(({ label }) => label),
@@ -2566,10 +2582,7 @@ export default class Universe extends View {
 		if (painted === this.focusPainted) return;
 		this.focusPainted = painted;
 
-		const table = element('div', 'rows');
-
-		for (const row of rows.filter(Boolean)) table.append(element('span', 'key', row[0]), element('span', '', row[1]));
-
+		const table = rowsOf(rows);
 		const list = element('div', 'items');
 
 		for (const { label, detail, tone, run } of items) {
@@ -2590,9 +2603,7 @@ export default class Universe extends View {
 			verbs.append(press);
 		}
 		const heading = element('strong', 'title', title);
-		const icon = iconOf(focus.bay);
 
-		if (icon) heading.prepend(icon);
 		tone(this.focus, heading, hue, titleHue);
 		this.focus.classList.remove('folded');
 		// Closed: whatever was selected is let go, and the bridge's panel folds to its summary, which opens it again
@@ -2606,8 +2617,16 @@ export default class Universe extends View {
 		// Only what's between the title and the verbs scrolls, so closing and acting stay in reach however long it runs
 		const scroll = element('div', 'scroll');
 
-		scroll.append(table, ...(items.length ? [list] : []));
-		this.focus.replaceChildren(heading, scroll, ...(commands.length ? [verbs] : []));
+		scroll.append(
+			...(card.instruments?.some(Boolean) ? [instruments(card.instruments)] : []),
+			table,
+			...(items.length ? [list] : []),
+		);
+		this.focus.replaceChildren(
+			plate({ ...card, title: heading, icon: iconOf(focus.bay) }),
+			scroll,
+			...(commands.length ? [verbs] : []),
+		);
 		this.focus.style.display = '';
 		this.tendDrawer();
 	}

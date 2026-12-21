@@ -1,0 +1,128 @@
+import { element } from '../dom';
+import { drawSprite, spriteSize } from './art';
+import { greyLook } from './scene';
+
+// Where the head sits on the body, as the ship draws a standing grey
+const NECK = 5;
+// How many screen pixels to an art pixel
+const PORTRAIT_SCALE = 3;
+// How many segments a gauge is cut into
+const SEGMENTS = 20;
+
+const STATUS_WORDS = {
+	working: 'at work',
+	needs: 'needs you',
+	ready: 'ready',
+	limit: 'held by a usage limit',
+	stopped: 'stopped',
+};
+
+// A session's grey as the ship draws it: its skull as full as its context, waving while it needs you, eyes shut once
+// stopped
+export const portrait = (session, light) => {
+	const canvas = element('canvas', 'portrait');
+	const { head, colors } = greyLook(session);
+	const skull = `head-${head}${light === 'stopped' ? '-shut' : ''}`;
+	const body = light === 'needs' ? 'bodyWave' : 'body';
+	// As big as its skull is: the portrait grows with its context as the grey on the ship does
+	const width = Math.max(spriteSize(skull).w, spriteSize(body).w);
+	const height = Math.max(spriteSize(skull).h + NECK, spriteSize(body).h);
+
+	canvas.width = width;
+	canvas.height = height;
+	canvas.style.width = `${width * PORTRAIT_SCALE}px`;
+	canvas.style.height = `${height * PORTRAIT_SCALE}px`;
+
+	const ctx = canvas.getContext('2d');
+
+	drawSprite(ctx, body, width / 2, height, { colors });
+	drawSprite(ctx, skull, width / 2, height - NECK, {
+		colors: head === 'bursting' ? { ...colors, r: '#ff4a3a' } : colors,
+	});
+
+	return canvas;
+};
+
+export const statusLight = state => {
+	const light = element('span', `light ${state}`);
+
+	light.title = STATUS_WORDS[state] ?? state;
+
+	return light;
+};
+
+// A card's head: its portrait or icon, its title with its light, and what it is under that. `title` is the element
+// the caller colors and may add a close button to
+export const plate = ({ title, subtitle, light, portrait: session, icon }) => {
+	const head = element('div', 'plate');
+	const words = element('div', 'words');
+	const line = element('div', 'name');
+
+	if (session) head.append(portrait(session, light));
+	if (icon) title.prepend(icon);
+	if (light) line.append(statusLight(light));
+	line.append(title);
+	words.append(line);
+	if (subtitle) words.append(element('div', 'subtitle', subtitle));
+	head.append(words);
+
+	return head;
+};
+
+// A segmented bar, `fill` of it lit, with a mark at `line` when it has one; one with `drain` empties on its own over
+// what's left of its life, so it needn't be painted again to move
+const gauge = ({ fill, line, tone, drain }) => {
+	const bar = element('div', `gauge${tone ? ` ${tone}` : ''}`);
+	const track = element('div', 'track');
+	const lit = element('div', 'lit');
+
+	bar.style.setProperty('--segments', SEGMENTS);
+	if (drain) {
+		lit.classList.add('draining');
+		lit.style.setProperty('--life', `${drain.life}ms`);
+		lit.style.setProperty('--spent', `${drain.spent}ms`);
+	} else lit.style.width = `${Math.round(Math.min(1, Math.max(0, fill)) * 100)}%`;
+	track.append(lit);
+	bar.append(track);
+	if (line !== undefined) {
+		const mark = element('div', 'line');
+
+		mark.style.left = `${line * 100}%`;
+		bar.append(mark);
+	}
+
+	return bar;
+};
+
+const pips = states => {
+	const row = element('div', 'pips');
+
+	for (const state of states) row.append(element('span', `pip${state ? ` ${state}` : ''}`));
+
+	return row;
+};
+
+// Each of a card's instruments: its name, its gauge or pips, and its reading in words under them
+export const instruments = parts => {
+	const panel = element('div', 'instruments');
+
+	for (const part of parts.filter(Boolean)) {
+		const each = element('div', 'instrument');
+
+		each.append(element('span', 'key', part.key), part.pips ? pips(part.pips) : gauge(part));
+		each.append(element('span', 'reading', part.words));
+		panel.append(each);
+	}
+
+	return panel;
+};
+
+// What of a card's parts goes into the key it's painted again by: what it shows, not how far a drain has run
+export const paintedParts = ({ subtitle, light, portrait: session, instruments: parts = [] }) => [
+	subtitle,
+	light,
+	session && [greyLook(session), session.status],
+	parts
+		.filter(Boolean)
+		.map(({ key, fill, words, pips: states, drain }) => [key, drain ? 'drain' : fill, words, states]),
+];

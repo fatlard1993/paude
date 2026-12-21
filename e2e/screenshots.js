@@ -428,6 +428,62 @@ try {
 			// Cropped to the ship and its card
 			return { x: 40, y: 290, width: 1480, height: 640 };
 		},
+
+		// A session's grey on the bridge, pressed: its card beside the room
+		'universe-card': async ({ page, visit }) => {
+			await page.setViewport({ width: 1600, height: 1000 });
+			await visit('#/universe');
+			await page.waitForSelector('.focus-card', { timeout: 30_000 });
+			await Bun.sleep(9000);
+
+			// The pointer swept over the ship until it's over a grey whose context is known, so its glance has gauges: in
+			// the page, a move at a time, as thousands of the browser's own would take minutes
+			const grey = await page.evaluate(() => {
+				const canvas = document.querySelector('canvas');
+				const tip = document.querySelector('.tip');
+				const seen = new Set();
+
+				for (let y = 120; y < 900; y += 6)
+					for (let x = 300; x < 1400; x += 6) {
+						canvas.dispatchEvent(
+							new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }),
+						);
+						if (tip.style.display !== 'none' && tip.querySelector('.gauge')) return { x, y };
+						if (tip.style.display !== 'none') seen.add(tip.querySelector('strong')?.textContent);
+					}
+
+				return { seen: [...seen] };
+			});
+
+			if (grey.seen)
+				throw new Error(`No grey with its context known on the ship; under the pointer: ${grey.seen.join(', ')}`);
+
+			const glance = await page.$eval('.tip', tip => tip.innerText);
+
+			if (!glance.includes('CONTEXT')) throw new Error(`The grey's glance has no context gauge: ${glance}`);
+			if (process.env.GLANCE) {
+				const tip = await page.$eval('.tip', tip => tip.getBoundingClientRect().toJSON());
+
+				await page.screenshot({
+					path: process.env.GLANCE,
+					clip: { x: tip.x - 60, y: tip.y - 60, width: tip.width + 80, height: tip.height + 80 },
+				});
+			}
+
+			// Pressed, its card beside the room, alone: the pointer's glance put away
+			await page.mouse.click(grey.x, grey.y);
+			await page.evaluate(() => (document.querySelector('.tip').style.display = 'none'));
+			await Bun.sleep(800);
+
+			const card = await page.$eval('.focus-card', card => card.getBoundingClientRect().toJSON());
+
+			return {
+				x: Math.max(0, card.x - 260),
+				y: Math.max(0, card.y - 20),
+				width: card.width + 280,
+				height: card.height + 40,
+			};
+		},
 	};
 
 	const opened = await openBrowser('dom');

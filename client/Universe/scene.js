@@ -491,6 +491,13 @@ export const resting = session =>
 const burstingOf = session => (session.untilCompact ?? Infinity) <= BURSTING;
 const headFor = fill => (fill >= 0.75 && 'huge') || (fill >= 0.5 && 'big') || 'small';
 
+// How a session's grey looks: its skull as full as its context, its collar in its session's color and its chest pip in
+// its model's. The ship draws it so, and so does its card's portrait
+export const greyLook = session => ({
+	head: burstingOf(session) ? 'bursting' : headFor(session.context?.fill ?? 0),
+	colors: { c: hsl(session.hue ?? 200, 55, 55), s: rankOf(session.context?.model) },
+});
+
 // A keeper's color on the screen of a session whose reply it's reading: keeps going green, fabled purple, as the
 // lifetimes' marks are
 const KEEPER_HUES = { going: 140, fabled: 275 };
@@ -6283,7 +6290,7 @@ export default class Ship {
 	// The head a session's grey wears: as big as its context is full, bursting past the biggest when it's about to
 	// compact itself; given its grey, while it's compacting, squeezed down from the size it was through those between
 	headOf(session, worker) {
-		const now = burstingOf(session) ? 'bursting' : headFor(session.context?.fill ?? 0);
+		const now = greyLook(session).head;
 		const along = (this.time - (worker?.compactedAt ?? -Infinity)) / COMPACT_SECONDS;
 
 		if (!worker?.compactedFrom || along >= SQUEEZED) return now;
@@ -6745,7 +6752,7 @@ export default class Ship {
 		const size = this.headOf(session, worker);
 		const squeezing = size !== this.headOf(session);
 		const head = `head-${size}${shut ? '-shut' : ''}`;
-		const colors = { c: hsl(session.hue ?? 200, 55, 55), s: rankOf(session.context?.model) };
+		const { colors } = greyLook(session);
 		const drowsing =
 			(drowse >= 0.85 && 2) || (drowse >= 0.6 && Math.floor((this.time + worker.seed) * 0.8) % 3 === 0 ? 1 : 0);
 		const sag = pose ? pose.sag + pose.lean.y : drowsing;

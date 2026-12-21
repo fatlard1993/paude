@@ -42,6 +42,16 @@ Each desk carries its session's own signals:
 
 Papers pile up on it too.
 
+Pointing at a grey gives a glance at its session. The glance shows the grey's portrait, drawn as it stands, its skull as full as its context, with a light for what it's doing: pulsing at work, blinking when it needs you, red when a usage limit holds it, and dark once stopped. Under that are its gauges:
+
+- **context**, with a mark at three quarters full, where the skull swells
+- **cache**, which drains on its own as the cache's time runs out
+- **todos**, a pip each, the one under way lit amber
+
+The glance adds what the session is doing, what's in its way, and what it has left to ship. Pressing the grey gives its whole card beside the room: the same gauges, then everything else about it, and its verbs.
+
+![A session's card beside its grey on the bridge: its portrait and light, its context and cache gauges, then what it's doing, its branch and changes, and its verbs](universe-card.png)
+
 A fabled session's monitor stands behind it: a taller grey of another strain, brought to the airlock by a long dark craft of Fable's livery and walked to its place. It's walked back to the airlock, where such a craft comes for it, when the session stops being fabled or is deleted. When the session stops to ask you something, the monitor takes it in for a moment with its skull aglow, then raises an arm to point at the terminal. It jabs at the terminal for a few seconds each time it prompts the session.
 
 Stopped sessions walk to the lounge to watch TV with a beer, the empties piling up the longer they sit, until they're woken or put away. A new prompt, from the materializer or a deck, is placed as it is from home: the new session's worker is made in the materializer and walks to its desk.
