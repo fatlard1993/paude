@@ -56,6 +56,11 @@ The rest of the ship's cards carry instruments of their own:
 
 - A deck's card counts its sessions, its files changed and its commits to push, with what it's written in, its size and its age under its name. A light shows how its machine runs: pulsing at work, blinking when something there needs you, dark when nobody's at it. Its crew stands in a row, a grey for each of its sessions with its own light; in its card, pressing one goes to that session as pressing its grey does. A bar of what it's made of has a segment for each top-level folder, as wide as its share of the files, in the same language colors as the bands across its machine's modules. Last comes its commits today and this week, and when the last one came.
 - A terminal's card is a small green screen: the prompt it last answered, the end of its reply, when that came, and a cursor on what it's doing now.
+- The lounge's card has its resting sessions as a crew, each pressable in its card.
+- Someone aboard is drawn in their suit in their own color, a subagent as its small grey, and a Fable monitor as itself, with a light for what its session is doing.
+- A machine's card lights by its sessions, red while a usage limit holds them, and counts them; a cabinet's lights by whether it's on and played.
+- A QA bench has a pip for each session's verdict: teal tested since its changes, amber changed since, red failing.
+- The journey's log shows how far the ship has come and what made the distance, and paude's own jobs, the other ships and the airlock count what they hold.
 - The hold's cargo counts what's changed and what's to push.
 - A pull request's pod has a pip for each check: red failing, amber running, teal passing.
 - A shared system's card draws its uses minute by minute over the last ten, amber when some failed.

@@ -417,6 +417,10 @@ export const Stage = styled(
 			}
 		}
 
+		.pip.stale {
+			background: ${colors.light(colors.warning)};
+		}
+
 		.pip.fail {
 			background: ${colors.light(colors.danger)};
 		}

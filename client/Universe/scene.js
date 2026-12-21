@@ -491,6 +491,13 @@ export const resting = session =>
 const burstingOf = session => (session.untilCompact ?? Infinity) <= BURSTING;
 const headFor = fill => (fill >= 0.75 && 'huge') || (fill >= 0.5 && 'big') || 'small';
 
+// The colors the rest aboard are drawn in: a subagent's small grey in its session's color, a Fable monitor in its
+// session's with Fable's pip, and someone in a pressure suit in their own. The ship draws them so, and so do their
+// cards' portraits
+export const smallGreyColors = session => ({ c: hsl(session.hue ?? 200, 55, 55) });
+export const watcherColors = session => ({ c: hsl(session.hue ?? 200, 55, 55), s: rankOf('fable') });
+export const suitColors = hue => ({ c: hsl(hue, 45, 45), s: hsl(hue, 45, 45) });
+
 // How a session's grey looks: its skull as full as its context, its collar in its session's color and its chest pip in
 // its model's. The ship draws it so, and so does its card's portrait
 export const greyLook = session => ({
@@ -5255,7 +5262,7 @@ export default class Ship {
 	// what fits are counted
 	smallGreyParts(ctx, worker) {
 		const { session } = worker;
-		const colors = { c: hsl(session.hue ?? 200, 55, 55) };
+		const colors = smallGreyColors(session);
 		const shown = (worker.smalls ?? []).slice(0, MOST.smallGreys);
 		const parts = shown.map((small, index) => {
 			const spot = this.smallGreyAt(worker, index);
@@ -5442,7 +5449,7 @@ export default class Ship {
 		const console = this.art({ x: seat.x, y: seat.y + 0.2 });
 		const asking = session.status === 'waiting';
 		const prompting = !asking && this.watcherPrompting(worker);
-		const colors = { c: hsl(session.hue ?? 200, 55, 55), s: rankOf('fable') };
+		const colors = watcherColors(session);
 		// Since the session stopped to ask: thinking it over first, then the arm rising, then pointing
 		const since = asking ? this.time - (watcher?.askedAt ?? -Infinity) : 0;
 		const thinking = asking && since < WATCHER_THINK;
@@ -5616,7 +5623,7 @@ export default class Ship {
 	// The monitor on its feet: stepping along as a grey does
 	drawWatcherWalking(ctx, { watcher, session }) {
 		const at = this.art(watcher);
-		const colors = { c: hsl(session.hue ?? 200, 55, 55), s: rankOf('fable') };
+		const colors = watcherColors(session);
 		const stride = watcher.path.length ? STEPS[Math.floor(watcher.step) % STEPS.length] : '';
 
 		drawSprite(ctx, `watcher${stride}`, at.x, at.y, { colors, flip: watcher.facing < 0 });
@@ -8677,7 +8684,7 @@ export default class Ship {
 		if (beam !== null) ctx.globalAlpha = Math.max(0, 1 - beam);
 		const stride =
 			walker.path.length && beam === null ? SUIT_STEPS[Math.floor(walker.step * 1.5) % SUIT_STEPS.length] : '';
-		const colors = { c: hsl(walker.person.hue, 45, 45), s: hsl(walker.person.hue, 45, 45) };
+		const colors = suitColors(walker.person.hue);
 		const there = !walker.path.length && !walker.leaving && walker.spot;
 
 		if (there && walker.pose === 'copilot') {

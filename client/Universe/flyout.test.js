@@ -299,3 +299,66 @@ test("a terminal's card shows the prompt it answered, the end of its reply witho
 	});
 	expect(screenOf({ status: 'ready', reply: null })).toBe(null);
 });
+
+test("a QA bench's card has a pip for each session's verdict, and counts them in words", () => {
+	const sessions = [
+		{ title: 'A', tested: { state: 'failing', said: 'failed' } },
+		{ title: 'B', tested: { state: 'stale', said: 'changed since' } },
+		{ title: 'C', tested: { state: 'current', said: 'tested' } },
+		{ title: 'D' },
+	];
+	const [verdicts] = flyoutOf({ kind: 'inspection', bay: { name: 'shop' }, sessions }, {}).instruments;
+
+	expect(verdicts.pips).toEqual(['fail', 'stale', 'done', '']);
+	expect(verdicts.words).toBe('1 failing · 1 changed since tested · 1 tested');
+	expect(flyoutOf({ kind: 'inspection', bay: { name: 'shop' }, sessions: [] }, {}).instruments[0]).toBeFalsy();
+});
+
+test("a machine's card lights by its sessions, red while a usage limit holds them, and counts them", () => {
+	const ship = {
+		looking: 'all',
+		sessions: [
+			{ key: 'here/a', status: 'working' },
+			{ key: 'here/b', status: 'ready' },
+			{ key: 'there/c', status: 'working' },
+		],
+	};
+	const engine = { key: 'here', name: 'dellbook', detail: 'paude 1.0' };
+	const card = flyoutOf({ kind: 'engine', engine }, ship);
+
+	expect(card.light).toBe('working');
+	expect(card.readouts.map(({ key, value }) => [key, value])).toEqual([
+		['sessions', 2],
+		['working', 1],
+	]);
+	expect(flyoutOf({ kind: 'engine', engine: { ...engine, limit: { sessions: 2 } } }, ship).light).toBe('limit');
+});
+
+test('someone aboard is drawn in their suit in their own color, a subagent as its small grey, a monitor as itself', () => {
+	const person = flyoutOf({ kind: 'person', person: { name: 'Sam', role: 'guest', sessions: ['a'], hue: 120 } }, {});
+	const session = { title: 'Build', hue: 40, status: 'waiting' };
+
+	expect(person.sprite.name).toBe('suit');
+	expect(person.subtitle).toBe('guest');
+	expect(flyoutOf({ kind: 'subagent', session, task: 'Find callers' }, {}).sprite.name).toBe('smallGreyWork');
+	expect(flyoutOf({ kind: 'watcher', session }, {})).toMatchObject({ sprite: { name: 'watcher' }, light: 'needs' });
+});
+
+test('the resting sessions in the lounge stand in its crew, each lit as it is', () => {
+	const workers = new Map([
+		['here/a', { session: { key: 'here/a', status: 'stopped' } }],
+		['here/b', { session: { key: 'here/b', status: 'ready' } }],
+	]);
+	const card = flyoutOf({ kind: 'lounge', room: { sessions: ['here/a', 'here/b', 'here/gone'] } }, { workers });
+
+	expect(card.crew.map(({ session, light }) => [session.key, light])).toEqual([
+		['here/a', 'stopped'],
+		['here/b', 'ready'],
+	]);
+	expect(card.readouts[0].value).toBe(3);
+
+	const empty = flyoutOf({ kind: 'lounge', room: { sessions: [] } }, { workers });
+
+	expect(empty.readouts).toEqual([]);
+	expect(empty.rows).toEqual([['now', 'nobody resting']]);
+});

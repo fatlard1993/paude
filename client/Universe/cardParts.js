@@ -46,6 +46,20 @@ export const portrait = (session, light, scale = PORTRAIT_SCALE) => {
 	return canvas;
 };
 
+// One of the rest aboard as the ship draws them: someone in a suit, a subagent's small grey, a Fable monitor
+export const spritePortrait = ({ name, colors }, scale = PORTRAIT_SCALE) => {
+	const canvas = element('canvas', 'portrait');
+	const { w, h } = spriteSize(name);
+
+	canvas.width = w;
+	canvas.height = h;
+	canvas.style.width = `${w * scale}px`;
+	canvas.style.height = `${h * scale}px`;
+	drawSprite(canvas.getContext('2d'), name, w / 2, h, { colors });
+
+	return canvas;
+};
+
 export const statusLight = state => {
 	const light = element('span', `light ${state}`);
 
@@ -56,12 +70,13 @@ export const statusLight = state => {
 
 // A card's head: its portrait or icon, its title with its light, and what it is under that. `title` is the element
 // the caller colors and may add a close button to
-export const plate = ({ title, subtitle, light, portrait: session, icon }) => {
+export const plate = ({ title, subtitle, light, portrait: session, sprite, icon }) => {
 	const head = element('div', 'plate');
 	const words = element('div', 'words');
 	const line = element('div', 'name');
 
 	if (session) head.append(portrait(session, light));
+	else if (sprite) head.append(spritePortrait(sprite));
 	if (icon) title.prepend(icon);
 	if (light) line.append(statusLight(light));
 	line.append(title);
@@ -249,12 +264,14 @@ export const paintedParts = ({
 	subtitle,
 	light,
 	portrait: session,
+	sprite,
 	readouts: numbers,
 	crew: members = [],
 	screen: shown,
 	instruments: parts = [],
 }) => [
 	subtitle,
+	sprite,
 	numbers,
 	members.map(({ session: member, light: state }) => [member.key, state, greyLook(member).head]),
 	shown,

@@ -2470,16 +2470,19 @@ export default class Universe extends View {
 					...(identity()?.remotes ? [{ label: 'Devices', hotkey: 'd', run: () => this.openDevices() }] : []),
 				],
 			};
-		if (kind === 'lounge')
+		if (kind === 'lounge') {
+			const flyout = flyoutOf({ kind: 'lounge', room }, aboard);
+
 			return {
-				title: 'Resting',
-				rows: [['here', plural(room.sessions.length, 'resting session')]],
+				...flyout,
+				crew: this.pressableCrew(flyout.crew),
 				items: workersIn(room.sessions).map(workerItem),
 				commands: [
 					...owned({ label: 'All sessions', hotkey: 'h', run: () => this.openShipDock('sessions') }),
 					...(aboard.cabinets?.length ? owned({ label: 'Cabinets', hotkey: 'k', run: () => this.cabinetMenu() }) : []),
 				],
 			};
+		}
 		if (kind === 'bridge') {
 			const flyout = flyoutOf({ kind: 'bridge', room }, aboard);
 			const needed = triage(aboard.sessions, aboard.read)

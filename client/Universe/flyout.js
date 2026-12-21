@@ -4,9 +4,10 @@ import { awaitingBackground, backgroundWords } from '../../shared/background';
 import { facilitiesFor, facilityOf } from '../../shared/facilities';
 import { LIFETIMES } from '../../shared/lifetimes';
 import tokenCount from '../../shared/tokenCount';
+import { isHue } from '../../shared/hues';
 import { identity } from '../identity';
 import { LANGUAGE_COLORS } from './machine';
-import { BRIDGE, LOUNGE, triage } from './scene';
+import { BRIDGE, LOUNGE, smallGreyColors, suitColors, triage, watcherColors } from './scene';
 
 // A guest plays a cabinet's game through paude, never knowing where it's reached
 const cabinetHint = cabinet => {
@@ -355,6 +356,23 @@ export const screenOf = session => {
 	};
 };
 
+// A session's test verdict as a pip: tested since its changes, tested before them, failing, or not tested at all
+const VERDICT_PIPS = { current: 'done', stale: 'stale', failing: 'fail', untested: '' };
+
+const verdictWords = sessions => {
+	const count = state => sessions.filter(({ tested }) => tested?.state === state).length;
+
+	return (
+		[
+			count('failing') && `${count('failing')} failing`,
+			count('stale') && `${count('stale')} changed since tested`,
+			count('current') && `${count('current')} tested`,
+		]
+			.filter(Boolean)
+			.join(' · ') || 'nothing tested yet'
+	);
+};
+
 const lookHint = (ship, at) => (ship.looking === at ? 'Press to see everything' : 'Press to look closer');
 
 const ROOM_FLYOUT = (target, ship) => ({
@@ -370,10 +388,11 @@ const FLYOUTS = {
 	// Another ship's terminal on this one's bridge
 	fleet: ({ ship }) => ({
 		title: `${ship.name}'s ship`,
-		rows: [
-			['now', shipWords(ship)],
-			ship.needs && ['asking', String(ship.needs)],
-			ship.news && ['news', String(ship.news)],
+		subtitle: shipWords(ship),
+		readouts: [
+			{ key: 'working', value: ship.working ?? 0, tone: 'busy' },
+			{ key: 'needs you', value: ship.needs ?? 0, tone: 'warn' },
+			{ key: 'news', value: ship.news ?? 0, tone: 'busy' },
 		],
 		hint: 'Press to beam over to it from the transporter',
 	}),
@@ -456,13 +475,15 @@ const FLYOUTS = {
 			hint: use.session ? `Press to read its session · from ${room.name}` : `From ${room.name}`,
 		};
 	},
-	log: ({ system, room }) => {
-		return {
-			title: `${titled(room.name)} log`,
-			rows: [['lately', plural(system.uses ?? 0, 'use')], system.failures && ['failed', `${system.failures} of them`]],
-			hint: 'Press to see what it was used on',
-		};
-	},
+	log: ({ system, room }) => ({
+		title: `${titled(room.name)} log`,
+		instruments: [system.minutes && useSpark(system)],
+		rows: [
+			!system.minutes && ['lately', plural(system.uses ?? 0, 'use')],
+			!system.minutes && system.failures && ['failed', `${system.failures} of them`],
+		],
+		hint: 'Press to see what it was used on',
+	}),
 	link: ({ engine }) => ({
 		title: `Connection to ${engine.name}`,
 		instruments: [
@@ -522,9 +543,14 @@ const FLYOUTS = {
 
 		return {
 			title: "paude's own jobs",
+			light: busy.length ? 'working' : 'idle',
+			readouts: [
+				{ key: 'at work', value: busy.length, tone: 'busy' },
+				{ key: 'last hour', value: done.reduce((sum, [, count]) => sum + count, 0) },
+			],
 			rows: [
-				['now', busy.length ? busy.join(', ') : 'nothing'],
-				['last hour', done.length ? done.map(([job, count]) => `${job} ${count}`).join(', ') : 'nothing'],
+				busy.length && ['now', busy.join(', ')],
+				done.length && ['last hour', done.map(([job, count]) => `${job} ${count}`).join(', ')],
 			],
 			hint: "paude's own helpers, on your Claude login: they draw on the same fuel",
 		};
@@ -539,31 +565,34 @@ const FLYOUTS = {
 			hint: 'Press for the chat',
 		};
 	},
-	journey: ({ journey }) => {
-		return {
-			title: `Delivered: ${journey.distance}`,
-			rows: [
-				[
-					'delivered',
-					`${journey.replies} ${journey.replies === 1 ? 'reply' : 'replies'}, ${plural(journey.commits, 'commit')} pushed, ${plural(journey.artifacts, 'artifact')}`,
-				],
-				['last hour', `${journey.lately} further`],
-			],
-			hint: 'A reply counts one, an artifact two, a pushed commit five',
-		};
-	},
-	inspection: ({ bay, sessions }) => {
-		return {
-			title: `${bay.name}: tested?`,
-			rows: sessions.length
-				? sessions.map(session => [
-						session.title || session.project,
-						session.tested?.said ?? 'nothing changed or tested yet',
-					])
-				: [['now', 'nobody at work here']],
-			hint: "From each session's test runs, against when each file it changed last changed",
-		};
-	},
+	journey: ({ journey }) => ({
+		title: 'Delivered',
+		subtitle: `${journey.lately} further in the last hour`,
+		readouts: [
+			{ key: 'distance', value: journey.distance, tone: 'busy' },
+			{ key: journey.replies === 1 ? 'reply' : 'replies', value: journey.replies },
+			{ key: 'artifacts', value: journey.artifacts },
+			{ key: 'pushed', value: journey.commits },
+		],
+		hint: 'A reply counts one, an artifact two, a pushed commit five',
+	}),
+	inspection: ({ bay, sessions }) => ({
+		title: `${bay.name}: tested?`,
+		instruments: [
+			sessions.length && {
+				key: 'verdicts',
+				pips: sessions.map(({ tested }) => VERDICT_PIPS[tested?.state] ?? ''),
+				words: verdictWords(sessions),
+			},
+		],
+		rows: sessions.length
+			? sessions.map(session => [
+					session.title || session.project,
+					session.tested?.said ?? 'nothing changed or tested yet',
+				])
+			: [['now', 'nobody at work here']],
+		hint: "From each session's test runs, against when each file it changed last changed",
+	}),
 	fuel: ({ tank }) => ({
 		title: tank.plan ? `Fuel: ${tank.plan}` : (tank.unknown && 'Fuel: not known') || 'Fuel',
 		subtitle: `feeds ${tank.engines.map(({ name }) => name).join(', ')}`,
@@ -579,32 +608,31 @@ const FLYOUTS = {
 			(tank.usage && `The account's limits, as /usage shows them, ${lasted(tank.usage.ago)} ago`) ||
 			'Tokens as input-token equivalents; the level is an estimate',
 	}),
-	watcher: ({ session }) => {
-		return {
-			title: 'Fable monitor',
-			rows: [
-				['follows', session.title || session.project],
-				['after each turn', 'reads the run and the repository, and says what Claude should do next'],
-				...(session.status === 'waiting' ? [['now', 'the session stopped to ask you something']] : []),
-			],
-			hint: 'Press for its session',
-		};
-	},
-	background: ({ session, job }) => ({
-		title: job?.what || (job?.kind === 'agent' ? 'An agent in the background' : 'A command in the background'),
+	watcher: ({ session }) => ({
+		title: 'Fable monitor',
+		subtitle: `follows ${session.title || session.project}`,
+		sprite: { name: 'watcher', colors: watcherColors(session) },
+		light: statusLight(session),
 		rows: [
-			['run by', session.title || session.project],
-			['then', 'Claude is woken when it finishes'],
+			['after each turn', 'reads the run and the repository, and says what Claude should do next'],
+			...(session.status === 'waiting' ? [['now', 'the session stopped to ask you something']] : []),
 		],
 		hint: 'Press for its session',
 	}),
-	subagent: ({ session, task }) => {
-		return {
-			title: task || 'A subagent',
-			rows: [['sent by', session.title || session.project]],
-			hint: 'Press for its tasks',
-		};
-	},
+	background: ({ session, job }) => ({
+		title: job?.what || (job?.kind === 'agent' ? 'An agent in the background' : 'A command in the background'),
+		subtitle: `run by ${session.title || session.project}`,
+		light: 'working',
+		rows: [['then', 'Claude is woken when it finishes']],
+		hint: 'Press for its session',
+	}),
+	subagent: ({ session, task }) => ({
+		title: task || 'A subagent',
+		subtitle: `sent by ${session.title || session.project}`,
+		sprite: { name: 'smallGreyWork', colors: smallGreyColors(session) },
+		light: 'working',
+		hint: 'Press for its tasks',
+	}),
 	commit: ({ commit, checkout }, ship) => {
 		return {
 			title: commit.subject,
@@ -630,14 +658,13 @@ const FLYOUTS = {
 		};
 	},
 	person: target => {
-		const { name, role, sessions } = target.person;
+		const { name, role, sessions, hue } = target.person;
 
 		return {
 			title: name,
-			rows: [
-				['role', role],
-				['terminals open', String(sessions.length)],
-			],
+			subtitle: role,
+			...(isHue(hue) && { sprite: { name: 'suit', colors: suitColors(hue) } }),
+			readouts: [{ key: 'terminals open', value: sessions.length, tone: 'busy' }],
 		};
 	},
 	airlock: (target, ship) => {
@@ -645,19 +672,17 @@ const FLYOUTS = {
 
 		return {
 			title: 'Airlock',
-			rows: [
-				['for', 'inviting someone into one session, and seeing them off'],
-				['invited aboard', guests.join(', ') || 'nobody'],
-			],
+			subtitle: 'inviting someone into one session, and seeing them off',
+			readouts: [{ key: 'invited aboard', value: guests.length, tone: 'busy' }],
+			rows: [guests.length && ['aboard', guests.join(', ')]],
 			hint: 'Press to make or revoke invites',
 		};
 	},
 	cloner: (target, ship) => ({
 		title: 'New sessions',
-		rows: [
-			['for', 'a new prompt: paude finds the session it carries on, or the project to start one in'],
-			ship.charged && ['now', 'waiting for the new session'],
-		],
+		subtitle: 'a new prompt: paude finds the session it carries on, or the project to start one in',
+		light: ship.charged ? 'working' : 'ready',
+		rows: [ship.charged && ['now', 'waiting for the new session']],
 		hint: 'Press to write one',
 	}),
 	bridge: (target, ship) => {
@@ -678,20 +703,23 @@ const FLYOUTS = {
 	cabinet: ({ cabinet }) => ({
 		title: cabinet.title,
 		hue: cabinet.hue ?? undefined,
-		rows: [
-			['game', 'on the mother hub'],
-			[
-				'now',
-				(!cabinet.running && 'off') || (cabinet.players && `on, ${plural(cabinet.players, 'player')} in it`) || 'on',
-			],
-		],
+		subtitle: 'a game on the mother hub',
+		light: (!cabinet.running && 'idle') || (cabinet.players && 'working') || 'ready',
+		readouts: cabinet.running ? [{ key: 'playing', value: cabinet.players ?? 0, tone: 'busy' }] : [],
+		rows: [!cabinet.running && ['now', 'off']],
 		hint: cabinetHint(cabinet),
 	}),
-	lounge: (target, ship) => ({
-		title: 'Resting',
-		rows: [['resting', plural(target.room.sessions.length, 'session')]],
-		hint: `${lookHint(ship, LOUNGE)} · each wakes, or goes, from its orders`,
-	}),
+	lounge: (target, ship) => {
+		const sessions = target.room.sessions.map(key => ship.workers?.get(key)?.session).filter(Boolean);
+
+		return {
+			title: 'Resting',
+			readouts: target.room.sessions.length ? [{ key: 'resting', value: target.room.sessions.length }] : [],
+			crew: sessions.map(session => ({ session, light: statusLight(session) })),
+			rows: [!target.room.sessions.length && ['now', 'nobody resting']],
+			hint: `${lookHint(ship, LOUNGE)} · each wakes, or goes, from its orders`,
+		};
+	},
 	system: ({ system, room }, ship) => {
 		const hint = room && lookHint(ship, room.name);
 
@@ -714,10 +742,17 @@ const FLYOUTS = {
 		};
 	},
 	engine: ({ engine }, ship) => {
+		const sessions = (ship.sessions ?? []).filter(({ key }) => key?.startsWith(`${engine.key}/`));
+
 		return {
 			title: engine.name,
+			subtitle: engine.detail,
+			light: (engine.limit && 'limit') || (sessions.some(({ status }) => status === 'working') && 'working') || 'ready',
+			readouts: [
+				{ key: 'sessions', value: sessions.length },
+				{ key: 'working', value: sessions.filter(({ status }) => status === 'working').length, tone: 'busy' },
+			],
 			rows: [
-				['running', engine.detail],
 				engine.limit && [
 					'usage limit',
 					`${plural(engine.limit.sessions, 'session')} waiting, ${limitWords(engine.limit.resetAt)}`,
@@ -726,7 +761,6 @@ const FLYOUTS = {
 			hint: lookHint(ship, engine.key),
 		};
 	},
-
 	bay: ({ bay }, ship) => {
 		const sessions = bay.sessions.map(key => ship.workers?.get(key)?.session).filter(Boolean);
 		const { language, files, since, commits } = bay.character ?? {};
