@@ -5,6 +5,8 @@ const sessions = new Map();
 export const PULL_REQUESTS = 'pull-requests';
 export const REVIEWS = 'reviews';
 export const BUILT_IN = [PULL_REQUESTS, REVIEWS];
+// What `paude watch` takes as its own word rather than a watch's name
+export const WATCH_WORDS = ['list', 'new', 'set', 'on', 'off', 'ignore'];
 
 export const setWatchSession = (watch, id) => (id ? sessions.set(watch, id) : sessions.delete(watch));
 

@@ -128,6 +128,9 @@ export const tidyMachine = async () => await POST('/api/tidy', { invalidates: [[
 // Every watch, those built in first: whether each is on, what it found and its settings
 export const getWatches = async () => await GET('/api/watches', { invalidateAfter: 0 });
 
+// A new watch from a description, in a session that writes it with the person: { id }
+export const describeWatch = async describe => await POST('/api/watches', { body: { describe } });
+
 // { on }, { set: { key, value } } or, for the pull request watch, { ignore }: the whole list of logins
 export const setWatch = async (name, body) => await POST(`/api/watches/${encodeURIComponent(name)}`, { body });
 

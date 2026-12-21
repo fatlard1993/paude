@@ -198,4 +198,5 @@ test('only the checks of a watch that is on, due this minute, run', () => {
 
 test("a folder named as one of paude's own watches is refused, saying so", async () => {
 	expect((await readDefinition('reviews', '/nowhere')).error).toContain('paude has a watch of its own by that name');
+	expect((await readDefinition('new', '/nowhere')).error).toContain('"paude watch new" is a command');
 });

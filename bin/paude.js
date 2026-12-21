@@ -60,6 +60,8 @@ paude watch [on|off]     watch your open pull requests, in a session of this mac
                          "ignore <login...>" names accounts whose words aren't feedback; --json for a script
 paude watch reviews [on|off]
                          watch for reviews asked of you, in a session of its own
+paude watch new "<what to watch>"
+                         describe a watch: a session writes it with you, and it stays off until you turn it on
 paude watch <name> [on|off|set <NAME> <value>|run <check>]
                          a watch defined in ~/.config/paude/watches/<name>: its checks run on their schedules, what's new
                          reaches its session; "paude watch list" shows every watch

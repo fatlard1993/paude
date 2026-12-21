@@ -1662,7 +1662,10 @@ export default class Universe extends View {
 									...(only ? [] : (this.remotes ?? []).filter(({ error }) => !error)),
 								],
 							}),
-							watchesPane({ openSession: id => this.openWatchSession(id) }),
+							watchesPane({
+								openSession: id => this.openWatchSession(id),
+								onStarted: id => this.dockWhenAboard({ id }),
+							}),
 							enginesPane({
 								remotes: this.remotes,
 								localName: localName(),

@@ -1,12 +1,14 @@
-import { Component, styled } from '@vanilla-bean/components';
+import { Component, Notify, styled } from '@vanilla-bean/components';
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 
-import { button, element, icon } from './dom';
-import WatchDetails, { readWatches, turnWatch } from './WatchDetails';
+import { describeWatch } from './api';
+import { button, element, icon, sendsOnEnter } from './dom';
+import WatchDetails, { readWatches, refusal, turnWatch } from './WatchDetails';
 import { summaryOf, troublesOf } from './watchWords';
 
 // Every watch there is to turn on, those built in and those defined: a row each, opening to what it found and its
-// settings. On a page of its own from home, and a pane in the universe. `openSession` is given a watch's session's id.
+// settings. On a page of its own from home, and a pane in the universe. `openSession` is given a watch's session's id,
+// and `onStarted` that of the session a described watch is written in.
 
 const REFRESH_MS = 30 * 1000;
 
@@ -59,7 +61,20 @@ const Sheet = styled(
 			white-space: normal;
 		}
 
-		.summary, .trouble, .define {
+		.describer {
+			display: flex;
+			align-items: flex-end;
+			gap: ${space.sm};
+		}
+
+		.describer textarea {
+			flex: 1;
+			min-width: 0;
+			resize: vertical;
+			font: inherit;
+		}
+
+		.summary, .trouble {
 			margin: 0;
 			font-size: 0.85em;
 			color: ${colors.alpha(colors.white, 0.6)};
@@ -99,10 +114,40 @@ export default class WatchList extends Sheet {
 		this.rows = new Map();
 		this.said = element('p', 'trouble');
 		this.said.hidden = true;
-		this.elem.append(
-			this.said,
-			element('p', 'define', 'Each folder in ~/.config/paude/watches defines another watch, listed here.'),
-		);
+		this.elem.append(this.said, this.describer());
+	}
+
+	// A new watch, said in a few words: a session writes it with the person, and it's listed here once it has
+	describer() {
+		const form = element('form', 'describer');
+		const text = Object.assign(element('textarea'), {
+			rows: 2,
+			placeholder: 'Describe a new watch: what to look at, how often, and what should reach you',
+		});
+		const create = element('button', '', 'Create');
+
+		text.setAttribute('aria-label', 'Describe a new watch');
+		text.addEventListener('keydown', event => {
+			if (!sendsOnEnter(event)) return;
+			event.preventDefault();
+			form.requestSubmit();
+		});
+		form.append(text, create);
+		form.addEventListener('submit', async event => {
+			event.preventDefault();
+			if (!text.value.trim()) return text.focus();
+			if (create.disabled) return;
+			create.disabled = true;
+
+			const started = await describeWatch(text.value).finally(() => (create.disabled = false));
+
+			if (!started.response?.ok)
+				return new Notify({ intent: 'danger', content: `The new watch could not be started: ${refusal(started)}.` });
+			text.value = '';
+			this.options.onStarted(started.body.id);
+		});
+
+		return form;
 	}
 
 	showing() {

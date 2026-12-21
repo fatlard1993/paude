@@ -6,6 +6,8 @@ import { Scroll } from './Layout';
 import { updateTabTitle } from './tabTitle';
 import WatchList from './WatchList';
 
+const openSession = id => (window.location.hash = `#/sessions/${id}`);
+
 export default class Watches extends View {
 	build() {
 		const bar = new Bar({ appendTo: this });
@@ -15,7 +17,8 @@ export default class Watches extends View {
 
 		const list = new WatchList({
 			appendTo: new Scroll({ appendTo: this }),
-			openSession: id => (window.location.hash = `#/sessions/${id}`),
+			openSession,
+			onStarted: openSession,
 		});
 
 		updateTabTitle({ page: 'Watches' });

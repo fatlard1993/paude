@@ -126,6 +126,20 @@ const showDefined = async args => {
 		return console.log(states.map(format).join('\n\n'));
 	}
 
+	if (words[0] === 'new') {
+		const describe = words.slice(1).join(' ');
+
+		if (!describe.trim()) throw new Error('paude watch new "<what to watch, how often, and what should reach you>"');
+
+		const started = await call(server, '/api/watches', { describe });
+
+		return console.log(
+			json
+				? JSON.stringify(started, null, 2)
+				: `Session ${started.id} writes it with you: open it from \`paude\` or \`paude web\`. The watch stays off until you turn it on.`,
+		);
+	}
+
 	const parsed = parseDefined(words);
 
 	if (parsed.error) throw new Error(parsed.error);

@@ -4430,6 +4430,47 @@ test(
 );
 
 test(
+	'a watch described in the list, or with `paude watch new`, starts a session told how to write it, and turns nothing on',
+	async () => {
+		const server = await watchServer();
+		const { browser, page } = await openBrowser('dom');
+		const watches = async () => (await server.api('/api/watches')).json();
+
+		try {
+			await page.goto(await server.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/watches'));
+
+			const box = await centerOf(page, 'textarea[aria-label="Describe a new watch"]');
+
+			await page.mouse.click(box.x, box.y);
+			await page.keyboard.type('The status page, hourly');
+			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/describe.png` });
+
+			const create = await centerOf(page, '.describer button', 'Create');
+
+			await page.mouse.click(create.x, create.y);
+			await eventually(async () => expect(page.url()).toMatch(/#\/sessions\/[\w-]+$/));
+
+			const made = await server.paude('watch', 'new', 'New releases', '--json');
+
+			expect({ code: made.code, id: JSON.parse(made.out).id }).toEqual({ code: 0, id: expect.any(String) });
+			expect((await server.paude('watch', 'new')).code).toBe(1);
+			expect((await server.api('/api/watches', { method: 'POST', body: '{"describe":" "}' })).status).toBe(400);
+			expect((await watches()).map(({ name, on }) => [name, on])).toEqual([
+				['pull-requests', false],
+				['reviews', false],
+				['oncall', false],
+			]);
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS * 2,
+);
+
+test(
 	"the universe has the watches at its side, to turn on and off without leaving the ship; a watch's session shows its own",
 	async () => {
 		const server = await watchServer();

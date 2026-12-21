@@ -98,8 +98,17 @@ import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
 import { GitError } from '../git';
 import { builtInNamed, builtInWatches, pullRequestWatch } from '../watch';
-import { watchOfSession } from '../watchSessions';
-import { definedOff, definedOn, definedState, listDefinitions, runCheck, setValue } from '../definedWatches';
+import { newWatchBrief } from '../newWatch';
+import { BUILT_IN, WATCH_WORDS, watchOfSession } from '../watchSessions';
+import {
+	definedOff,
+	definedOn,
+	definedState,
+	definitionsFolder,
+	listDefinitions,
+	runCheck,
+	setValue,
+} from '../definedWatches';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
 import {
 	allRunning,
@@ -1168,6 +1177,27 @@ const sessionsRoutes = async (request, server) => {
 				...(await listDefinitions()).map(async ({ name }) => withSessionGone(await definedState(name))),
 			]),
 		);
+	}
+	// A new watch, described: a session that writes it with the person. It turns nothing on
+	if (requestMatch('POST', '/api/watches', request)) {
+		if (!identity.owner) return new Response('Only the owner sets the watches', { status: 403 });
+
+		const { describe } = await request.json();
+
+		if (typeof describe !== 'string' || !describe.trim()) return new Response('Say what to watch', { status: 400 });
+
+		const defined = (await listDefinitions()).map(({ name }) => name);
+		const brief = newWatchBrief(describe, {
+			folder: definitionsFolder(),
+			taken: [...BUILT_IN, ...WATCH_WORDS, ...defined],
+		});
+
+		try {
+			return Response.json({ id: await startWith(os.homedir(), brief, { identity, project: null }) });
+		} catch (error) {
+			if (error instanceof ClaudeLoggedOut) return new Response(error.message, { status: 409 });
+			throw error;
+		}
 	}
 	match = requestMatch('POST', '/api/watches/:name', request);
 	if (match) {

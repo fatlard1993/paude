@@ -239,7 +239,7 @@ A short-lived session is ended and deleted (transcript, chat and comments, and i
 
 A watch looks at something for you on a schedule and brings what it finds to a session of its own. paude has two built in, one on [your pull requests](#watching-your-pull-requests) and one on [the reviews asked of you](#watching-for-reviews-asked-of-you), and lists [the ones you define](#watches-of-your-own) beside them. Each has a switch and a session of its own.
 
-The binoculars on the home page's bar open the list. In the universe it's the **Watches** tab at the ship's side, from the bridge's menu or **w**. Opening it turns nothing on.
+The binoculars on the home page's bar open the list. In the universe it's the **Watches** tab at the ship's side, from the bridge's menu or **w**. Opening it turns nothing on. The box under it [makes a new watch from a description](#describing-one).
 
 Each watch's row says whether it's on, what it holds (or, off, what turning it on would do) and anything that stops it working, with a button to turn it on or off and one to open its session. If a watch is on but its session was deleted, **New session** starts another. Pressing the row opens what the watch found and its settings: the pull request watch's ignored logins, or the values a watch of your own still needs.
 
@@ -341,9 +341,15 @@ It works as the pull request watch does: the same reads every five minutes, the 
 
 A watch of your own runs checks you write, each on a schedule of its own, and brings what they find to a session of the machine's own, as the pull request watch does. An on-call week is the kind of thing it's for: sweeps of the alert channels every half hour, a quieter watch for pages overnight, a check on ship days, a brief each morning.
 
+### Describing one
+
+Say what you want watched in the box under the [list of watches](#the-list-of-watches), or with `paude watch new "<what to watch>"`: what to look at, how often, and what should reach you. A session starts in your home folder that asks what it can't work out, writes the watch's folder, tries its checks and says what they found. The watch is listed once its folder is written, and stays off until you turn it on or tell that session to.
+
+To change a watch later, ask in the same session, or edit its files: paude reads them afresh for each run.
+
 ### Defining one
 
-Each watch is a folder in `~/.config/paude/watches/`, named in lower case letters, digits and dashes, and not `pull-requests` or `reviews`, which are paude's own. Its `watch.json` names the rest:
+Each watch is a folder in `~/.config/paude/watches/`, named in lower case letters, digits and dashes, and not `pull-requests` or `reviews`, which are paude's own, or a word `paude watch` takes (`list`, `new`, `set`, `on`, `off`, `ignore`). Its `watch.json` names the rest:
 
 ```json
 {

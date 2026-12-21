@@ -9,7 +9,7 @@ import { parseCron } from './cron';
 import { typeWhenIdle } from './keepWarm';
 import { addChat } from './notes';
 import { configFile } from './serverSettings';
-import { BUILT_IN, setWatchSession } from './watchSessions';
+import { BUILT_IN, WATCH_WORDS, setWatchSession } from './watchSessions';
 import { sessionEnvironment } from './sessions/PtySession';
 import { claudeCommand, openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 
@@ -65,6 +65,8 @@ export const readDefinition = async (name, folder = path.join(definitionsFolder(
 		if (!NAME.test(name)) throw new Error('a watch is named in lower case letters, digits and dashes');
 		if (BUILT_IN.includes(name))
 			throw new Error('paude has a watch of its own by that name, so its folder needs another');
+		if (WATCH_WORDS.includes(name))
+			throw new Error(`"paude watch ${name}" is a command, so its folder needs another name`);
 
 		const spec = await readJsonFile(path.join(folder, 'watch.json'), null);
 
