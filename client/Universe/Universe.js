@@ -1025,7 +1025,7 @@ export default class Universe extends View {
 		this.tip.style.top = `${Math.max(8, Math.min(height - tip.height - 8, y + 14))}px`;
 	}
 
-	// A worker opens its reply, its monitor its terminal; the materializer opens a new prompt; a room, a deck or an engine
+	// A worker shows its card, its monitor opens its terminal; the materializer opens a new prompt; a room, a deck or an engine
 	// makes the panel about it, and pressed again gives the panel back to the whole ship. Anywhere else closes what's
 	// open and gives the panel back to the ship. None of it moves the view: that stays where the hand put it.
 	press(point, mouse, { adding = false } = {}) {

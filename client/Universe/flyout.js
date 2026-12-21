@@ -500,8 +500,8 @@ const FLYOUTS = {
 				!session.warmth && LIFETIMES[session.lifetime] && ['lasts', LIFETIMES[session.lifetime].label.toLowerCase()],
 			],
 			hint: live(session)
-				? 'Press for its terminal · right-click or hold for orders'
-				: 'Press to look at it, its card beside it · right-click or hold for orders',
+				? 'Press for its card, its screen for its terminal · right-click or hold for orders'
+				: 'Press for its card · right-click or hold for orders',
 		};
 	},
 	monitor: (target, ship) => {
