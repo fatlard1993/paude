@@ -191,8 +191,11 @@ export const logOf = (now = Date.now()) => {
 
 export const notePrompt = (session, prompt) => {
 	lastTools.set(session, null);
-	if (typeof prompt === 'string') prompts.set(session.id, prompt.slice(0, PROMPT_PREVIEW));
+	if (typeof prompt === 'string') prompts.set(session.id, { text: prompt.slice(0, PROMPT_PREVIEW), at: Date.now() });
 };
+
+// A session's latest prompt, and when it was given: { text, at }, or null when none has come since paude started
+export const promptOf = id => prompts.get(id) ?? null;
 
 // Claude Code hands the turn's last message to the Stop hook; a turn that ended without writing one keeps none
 export const noteTurnDone = (session, reply) => {
@@ -200,7 +203,7 @@ export const noteTurnDone = (session, reply) => {
 	replies.set(session.id, {
 		turn: (replies.get(session.id)?.turn ?? 0) + 1,
 		at: Date.now(),
-		prompt: prompts.get(session.id) ?? null,
+		prompt: prompts.get(session.id)?.text ?? null,
 		text: typeof reply === 'string' ? reply.slice(0, REPLY_LIMIT) : null,
 		cut: typeof reply === 'string' && reply.length > REPLY_LIMIT,
 	});
@@ -743,6 +746,7 @@ export const universe = async identity => {
 				...activitySummary(identity, session.id, { running: true, busy: session.busy, project }),
 				tool: lastTools.get(session) ?? null,
 				reply: replyOf(session.id),
+				prompt: promptOf(session.id) ?? undefined,
 				// A session in the arcade: its dock offers the arcade's panels
 				arcade: (await isArcadeSession(session.id, session.cwd)) || undefined,
 				// A watch's session: its dock offers the watch's panel

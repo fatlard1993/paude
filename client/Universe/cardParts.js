@@ -233,12 +233,13 @@ const stack = parts => {
 	return bar;
 };
 
-// A session's terminal in a few lines: the prompt it answered, the end of its reply, a cursor on what it's doing now
+// A session's terminal in a few lines: its latest prompt across its top, the end of its reply, a cursor on what it's
+// doing now
 const screen = ({ prompt, lines, earlier, at, now }) => {
 	const glass = element('div', 'screen');
 
-	if (at) glass.append(element('div', 'when', `replied ${relativeTime(at)}`));
 	if (prompt) glass.append(element('div', 'prompt', prompt));
+	if (at) glass.append(element('div', 'when', `replied ${relativeTime(at)}`));
 	if (earlier && lines.length) glass.append(element('div', 'line earlier', '…'));
 	for (const line of lines) glass.append(element('div', 'line', line));
 	if (now) {

@@ -10,6 +10,7 @@ import {
 	logOf,
 	noteHook,
 	notePrompt,
+	promptOf,
 	noteTool,
 	noteTurnDone,
 	peopleOf,
@@ -64,6 +65,22 @@ test("a finished turn keeps Claude's reply and the prompt it answered, by the se
 
 	noteTurnDone(session);
 	expect(replyOf('kept')).toMatchObject({ turn: 2, text: null });
+});
+
+test("a session's latest prompt is kept with when it was given, so a reply can be told apart from what came after it", () => {
+	const session = { id: 'asked' };
+
+	notePrompt(session, 'Add a --metric flag');
+
+	const first = promptOf('asked');
+
+	expect(first.text).toBe('Add a --metric flag');
+	expect(first.at).toBeLessThanOrEqual(Date.now());
+	noteTurnDone(session, 'Added.');
+	notePrompt(session, 'Now document it');
+	expect(promptOf('asked').text).toBe('Now document it');
+	expect(replyOf('asked').prompt).toBe('Add a --metric flag');
+	expect(promptOf('nobody')).toBe(null);
 });
 
 test('what the hooks say goes to the instruments: failures this turn, the todo list, subagents out, the mode', () => {

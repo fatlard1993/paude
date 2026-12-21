@@ -374,13 +374,18 @@ export const Stage = styled(
 			font-size: 0.85em;
 		}
 
+		/* The latest prompt, a band across the screen's top */
 		.screen .prompt {
 			display: -webkit-box;
 			overflow: hidden;
-			margin-bottom: 3px;
-			color: ${colors.light(colors.teal)};
+			margin: -6px -8px 4px;
+			padding: 4px 8px;
+			border-bottom: 1px solid ${colors.alpha(colors.teal, 0.35)};
+			background: ${colors.alpha(colors.teal, 0.14)};
+			color: ${colors.lightest(colors.teal)};
+			text-shadow: none;
 			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
+			-webkit-line-clamp: 3;
 		}
 
 		.screen .prompt::before {

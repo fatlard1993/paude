@@ -334,24 +334,29 @@ export const commitWords = ({ day = 0, week = 0, last }) =>
 // The most lines of a reply its terminal's card shows, its last
 const SCREEN_LINES = 5;
 
-// A session's screen as its terminal's card shows it: the prompt it was answering, the end of its last reply, when that
-// came, and what it's doing now when it's at work; null when it has said nothing and isn't at work
+// A session's screen as its terminal's card shows it: the latest prompt it was given, along its top; the end of its
+// last reply when that answers it, rather than one before it; when that came; and what it's doing now when it's at
+// work. null when it has been asked nothing, said nothing and isn't at work
 export const screenOf = session => {
 	const { reply } = session;
+	const asked = session.prompt ?? (reply?.prompt ? { text: reply.prompt, at: reply.at } : null);
+	const answered = Boolean(reply?.text) && (!session.prompt || reply.at >= session.prompt.at);
 	const now = session.status === 'working' ? doing(session) : null;
 
-	if (!reply?.text && !now) return null;
+	if (!asked && !answered && !now) return null;
 
-	const lines = (reply?.text ?? '')
-		.split('\n')
-		.map(line => line.replace(/^#+\s*|\*\*|`/g, '').trimEnd())
-		.filter(line => line.trim());
+	const lines = answered
+		? reply.text
+				.split('\n')
+				.map(line => line.replace(/^#+\s*|\*\*|`/g, '').trimEnd())
+				.filter(line => line.trim())
+		: [];
 
 	return {
-		prompt: reply?.prompt ?? null,
+		prompt: asked?.text ?? null,
 		lines: lines.slice(-SCREEN_LINES),
-		earlier: lines.length > SCREEN_LINES || Boolean(reply?.cut),
-		at: reply?.at ?? null,
+		earlier: lines.length > SCREEN_LINES || (answered && Boolean(reply.cut)),
+		at: answered ? reply.at : null,
 		now,
 	};
 };

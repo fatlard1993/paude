@@ -300,6 +300,21 @@ test("a terminal's card shows the prompt it answered, the end of its reply witho
 	expect(screenOf({ status: 'ready', reply: null })).toBe(null);
 });
 
+test("a terminal's card shows its latest prompt, and the last reply only when that answers it", () => {
+	const reply = { prompt: 'Add a --metric flag', at: 100, text: 'Added.' };
+	const asked = { text: 'Now document it', at: 200 };
+	const working = screenOf({ status: 'working', tool: null, reply, prompt: asked });
+
+	expect(working).toMatchObject({ prompt: 'Now document it', lines: [], at: null, now: 'thinking' });
+
+	const answered = screenOf({ status: 'ready', reply: { ...reply, at: 300 }, prompt: asked });
+
+	expect(answered).toMatchObject({ prompt: 'Now document it', lines: ['Added.'], at: 300 });
+	// Since paude restarted, only the reply's own prompt is known
+	expect(screenOf({ status: 'ready', reply })).toMatchObject({ prompt: 'Add a --metric flag', lines: ['Added.'] });
+	expect(screenOf({ status: 'ready', prompt: asked })).toMatchObject({ prompt: 'Now document it', lines: [] });
+});
+
 test("a QA bench's card has a pip for each session's verdict, and counts them in words", () => {
 	const sessions = [
 		{ title: 'A', tested: { state: 'failing', said: 'failed' } },
