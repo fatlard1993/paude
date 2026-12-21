@@ -200,9 +200,12 @@ const result = (id, content) => ({
 	type: 'user',
 	message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] },
 });
+// Each request named, as Claude Code names them: paude counts a request's usage once by it
+let requests = 0;
 const says = (...content) => ({
 	type: 'assistant',
 	message: {
+		id: `msg_${(requests += 1)}`,
 		role: 'assistant',
 		model: 'claude-opus-5-5',
 		content,
