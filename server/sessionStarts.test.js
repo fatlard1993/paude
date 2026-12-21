@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'fs/promises';
+import { mkdtemp } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -23,5 +23,4 @@ test('the question to start one says the worktree and what it starts on', async 
 	askToStart('asker', { project: 'app', prompt: 'Review it', worktree: 'review-12', worktreeFrom: '#12' });
 	expect(startAsking('asker').details[0]).toBe('In app, in a new worktree, review-12, on #12:');
 	withdrawStart('asker');
-	await rm(data, { recursive: true, force: true });
 });
