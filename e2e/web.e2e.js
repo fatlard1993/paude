@@ -800,17 +800,12 @@ test(
 			await page.goto(await servers.turns.loginLink(''));
 			await page.waitForSelector('textarea');
 			await page.evaluate(() => (window.location.hash = '#/universe'));
-			// Its commands, the new prompt's hotkey among them, come with the bridge's panel
-			await page.waitForFunction(
-				() => {
-					const card = document.querySelector('.focus-card');
-
-					return card && card.style.display !== 'none' && card.offsetParent;
-				},
-				{ timeout: 20_000 },
-			);
-			await page.keyboard.press('n');
-			await page.waitForSelector('.reply-card .answer', { timeout: 10_000 });
+			// Its commands, the new prompt's hotkey among them, come with the bridge's panel, put away or not, once the ship
+			// has come
+			await eventually(async () => {
+				await page.keyboard.press('n');
+				await page.waitForSelector('.reply-card .answer', { timeout: 1000 });
+			}, 20_000);
 			await wait(500);
 
 			const { card, send } = await page.$eval('.reply-card', card => ({
@@ -1036,9 +1031,12 @@ test(
 	async () => {
 		const server = servers.turns;
 		const { browser, page } = await openBrowser('dom');
+		// Pressed until it opens: the new prompt's hotkey comes with the bridge's panel, once the ship has come
 		const openCard = async () => {
-			await page.keyboard.press('n');
-			await page.waitForSelector('.reply-card textarea');
+			await eventually(async () => {
+				await page.keyboard.press('n');
+				await page.waitForSelector('.reply-card textarea', { timeout: 1000 });
+			}, 20_000);
 
 			return page.$eval('.reply-card textarea', area => area.value);
 		};
@@ -1047,14 +1045,12 @@ test(
 			await page.goto(await server.loginLink(''));
 			await page.waitForSelector('textarea');
 			await page.evaluate(() => (window.location.hash = '#/universe'));
-			await page.waitForSelector('.focus-card button.summary, .focus-card .verbs', { timeout: 20_000 });
 			expect(await openCard()).toBe('');
 			await page.type('.reply-card textarea', 'look over the tests');
 			await page.keyboard.press('Escape');
 			await page.waitForSelector('.reply-card', { hidden: true });
 			expect(await openCard()).toBe('look over the tests');
 			await page.reload();
-			await page.waitForSelector('.focus-card button.summary, .focus-card .verbs', { timeout: 20_000 });
 			expect(await openCard()).toBe('look over the tests');
 			await page.evaluate(() => (window.location.hash = '#/'));
 			await page.waitForSelector('textarea');

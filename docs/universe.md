@@ -107,7 +107,7 @@ The view stays where you dragged or zoomed it, and flies only when asked: **Look
 - **A deck's verbs** list its sessions and what they brought up and made.
 - **The bridge's verbs** list every session on every paude, to read and wake an old one right there, add a folder as a project and start in it, and make a new arcade game (**g**, on the materializer too).
 
-The card closes with its X (or Escape), which folds the bridge's to its one-line summary; that opens it again.
+The card closes with its X (or Escape), which puts the bridge's away until the bridge is pressed; its keys still work while it's away. On a window too narrow for the bridge's card beside the whole ship, it starts put away.
 
 On a phone, one drawer up from the bottom holds the card, the reply cards and the docked panels; drag its handle to make it taller. One finger pans and two pinch to zoom.
 

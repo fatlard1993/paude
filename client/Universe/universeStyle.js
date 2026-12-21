@@ -1193,32 +1193,6 @@ export const Stage = styled(
 			pointer-events: none;
 		}
 
-		.focus-card .summary {
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-			padding: 0;
-			border: none;
-			background: none;
-			color: inherit;
-			font: inherit;
-			text-align: left;
-			cursor: pointer;
-		}
-
-		.focus-card.folded {
-			width: auto;
-			max-width: calc(100% - 24px);
-		}
-
-		.focus-card .summary .line {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			color: ${colors.muted};
-			font-size: 0.85em;
-		}
-
 		.focus-card .title .fold {
 			float: right;
 			margin: -4px -6px 0 ${space.sm};
@@ -1482,22 +1456,6 @@ export const Stage = styled(
 				background: ${colors.alpha(colors.white, 0.35)};
 			}
 
-			/* Only the folded summary in it: a pill in the corner, no handle */
-			.drawer.folded {
-				right: auto;
-				bottom: 8px;
-				left: 8px;
-				height: auto;
-				padding: ${space.sm} ${space.md};
-				border-bottom: 1px solid ${colors.border};
-				border-radius: ${radius.lg};
-				box-shadow: none;
-			}
-
-			.drawer.folded > .grip {
-				display: none;
-			}
-
 			.drawer .focus-card,
 			.drawer .dock,
 			.drawer .reply-card {
@@ -1528,12 +1486,6 @@ export const Stage = styled(
 			.drawer .focus-card .scroll {
 				margin-right: 0;
 				padding-right: 0;
-			}
-
-			.drawer .focus-card.folded {
-				width: auto;
-				max-width: none;
-				overflow: visible;
 			}
 
 			/* The drawer's width, over any a wider screen gave it before the phone turned (kept for turning back) */
@@ -1629,11 +1581,6 @@ export const Stage = styled(
 
 			.drawer > .grip {
 				display: none;
-			}
-
-			.drawer.folded {
-				top: auto;
-				width: auto;
 			}
 		}
 

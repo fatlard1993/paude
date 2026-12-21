@@ -954,7 +954,7 @@ export default class Universe extends View {
 			if (this.card) this.closeCard();
 			else if (this.dock) this.closeDock();
 			else if (this.selected) this.select(null);
-			else if (this.focused?.kind === 'bridge' && !this.focus.classList.contains('folded')) this.dismissFocus();
+			else if (this.focused?.kind === 'bridge' && this.focus.style.display !== 'none') this.dismissFocus();
 			else this.aboard.look('all');
 		};
 
@@ -1086,6 +1086,12 @@ export default class Universe extends View {
 		}
 		if (target?.kind === 'bridge' || target?.kind === 'lounge') {
 			const at = target.kind === 'bridge' ? BRIDGE : LOUNGE;
+
+			// The bridge pressed opens its card, put away or not, as it stays until closed by hand
+			if (target.kind === 'bridge') {
+				this.bridgeOpen = true;
+				this.bridgeFolded = false;
+			}
 
 			return this.aboard.look(looking === at ? 'all' : at, { fly: false });
 		}
@@ -2107,25 +2113,25 @@ export default class Universe extends View {
 	}
 
 	// What a ship's view keeps clear for the panel about what's looked at: the card's width at the right, or on a
-	// phone the drawer as big as it stands: its height under the ship, or on its side its width beside it. Folded to
-	// the summary because the ship didn't fit beside it, the drawer is kept clear as big as it opens at most, so the
-	// room made doesn't unfold it again.
+	// phone the drawer as big as it stands: its height under the ship, or on its side its width beside it. The bridge's
+	// put away because the ship didn't fit beside it (tucked), the drawer is kept clear as big as it opens at most, so
+	// the room made doesn't open it again.
 	reserve(ship) {
 		if (!onPhone()) return ship.keepClear({ aside: FOCUS_WIDTH + 32, below: 0 });
 
 		const { width = 0, height = 0 } = this.stageSize ?? {};
-		const folded = this.drawer.classList.contains('folded');
+		const tucked = Boolean(this.bridgeTucked);
 
 		if (window.matchMedia(DRAWER_BESIDE).matches) {
 			const opens = Math.min(width / 2, FOCUS_WIDTH);
 
-			return ship.keepClear({ aside: folded ? (ship.tight && opens) || 0 : (this.drawerWide ?? 0), below: 0 });
+			return ship.keepClear({ aside: tucked ? (ship.tight && opens) || 0 : (this.drawerWide ?? 0), below: 0 });
 		}
 
 		const opens = parseFloat(this.stage.elem.style.getPropertyValue('--drawer')) || height * DRAWER_OPENS;
 
 		// Over the bar, it covers none of the stage
-		if (!folded) return ship.keepClear({ aside: 0, below: Math.min(this.drawerTall ?? 0, height) });
+		if (!tucked) return ship.keepClear({ aside: 0, below: Math.min(this.drawerTall ?? 0, height) });
 
 		return ship.keepClear({ aside: 0, below: ship.tight ? Math.min(opens, height - 24) : 0 });
 	}
@@ -2143,12 +2149,11 @@ export default class Universe extends View {
 			else card.dataset.augmentedUi = FRAME.large;
 	}
 
-	// The drawer shows while anything is in it; with only the folded summary, it's a pill in the corner
+	// The drawer shows while anything is in it
 	tendDrawer() {
 		const shown = this.focus.style.display !== 'none';
 
 		this.drawer.style.display = shown || this.dock || this.card ? '' : 'none';
-		this.drawer.classList.toggle('folded', !this.dock && !this.card && this.focus.classList.contains('folded'));
 		this.drawer.classList.toggle('fits', !this.dock && !this.card);
 	}
 
@@ -2630,17 +2635,16 @@ export default class Universe extends View {
 			return;
 		}
 
-		// Too narrow a window to keep the bridge's panel beside the whole ship without shrinking it: a summary in the
-		// corner, opened by pressing it, folded again from the open panel
+		// Too narrow a window to keep the bridge's panel beside the whole ship without shrinking it: put away until the
+		// bridge is pressed, and put away again from the open panel
 		const whole = !this.aboard.looking || this.aboard.looking === 'all';
 		const tight = whole && focus.kind === 'bridge' && this.aboard.tight;
 
 		this.paintedTight = this.aboard.tight;
-		// Folded to the summary: too narrow a window unless it's been opened, or closed by hand wherever there's room.
-		// A phone's drawer closed by hand goes altogether: the summary would only sit over the ship.
-		if (whole && focus.kind === 'bridge' && onPhone() && this.bridgeFolded) return this.hideFocus(focus);
+		// Put away: too narrow a window unless it's been opened, or closed by hand wherever there's room
+		this.bridgeTucked = tight && !this.bridgeOpen && !this.bridgeFolded;
 		if (whole && focus.kind === 'bridge' && (tight ? !this.bridgeOpen : this.bridgeFolded))
-			return this.paintSummary(focus);
+			return this.hideFocus(focus);
 
 		const card = this.focusOf(focus);
 		const { title, rows = [], items = [], commands = [], hue, titleHue } = card;
@@ -2687,8 +2691,7 @@ export default class Universe extends View {
 		const heading = element('strong', 'title', title);
 
 		tone(this.focus, heading, hue, titleHue);
-		this.focus.classList.remove('folded');
-		// Closed: whatever was selected is let go, and the bridge's panel folds to its summary, which opens it again
+		// Closed: whatever was selected is let go, and the bridge's panel is put away until the bridge is pressed
 		heading.append(
 			button('', () => this.dismissFocus(), {
 				icon: 'xmark',
@@ -2709,8 +2712,8 @@ export default class Universe extends View {
 		this.tendDrawer();
 	}
 
-	// The card closed: nothing selected, no room looked at (the view left where it is), and the bridge's panel folded to
-	// its summary line until that's pressed; on a phone, gone until the bridge is pressed
+	// The card closed: nothing selected, no room looked at (the view left where it is), and the bridge's panel put away
+	// until the bridge is pressed
 	dismissFocus() {
 		this.bridgeOpen = false;
 		this.bridgeFolded = true;
@@ -2725,38 +2728,6 @@ export default class Universe extends View {
 		this.focusCommands = this.focusOf(focus).commands ?? [];
 		this.focusPainted = null;
 		this.focus.style.display = 'none';
-		this.tendDrawer();
-	}
-
-	// The bridge's panel folded to a line: its health at a glance, pressed to open
-	paintSummary(focus) {
-		const { aboard } = this;
-		const needs = triage(aboard.sessions, aboard.read).length;
-		const working = aboard.sessions.filter(({ status }) => status === 'working').length;
-		const line = [
-			...(aboard.tanks.length ? [`fuel ${this.fuelWords()}`] : []),
-			`${working} working`,
-			needs ? `${needs} need${needs === 1 ? 's' : ''} you` : 'nothing needs you',
-		].join(' · ');
-		const painted = JSON.stringify(['summary', focus.key, line]);
-
-		this.focused = focus;
-		// Folded, its keys still work: X for the transporter, H for every session and the rest
-		this.focusCommands = this.focusOf(focus).commands ?? [];
-		if (painted === this.focusPainted) return;
-		this.focusPainted = painted;
-
-		const open = element('button', 'summary');
-		// Named and colored as the ship, so folded it still says which ship this is
-		const title = element('strong', 'title', aboard.own?.name || 'Bridge');
-
-		if (isHue(aboard.own?.hue)) title.style.color = ink(aboard.own.hue, 60, 68);
-		open.append(title, element('span', 'line', line));
-		open.title = 'Open the bridge';
-		open.addEventListener('click', () => ((this.bridgeOpen = true), (this.bridgeFolded = false), this.paintFocus()));
-		this.focus.replaceChildren(open);
-		this.focus.classList.add('folded');
-		this.focus.style.display = '';
 		this.tendDrawer();
 	}
 
@@ -2782,23 +2753,9 @@ export default class Universe extends View {
 			stage: Math.min(width, this.besideDock()),
 			panel: box.width,
 		});
-		// Folded, in the top corner, clear of the ship
-		const folded = this.focus.classList.contains('folded');
 		const top = Math.min(height - box.height - 12, Math.max(52, area.top));
 
-		return { elem: this.focus, left: `${Math.round(left)}px`, top: `${Math.round(folded ? 12 : top)}px` };
-	}
-
-	// Each tank's level in a word, for the bridge's folded summary
-	fuelWords() {
-		return this.aboard.tanks
-			.map(
-				({ level, plan, unknown, engines }) =>
-					(unknown && `${engines.map(({ name }) => name).join('/')} ?`) ||
-					(level !== null && `${Math.round(level * 100)}%`) ||
-					(plan ? `${plan} ?` : '?'),
-			)
-			.join(' · ');
+		return { elem: this.focus, left: `${Math.round(left)}px`, top: `${Math.round(top)}px` };
 	}
 
 	// What's failing its tests, waiting to be pushed or in review, each going where it's dealt with
