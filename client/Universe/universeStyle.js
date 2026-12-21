@@ -67,7 +67,7 @@ export const Stage = styled(
 		}
 
 		/* A card's head: the grey's portrait beside its name and what it is */
-		.plate {
+		:is(.tip, .focus-card) .plate {
 			display: flex;
 			align-items: flex-end;
 			gap: ${space.sm};
@@ -81,12 +81,12 @@ export const Stage = styled(
 			inset: auto;
 		}
 
-		.plate .portrait {
+		:is(.tip, .focus-card) .plate .portrait {
 			flex: none;
 			image-rendering: pixelated;
 		}
 
-		.plate .words {
+		:is(.tip, .focus-card) .plate .words {
 			display: flex;
 			flex: 1;
 			flex-direction: column;
@@ -94,50 +94,50 @@ export const Stage = styled(
 			min-width: 0;
 		}
 
-		.plate .name {
+		:is(.tip, .focus-card) .plate .name {
 			display: flex;
 			align-items: center;
 			gap: 6px;
 		}
 
-		.plate .name strong {
+		:is(.tip, .focus-card) .plate .name strong {
 			flex: 1;
 			min-width: 0;
 		}
 
-		.plate .subtitle {
+		:is(.tip, .focus-card) .plate .subtitle {
 			color: ${colors.muted};
 			font-size: 0.85em;
 		}
 
-		.light {
+		:is(.tip, .focus-card) .light {
 			flex: none;
 			width: 8px;
 			height: 8px;
 			background: ${colors.alpha(colors.white, 0.2)};
 		}
 
-		.light.working {
+		:is(.tip, .focus-card) .light.working {
 			background: ${colors.light(colors.teal)};
 			box-shadow: 0 0 6px ${colors.teal};
 		}
 
-		.light.needs {
+		:is(.tip, .focus-card) .light.needs {
 			background: ${colors.light(colors.warning)};
 			box-shadow: 0 0 6px ${colors.warning};
 		}
 
-		.light.ready {
+		:is(.tip, .focus-card) .light.ready {
 			background: ${colors.green};
 		}
 
-		.light.limit {
+		:is(.tip, .focus-card) .light.limit {
 			background: ${colors.danger};
 			box-shadow: 0 0 6px ${colors.danger};
 		}
 
 		/* Big numbers in lit windows, as a console's readouts */
-		.readouts {
+		:is(.tip, .focus-card) .readouts {
 			display: grid;
 			grid-auto-columns: minmax(0, 1fr);
 			grid-auto-flow: column;
@@ -145,7 +145,7 @@ export const Stage = styled(
 			margin: 2px 0 ${space.xs};
 		}
 
-		.readout {
+		:is(.tip, .focus-card) .readout {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
@@ -155,13 +155,13 @@ export const Stage = styled(
 			background: ${colors.alpha(colors.black, 0.45)};
 		}
 
-		.readout .value {
+		:is(.tip, .focus-card) .readout .value {
 			color: ${colors.white};
 			font-size: 1.7em;
 			line-height: 1.1;
 		}
 
-		.readout .key {
+		:is(.tip, .focus-card) .readout .key {
 			overflow: hidden;
 			max-width: 100%;
 			color: ${colors.muted};
@@ -171,21 +171,21 @@ export const Stage = styled(
 			white-space: nowrap;
 		}
 
-		.readout.busy .value {
+		:is(.tip, .focus-card) .readout.busy .value {
 			color: ${colors.light(colors.teal)};
 			text-shadow: 0 0 8px ${colors.alpha(colors.teal, 0.6)};
 		}
 
-		.readout.warn {
+		:is(.tip, .focus-card) .readout.warn {
 			border-color: ${colors.alpha(colors.warning, 0.5)};
 		}
 
-		.readout.warn .value {
+		:is(.tip, .focus-card) .readout.warn .value {
 			color: ${colors.light(colors.warning)};
 			text-shadow: 0 0 8px ${colors.alpha(colors.warning, 0.6)};
 		}
 
-		.instruments {
+		:is(.tip, .focus-card) .instruments {
 			display: grid;
 			grid-template-columns: auto minmax(0, 1fr);
 			align-items: center;
@@ -193,33 +193,33 @@ export const Stage = styled(
 			margin: 2px 0 ${space.xs};
 		}
 
-		.instrument {
+		:is(.tip, .focus-card) .instrument {
 			display: contents;
 		}
 
-		.instrument .key {
+		:is(.tip, .focus-card) .instrument .key {
 			grid-column: 1;
 		}
 
-		.instrument .gauge,
-		.instrument .pips,
-		.instrument .reading {
+		:is(.tip, .focus-card) .instrument .gauge,
+		:is(.tip, .focus-card) .instrument .pips,
+		:is(.tip, .focus-card) .instrument .reading {
 			grid-column: 2;
 		}
 
-		.instrument .reading {
+		:is(.tip, .focus-card) .instrument .reading {
 			margin-bottom: 3px;
 			color: ${colors.muted};
 			font-size: 0.85em;
 		}
 
-		.gauge {
+		:is(.tip, .focus-card) .gauge {
 			position: relative;
 			height: 8px;
 		}
 
 		/* Cut into segments, as the ship's own meters are */
-		.gauge .track {
+		:is(.tip, .focus-card) .gauge .track {
 			height: 100%;
 			background: ${colors.alpha(colors.white, 0.1)};
 			mask-image: repeating-linear-gradient(
@@ -229,20 +229,20 @@ export const Stage = styled(
 			);
 		}
 
-		.gauge .lit {
+		:is(.tip, .focus-card) .gauge .lit {
 			height: 100%;
 			background: ${colors.light(colors.teal)};
 		}
 
-		.gauge.warn .lit {
+		:is(.tip, .focus-card) .gauge.warn .lit {
 			background: ${colors.light(colors.warning)};
 		}
 
-		.gauge.alarm .track {
+		:is(.tip, .focus-card) .gauge.alarm .track {
 			background: ${colors.alpha(colors.danger, 0.35)};
 		}
 
-		.gauge.unknown .track {
+		:is(.tip, .focus-card) .gauge.unknown .track {
 			background: repeating-linear-gradient(
 				-45deg,
 				${colors.alpha(colors.white, 0.1)} 0 3px,
@@ -250,11 +250,11 @@ export const Stage = styled(
 			);
 		}
 
-		.gauge.cool .lit {
+		:is(.tip, .focus-card) .gauge.cool .lit {
 			background: ${colors.light(colors.blue)};
 		}
 
-		.gauge .lit.draining {
+		:is(.tip, .focus-card) .gauge .lit.draining {
 			width: 100%;
 			transform-origin: left;
 			animation: drain var(--life) linear calc(-1 * var(--spent)) forwards;
@@ -269,7 +269,7 @@ export const Stage = styled(
 			}
 		}
 
-		.gauge .line {
+		:is(.tip, .focus-card) .gauge .line {
 			position: absolute;
 			top: -2px;
 			bottom: -2px;
@@ -278,28 +278,28 @@ export const Stage = styled(
 			background: ${colors.light(colors.danger)};
 		}
 
-		.pips {
+		:is(.tip, .focus-card) .pips {
 			display: flex;
 			flex-wrap: wrap;
 			gap: 2px;
 		}
 
-		.pip {
+		:is(.tip, .focus-card) .pip {
 			width: 8px;
 			height: 8px;
 			background: ${colors.alpha(colors.white, 0.12)};
 		}
 
-		.pip.done {
+		:is(.tip, .focus-card) .pip.done {
 			background: ${colors.light(colors.teal)};
 		}
 
-		.pip.now {
+		:is(.tip, .focus-card) .pip.now {
 			background: ${colors.light(colors.warning)};
 		}
 
 		/* The crew: each session's grey as the ship draws it, its light at its feet */
-		.crew {
+		:is(.tip, .focus-card) .crew {
 			display: flex;
 			flex-wrap: wrap;
 			align-items: flex-end;
@@ -310,64 +310,64 @@ export const Stage = styled(
 			background: ${colors.alpha(colors.black, 0.3)};
 		}
 
-		.crew .member {
+		:is(.tip, .focus-card) .crew .member {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 			gap: 2px;
 		}
 
-		.crew .member.pressable {
+		:is(.tip, .focus-card) .crew .member.pressable {
 			padding: 2px 2px 0;
 			cursor: pointer;
 		}
 
-		.crew .member.pressable:hover,
-		.crew .member.pressable:focus-visible {
+		:is(.tip, .focus-card) .crew .member.pressable:hover,
+		:is(.tip, .focus-card) .crew .member.pressable:focus-visible {
 			outline: 1px solid ${colors.light(colors.teal)};
 			background: ${colors.alpha(colors.white, 0.06)};
 		}
 
-		.crew .portrait {
+		:is(.tip, .focus-card) .crew .portrait {
 			image-rendering: pixelated;
 		}
 
-		.crew .light {
+		:is(.tip, .focus-card) .crew .light {
 			width: 12px;
 			height: 3px;
 		}
 
 		/* Each from its own deck: a stripe under it in its project's color */
-		.crew .member[style*='--project'] {
+		:is(.tip, .focus-card) .crew .member[style*='--project'] {
 			border-bottom: 2px solid var(--project);
 		}
 
 		/* What was said lately: a line each, its writer's name in their color */
-		.chat {
+		:is(.tip, .focus-card) .chat {
 			display: flex;
 			flex-direction: column;
 			gap: 3px;
 			margin: 0 0 ${space.xs};
 		}
 
-		.chat .said {
+		:is(.tip, .focus-card) .chat .said {
 			padding: 2px 6px;
 			border-left: 2px solid ${colors.alpha(colors.white, 0.15)};
 			background: ${colors.alpha(colors.white, 0.04)};
 			overflow-wrap: anywhere;
 		}
 
-		.chat .said.claude {
+		:is(.tip, .focus-card) .chat .said.claude {
 			border-left-color: ${colors.light(colors.teal)};
 			background: ${colors.alpha(colors.teal, 0.08)};
 		}
 
-		.chat .who {
+		:is(.tip, .focus-card) .chat .who {
 			margin-right: 6px;
 			font-weight: bold;
 		}
 
-		.chat .to {
+		:is(.tip, .focus-card) .chat .to {
 			margin-right: 6px;
 			padding: 0 4px;
 			border: 1px solid ${colors.alpha(colors.light(colors.teal), 0.4)};
@@ -376,14 +376,14 @@ export const Stage = styled(
 		}
 
 		/* The other ships: each a row with its color, its name and what's lit there */
-		.fleet {
+		:is(.tip, .focus-card) .fleet {
 			display: flex;
 			flex-direction: column;
 			gap: 2px;
 			margin: 0 0 ${space.xs};
 		}
 
-		.fleet .ship {
+		:is(.tip, .focus-card) .fleet .ship {
 			display: flex;
 			align-items: center;
 			gap: 6px;
@@ -392,27 +392,27 @@ export const Stage = styled(
 			background: ${colors.alpha(colors.white, 0.04)};
 		}
 
-		.fleet .ship.pressable {
+		:is(.tip, .focus-card) .fleet .ship.pressable {
 			cursor: pointer;
 		}
 
-		.fleet .ship.pressable:hover,
-		.fleet .ship.pressable:focus-visible {
+		:is(.tip, .focus-card) .fleet .ship.pressable:hover,
+		:is(.tip, .focus-card) .fleet .ship.pressable:focus-visible {
 			border-color: ${colors.alpha(colors.light(colors.teal), 0.5)};
 		}
 
-		.fleet .ship.chosen {
+		:is(.tip, .focus-card) .fleet .ship.chosen {
 			border-color: ${colors.light(colors.teal)};
 			background: ${colors.alpha(colors.teal, 0.12)};
 		}
 
-		.fleet .swatch {
+		:is(.tip, .focus-card) .fleet .swatch {
 			flex: none;
 			width: 10px;
 			height: 10px;
 		}
 
-		.fleet .name {
+		:is(.tip, .focus-card) .fleet .name {
 			flex: 1;
 			min-width: 0;
 			overflow: hidden;
@@ -420,49 +420,49 @@ export const Stage = styled(
 			white-space: nowrap;
 		}
 
-		.fleet .counts {
+		:is(.tip, .focus-card) .fleet .counts {
 			display: flex;
 			gap: 3px;
 		}
 
-		.fleet .count {
+		:is(.tip, .focus-card) .fleet .count {
 			min-width: 1.4em;
 			padding: 0 4px;
 			text-align: center;
 			color: ${colors.black};
 		}
 
-		.fleet .count.warn {
+		:is(.tip, .focus-card) .fleet .count.warn {
 			background: ${colors.light(colors.warning)};
 		}
 
-		.fleet .count.news {
+		:is(.tip, .focus-card) .fleet .count.news {
 			background: ${colors.light(colors.blue)};
 		}
 
-		.fleet .count.busy {
+		:is(.tip, .focus-card) .fleet .count.busy {
 			background: ${colors.light(colors.teal)};
 		}
 
-		.fleet .quiet {
+		:is(.tip, .focus-card) .fleet .quiet {
 			color: ${colors.muted};
 			font-size: 0.85em;
 		}
 
-		.stack {
+		:is(.tip, .focus-card) .stack {
 			display: flex;
 			gap: 1px;
 			height: 8px;
 		}
 
-		.stack .segment {
+		:is(.tip, .focus-card) .stack .segment {
 			flex-basis: 0;
 			min-width: 2px;
 			background: ${colors.alpha(colors.white, 0.3)};
 		}
 
 		/* A terminal's glass: green on black, scanlines across it */
-		.screen {
+		:is(.tip, .focus-card) .crt {
 			position: relative;
 			display: flex;
 			flex-direction: column;
@@ -480,14 +480,14 @@ export const Stage = styled(
 			text-shadow: 0 0 4px ${colors.alpha(colors.green, 0.5)};
 		}
 
-		.screen .when {
+		:is(.tip, .focus-card) .crt .when {
 			align-self: flex-end;
 			color: rgba(143, 227, 168, 0.5);
 			font-size: 0.85em;
 		}
 
 		/* The latest prompt, a band across the screen's top */
-		.screen .prompt {
+		:is(.tip, .focus-card) .crt .prompt {
 			display: -webkit-box;
 			overflow: hidden;
 			margin: -6px -8px 4px;
@@ -500,26 +500,26 @@ export const Stage = styled(
 			-webkit-line-clamp: 3;
 		}
 
-		.screen .prompt::before {
+		:is(.tip, .focus-card) .crt .prompt::before {
 			content: '> ';
 		}
 
-		.screen .line {
+		:is(.tip, .focus-card) .crt .line {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
 		}
 
-		.screen .line.earlier {
+		:is(.tip, .focus-card) .crt .line.earlier {
 			color: rgba(143, 227, 168, 0.5);
 		}
 
-		.screen .now {
+		:is(.tip, .focus-card) .crt .now {
 			margin-top: 3px;
 			color: ${colors.light(colors.warning)};
 		}
 
-		.screen .cursor {
+		:is(.tip, .focus-card) .crt .cursor {
 			display: inline-block;
 			width: 0.55em;
 			height: 1em;
@@ -529,60 +529,60 @@ export const Stage = styled(
 		}
 
 		@media (prefers-reduced-motion: no-preference) {
-			.screen .cursor {
+			:is(.tip, .focus-card) .crt .cursor {
 				animation: blink 1s steps(1) infinite;
 			}
 		}
 
-		.pip.stale {
+		:is(.tip, .focus-card) .pip.stale {
 			background: ${colors.light(colors.warning)};
 		}
 
-		.pip.fail {
+		:is(.tip, .focus-card) .pip.fail {
 			background: ${colors.light(colors.danger)};
 		}
 
-		.spark,
-		.signal {
+		:is(.tip, .focus-card) .spark,
+		:is(.tip, .focus-card) .signal {
 			display: flex;
 			align-items: flex-end;
 			gap: 2px;
 			height: 18px;
 		}
 
-		.spark .bar {
+		:is(.tip, .focus-card) .spark .bar {
 			flex: 1;
 			background: ${colors.light(colors.teal)};
 		}
 
-		.spark.warn .bar {
+		:is(.tip, .focus-card) .spark.warn .bar {
 			background: ${colors.light(colors.warning)};
 		}
 
-		.spark .bar.none {
+		:is(.tip, .focus-card) .spark .bar.none {
 			background: ${colors.alpha(colors.white, 0.12)};
 		}
 
-		.signal .bar {
+		:is(.tip, .focus-card) .signal .bar {
 			width: 5px;
 			background: ${colors.alpha(colors.white, 0.12)};
 		}
 
-		.signal .bar.lit {
+		:is(.tip, .focus-card) .signal .bar.lit {
 			background: ${colors.light(colors.teal)};
 		}
 
-		.signal.weak .bar.lit {
+		:is(.tip, .focus-card) .signal.weak .bar.lit {
 			background: ${colors.light(colors.warning)};
 		}
 
 		@media (prefers-reduced-motion: no-preference) {
-			.light.working,
-			.pip.now {
+			:is(.tip, .focus-card) .light.working,
+			:is(.tip, .focus-card) .pip.now {
 				animation: glow 1.2s ease-in-out infinite alternate;
 			}
 
-			.light.needs {
+			:is(.tip, .focus-card) .light.needs {
 				animation: blink 0.8s steps(1) infinite;
 			}
 		}

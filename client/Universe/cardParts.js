@@ -296,7 +296,7 @@ const stack = parts => {
 // A session's terminal in a few lines: its latest prompt across its top, the end of its reply, a cursor on what it's
 // doing now
 const screen = ({ prompt, lines, earlier, at, now }) => {
-	const glass = element('div', 'screen');
+	const glass = element('div', 'crt');
 
 	if (prompt) glass.append(element('div', 'prompt', prompt));
 	if (at) glass.append(element('div', 'when', `replied ${relativeTime(at)}`));
