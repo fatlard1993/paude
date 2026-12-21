@@ -1,3 +1,5 @@
+import { relativeTime } from '@vanilla-bean/components/utils/date';
+
 import { element } from '../dom';
 import { drawSprite, spriteSize } from './art';
 import { greyLook } from './scene';
@@ -15,11 +17,12 @@ const STATUS_WORDS = {
 	ready: 'ready',
 	limit: 'held by a usage limit',
 	stopped: 'stopped',
+	idle: 'nobody at it',
 };
 
 // A session's grey as the ship draws it: its skull as full as its context, waving while it needs you, eyes shut once
 // stopped
-export const portrait = (session, light) => {
+export const portrait = (session, light, scale = PORTRAIT_SCALE) => {
 	const canvas = element('canvas', 'portrait');
 	const { head, colors } = greyLook(session);
 	const skull = `head-${head}${light === 'stopped' ? '-shut' : ''}`;
@@ -30,8 +33,8 @@ export const portrait = (session, light) => {
 
 	canvas.width = width;
 	canvas.height = height;
-	canvas.style.width = `${width * PORTRAIT_SCALE}px`;
-	canvas.style.height = `${height * PORTRAIT_SCALE}px`;
+	canvas.style.width = `${width * scale}px`;
+	canvas.style.height = `${height * scale}px`;
 
 	const ctx = canvas.getContext('2d');
 
@@ -135,6 +138,7 @@ const signal = lit => {
 
 const dial = part =>
 	(part.pips && pips(part.pips)) ||
+	(part.stack && stack(part.stack)) ||
 	(part.spark && spark(part.spark, part.tone)) ||
 	(part.signal !== undefined && signal(part.signal)) ||
 	gauge(part);
@@ -169,22 +173,87 @@ const readouts = parts => {
 	return strip;
 };
 
-// A card's readouts and instruments, those it has, to go between its head and its rows
-export const gauges = ({ readouts: numbers = [], instruments: parts = [] }) => [
+// The crew's portraits are drawn smaller than a card's own
+const CREW_SCALE = 2;
+
+// A grey for each session at it, its light at its feet, named by its title
+const crew = members => {
+	const row = element('div', 'crew');
+
+	for (const { session, light } of members) {
+		const member = element('span', 'member');
+
+		member.title = `${session.title || session.project || 'A new session'}: ${STATUS_WORDS[light] ?? light}`;
+		member.append(portrait(session, light, CREW_SCALE), statusLight(light));
+		row.append(member);
+	}
+
+	return row;
+};
+
+// A bar cut into a segment for each part, as wide as its share, in its color
+const stack = parts => {
+	const bar = element('div', 'stack');
+
+	for (const { label, share, color } of parts) {
+		const segment = element('span', 'segment');
+
+		segment.style.flexGrow = String(share);
+		if (color) segment.style.background = color;
+		segment.title = label;
+		bar.append(segment);
+	}
+
+	return bar;
+};
+
+// A session's terminal in a few lines: the prompt it answered, the end of its reply, a cursor on what it's doing now
+const screen = ({ prompt, lines, earlier, at, now }) => {
+	const glass = element('div', 'screen');
+
+	if (at) glass.append(element('div', 'when', `replied ${relativeTime(at)}`));
+	if (prompt) glass.append(element('div', 'prompt', prompt));
+	if (earlier && lines.length) glass.append(element('div', 'line earlier', '…'));
+	for (const line of lines) glass.append(element('div', 'line', line));
+	if (now) {
+		const doing = element('div', 'now', now);
+
+		doing.append(element('span', 'cursor'));
+		glass.append(doing);
+	}
+
+	return glass;
+};
+
+// What goes between a card's head and its rows, those parts it has: its readouts, its crew, its screen, its instruments
+export const readings = ({ readouts: numbers = [], crew: members = [], screen: shown, instruments: parts = [] }) => [
 	...(numbers.length ? [readouts(numbers)] : []),
+	...(members.length ? [crew(members)] : []),
+	...(shown ? [screen(shown)] : []),
 	...(parts.some(Boolean) ? [instruments(parts.filter(Boolean))] : []),
 ];
 
 // What of a card's parts goes into the key it's painted again by: what it shows, not how far a drain has run
-export const paintedParts = ({ subtitle, light, portrait: session, readouts: numbers, instruments: parts = [] }) => [
+export const paintedParts = ({
+	subtitle,
+	light,
+	portrait: session,
+	readouts: numbers,
+	crew: members = [],
+	screen: shown,
+	instruments: parts = [],
+}) => [
 	subtitle,
 	numbers,
+	members.map(({ session: member, light: state }) => [member.key, state, greyLook(member).head]),
+	shown,
 	light,
 	session && [greyLook(session), session.status],
 	parts
 		.filter(Boolean)
-		.map(({ key, fill, words, pips: states, spark: counts, signal: lit, drain }) => [
+		.map(({ key, fill, words, pips: states, spark: counts, signal: lit, stack: segments, drain }) => [
 			key,
+			segments,
 			drain ? 'drain' : fill,
 			words,
 			states,

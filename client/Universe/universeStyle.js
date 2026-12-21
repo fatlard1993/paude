@@ -74,9 +74,14 @@ export const Stage = styled(
 			margin-bottom: 2px;
 		}
 
-		/* Not the stage's canvas, which fills it */
-		.plate .portrait {
+		/* A card's own drawings, not the stage's canvas, which fills it */
+		.tip canvas,
+		.focus-card canvas {
 			position: static;
+			inset: auto;
+		}
+
+		.plate .portrait {
 			flex: none;
 			image-rendering: pixelated;
 		}
@@ -291,6 +296,114 @@ export const Stage = styled(
 
 		.pip.now {
 			background: ${colors.light(colors.warning)};
+		}
+
+		/* The crew: each session's grey as the ship draws it, its light at its feet */
+		.crew {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: flex-end;
+			gap: 6px;
+			margin: 0 0 ${space.xs};
+			padding: 4px 6px 2px;
+			border-bottom: 1px solid ${colors.alpha(colors.white, 0.08)};
+			background: ${colors.alpha(colors.black, 0.3)};
+		}
+
+		.crew .member {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 2px;
+		}
+
+		.crew .portrait {
+			image-rendering: pixelated;
+		}
+
+		.crew .light {
+			width: 12px;
+			height: 3px;
+		}
+
+		.stack {
+			display: flex;
+			gap: 1px;
+			height: 8px;
+		}
+
+		.stack .segment {
+			flex-basis: 0;
+			min-width: 2px;
+			background: ${colors.alpha(colors.white, 0.3)};
+		}
+
+		/* A terminal's glass: green on black, scanlines across it */
+		.screen {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			gap: 1px;
+			margin: 0 0 ${space.xs};
+			padding: 6px 8px;
+			border: 1px solid ${colors.alpha(colors.green, 0.35)};
+			background:
+				repeating-linear-gradient(to bottom, ${colors.alpha(colors.black, 0)} 0 2px, ${colors.alpha(colors.black, 0.35)} 2px 3px),
+				#06110b;
+			color: #8fe3a8;
+			font-family: monospace;
+			font-size: 0.85em;
+			line-height: 1.35;
+			text-shadow: 0 0 4px ${colors.alpha(colors.green, 0.5)};
+		}
+
+		.screen .when {
+			align-self: flex-end;
+			color: rgba(143, 227, 168, 0.5);
+			font-size: 0.85em;
+		}
+
+		.screen .prompt {
+			display: -webkit-box;
+			overflow: hidden;
+			margin-bottom: 3px;
+			color: ${colors.light(colors.teal)};
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+		}
+
+		.screen .prompt::before {
+			content: '> ';
+		}
+
+		.screen .line {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.screen .line.earlier {
+			color: rgba(143, 227, 168, 0.5);
+		}
+
+		.screen .now {
+			margin-top: 3px;
+			color: ${colors.light(colors.warning)};
+		}
+
+		.screen .cursor {
+			display: inline-block;
+			width: 0.55em;
+			height: 1em;
+			margin-left: 4px;
+			vertical-align: -0.15em;
+			background: currentColor;
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			.screen .cursor {
+				animation: blink 1s steps(1) infinite;
+			}
 		}
 
 		.pip.fail {

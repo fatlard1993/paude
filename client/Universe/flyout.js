@@ -5,6 +5,7 @@ import { facilitiesFor, facilityOf } from '../../shared/facilities';
 import { LIFETIMES } from '../../shared/lifetimes';
 import tokenCount from '../../shared/tokenCount';
 import { identity } from '../identity';
+import { LANGUAGE_COLORS } from './machine';
 import { BRIDGE, LOUNGE, triage } from './scene';
 
 // A guest plays a cabinet's game through paude, never knowing where it's reached
@@ -296,6 +297,64 @@ const useSpark = ({ minutes, uses, failures }) => ({
 	words: `${plural(uses, 'use')} in the last ten minutes${failures ? `, ${failures} failed` : ''}`,
 });
 
+// How a project's machine runs, from how its sessions are doing: at work, asking, waiting, or nobody at it
+export const machineLight = sessions =>
+	(sessions.some(({ status }) => status === 'working') && 'working') ||
+	(sessions.some(({ status }) => status === 'waiting') && 'needs') ||
+	(sessions.some(({ status }) => status !== 'stopped') && 'ready') ||
+	'idle';
+
+// The most folders named in words under the bar of what a project's made of
+const NAMED_FOLDERS = 3;
+
+// What a project's made of: a segment for each of its top-level folders, as wide as its share of the files and in its
+// language's color, as the bands across its machine's modules are
+export const madeOf = folders => {
+	const total = folders.reduce((sum, { files }) => sum + files, 0) || 1;
+	const named = folders.filter(({ name }) => name);
+
+	return {
+		key: 'made of',
+		stack: folders.map(({ name, files, language }) => ({
+			label: `${name || 'the rest'}: ${plural(files, 'file')}${language ? `, ${LANGUAGE_NAMES[language] ?? language}` : ''}`,
+			share: files / total,
+			color: LANGUAGE_COLORS[language] ?? null,
+		})),
+		words: `${named
+			.slice(0, NAMED_FOLDERS)
+			.map(({ name }) => name)
+			.join(', ')}${named.length > NAMED_FOLDERS ? ` and ${named.length - NAMED_FOLDERS} more` : ''}`,
+	};
+};
+
+export const commitWords = ({ day = 0, week = 0, last }) =>
+	`${day} today, ${week} this week, last ${relativeTime(last)}`;
+
+// The most lines of a reply its terminal's card shows, its last
+const SCREEN_LINES = 5;
+
+// A session's screen as its terminal's card shows it: the prompt it was answering, the end of its last reply, when that
+// came, and what it's doing now when it's at work; null when it has said nothing and isn't at work
+export const screenOf = session => {
+	const { reply } = session;
+	const now = session.status === 'working' ? doing(session) : null;
+
+	if (!reply?.text && !now) return null;
+
+	const lines = (reply?.text ?? '')
+		.split('\n')
+		.map(line => line.replace(/^#+\s*|\*\*|`/g, '').trimEnd())
+		.filter(line => line.trim());
+
+	return {
+		prompt: reply?.prompt ?? null,
+		lines: lines.slice(-SCREEN_LINES),
+		earlier: lines.length > SCREEN_LINES || Boolean(reply?.cut),
+		at: reply?.at ?? null,
+		now,
+	};
+};
+
 const lookHint = (ship, at) => (ship.looking === at ? 'Press to see everything' : 'Press to look closer');
 
 const ROOM_FLYOUT = (target, ship) => ({
@@ -379,10 +438,10 @@ const FLYOUTS = {
 			title: session.title || session.project || 'A new session',
 			hue: ship.projectHues?.get(session.project),
 			titleHue: session.hue,
-			rows: [
-				['where', [session.project, session.engine?.name].filter(Boolean).join(' on ')],
-				['screen', live(session) ? 'its terminal, as it is now' : 'not running here'],
-			],
+			subtitle: [session.project, session.engine?.name].filter(Boolean).join(' on '),
+			light: statusLight(session),
+			screen: screenOf(session),
+			rows: [!live(session) && ['screen', 'not running here']],
 			hint: live(session) ? 'Press to open its terminal here' : 'Press to read its last reply',
 		};
 	},
@@ -669,6 +728,7 @@ const FLYOUTS = {
 	},
 
 	bay: ({ bay }, ship) => {
+		const sessions = bay.sessions.map(key => ship.workers?.get(key)?.session).filter(Boolean);
 		const { language, files, since, commits } = bay.character ?? {};
 
 		return {
@@ -681,12 +741,16 @@ const FLYOUTS = {
 			]
 				.filter(Boolean)
 				.join(' · '),
+			light: machineLight(sessions),
 			readouts: [
 				{ key: 'sessions', value: bay.sessions.length, tone: 'busy' },
 				...cargoReadouts((ship.cargo ?? []).filter(({ project }) => project === bay.name)),
 			],
+			crew: sessions.map(session => ({ session, light: statusLight(session) })),
+			instruments: [bay.character?.folders?.length && madeOf(bay.character.folders)],
 			rows: [
 				bay.own && ['core', 'the ship runs on this project: the paude showing it runs from here'],
+				bay.character?.last && ['commits', commitWords(bay.character)],
 				[
 					'on',
 					bay.engines.length > 1

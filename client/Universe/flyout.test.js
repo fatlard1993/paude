@@ -1,6 +1,18 @@
 import { expect, test } from 'bun:test';
 
-import { checkPips, doing, flyoutOf, fuelGauges, shipReadouts, signalOf, statusLight, tankGauges } from './flyout';
+import {
+	checkPips,
+	doing,
+	flyoutOf,
+	fuelGauges,
+	machineLight,
+	madeOf,
+	screenOf,
+	shipReadouts,
+	signalOf,
+	statusLight,
+	tankGauges,
+} from './flyout';
 
 test("a session's card says how much of its context is used and how much is left, as Claude's status line counts it", () => {
 	const session = {
@@ -241,4 +253,49 @@ test("a project's card counts its sessions, files changed and commits to push ac
 		['to push', 1],
 	]);
 	expect(card.subtitle).toBe('written in JavaScript · 120 files');
+});
+
+test("a project's machine runs by its sessions: at work, asking, waiting, or nobody at it", () => {
+	expect(machineLight([{ status: 'ready' }, { status: 'working' }, { status: 'waiting' }])).toBe('working');
+	expect(machineLight([{ status: 'ready' }, { status: 'waiting' }])).toBe('needs');
+	expect(machineLight([{ status: 'stopped' }, { status: 'ready' }])).toBe('ready');
+	expect(machineLight([{ status: 'stopped' }])).toBe('idle');
+	expect(machineLight([])).toBe('idle');
+});
+
+test("what a project's made of: a segment per folder as wide as its share of the files, in its language's color", () => {
+	const made = madeOf([
+		{ name: 'client', files: 60, language: 'js' },
+		{ name: 'server', files: 20, language: 'js' },
+		{ name: 'docs', files: 10, language: 'docs' },
+		{ name: 'scripts', files: 5, language: 'shell' },
+		{ name: '', files: 5, language: 'data' },
+	]);
+
+	expect(made.stack.map(({ share }) => share)).toEqual([0.6, 0.2, 0.1, 0.05, 0.05]);
+	expect(made.stack[0].color).toBe(made.stack[1].color);
+	expect(made.stack[0].color).not.toBe(made.stack[2].color);
+	expect(made.stack[4].label).toBe('the rest: 5 files, data');
+	expect(made.words).toBe('client, server, docs and 1 more');
+});
+
+test("a terminal's card shows the prompt it answered, the end of its reply without markdown's marks, and what it's at", () => {
+	const reply = {
+		prompt: 'Add a --metric flag',
+		at: 1,
+		text: '## Done\n\nOne\n\n- **two**\n- `three`\nfour\nfive\nsix',
+		cut: false,
+	};
+	const shown = screenOf({ status: 'working', tool: null, reply });
+
+	expect(shown.lines).toEqual(['- two', '- three', 'four', 'five', 'six']);
+	expect(shown.earlier).toBe(true);
+	expect(shown.prompt).toBe('Add a --metric flag');
+	expect(shown.now).toBe('thinking');
+	expect(screenOf({ status: 'ready', reply: { ...reply, text: 'Short' } })).toMatchObject({
+		lines: ['Short'],
+		earlier: false,
+		now: null,
+	});
+	expect(screenOf({ status: 'ready', reply: null })).toBe(null);
 });

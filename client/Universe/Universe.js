@@ -68,7 +68,7 @@ import {
 } from './shipDock';
 import refusal from './reason';
 import { airlockCard } from './airlockCard';
-import { gauges, paintedParts, plate } from './cardParts';
+import { paintedParts, plate, readings } from './cardParts';
 import { logCard, manifestCard, promptCard, replyCard } from './replyCard';
 import { arrivalOf } from './sidePanel';
 import Ship, { BEAM_SECONDS, BRIDGE, LOUNGE, ZOOMS, remoteOfBay, sessionKey, triage, GROUP_SEPARATOR } from './scene';
@@ -1006,7 +1006,7 @@ export default class Universe extends View {
 		tone(this.tip, heading, hue, titleHue);
 		this.tip.replaceChildren(
 			plate({ ...card, title: heading, icon: iconOf(target.bay) }),
-			...gauges(card),
+			...readings(card),
 			table,
 			...(hint ? [element('div', 'about', hint)] : []),
 		);
@@ -2620,7 +2620,7 @@ export default class Universe extends View {
 		// Only what's between the title and the verbs scrolls, so closing and acting stay in reach however long it runs
 		const scroll = element('div', 'scroll');
 
-		scroll.append(...gauges(card), table, ...(items.length ? [list] : []));
+		scroll.append(...readings(card), table, ...(items.length ? [list] : []));
 		this.focus.replaceChildren(
 			plate({ ...card, title: heading, icon: iconOf(focus.bay) }),
 			scroll,

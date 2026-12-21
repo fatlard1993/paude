@@ -54,7 +54,8 @@ The bridge's card leads with the ship's numbers: at work, needing you, commits t
 
 The rest of the ship's cards carry instruments of their own:
 
-- A deck's card counts its sessions, its files changed and its commits to push, with what it's written in, its size and its age under its name.
+- A deck's card counts its sessions, its files changed and its commits to push, with what it's written in, its size and its age under its name. A light shows how its machine runs: pulsing at work, blinking when something there needs you, dark when nobody's at it. Its crew stands in a row, a grey for each of its sessions with its own light. A bar of what it's made of has a segment for each top-level folder, as wide as its share of the files, in the same language colors as the bands across its machine's modules. Last comes its commits today and this week, and when the last one came.
+- A terminal's card is a small green screen: the prompt it last answered, the end of its reply, when that came, and a cursor on what it's doing now.
 - The hold's cargo counts what's changed and what's to push.
 - A pull request's pod has a pip for each check: red failing, amber running, teal passing.
 - A shared system's card draws its uses minute by minute over the last ten, amber when some failed.

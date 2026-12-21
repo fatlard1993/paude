@@ -57,7 +57,7 @@ const modulesOf = (folders, w, fallback) => {
 
 // Each language's color, on the band across the top of a module in it, so what a project is written in reads at a
 // glance
-const LANGUAGE_COLORS = {
+export const LANGUAGE_COLORS = {
 	js: '#e8c94a',
 	python: '#4a8fe8',
 	rust: '#e0703a',
