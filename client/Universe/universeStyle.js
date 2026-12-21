@@ -40,7 +40,8 @@ export const Stage = styled(
 			z-index: 3;
 			max-width: min(320px, calc(100% - 32px));
 			padding: ${space.sm} ${space.md};
-			background: ${colors.alpha(colors.black, 0.9)};
+			/* Near enough opaque that a card under it doesn't read through */
+			background: ${colors.alpha(colors.black, 0.97)};
 			--aug-tl1: 6px;
 			--aug-br1: 6px;
 			--aug-border-all: 2px;
