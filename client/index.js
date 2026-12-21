@@ -8,6 +8,7 @@ import { recall, remember } from './storage';
 import { registerNotificationWorker } from './notify';
 import Project from './Project';
 import Signals from './Signals';
+import Watches from './Watches';
 import { keepDraft } from './PromptHome';
 import TerminalView from './Terminal/TerminalView';
 import TryView from './TryView';
@@ -145,6 +146,7 @@ const content = () => {
 			'/': Home,
 			'/projects/:project': Project,
 			'/signals': Signals,
+			'/watches': Watches,
 			'/sessions/:id': TerminalView,
 			'/arcade/:id': Arcade,
 			'/universe': Universe,

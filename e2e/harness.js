@@ -27,14 +27,51 @@ const freePort = () => {
 	return port;
 };
 
+// What GitHub answers a search that finds one pull request, its one check ended so
+const foundOne = (number, title, author, state) =>
+	JSON.stringify({
+		data: {
+			viewer: { login: 'tester' },
+			search: {
+				issueCount: 1,
+				nodes: [
+					{
+						number,
+						title,
+						url: `https://github.com/me/app/pull/${number}`,
+						isDraft: false,
+						headRefName: 'work',
+						headRefOid: 'aaa',
+						mergeable: 'MERGEABLE',
+						reviewDecision: null,
+						repository: { nameWithOwner: 'me/app' },
+						author: { __typename: 'User', login: author },
+						commits: {
+							nodes: [
+								{
+									commit: { statusCheckRollup: { state, contexts: { nodes: [{ name: 'test', conclusion: state }] } } },
+								},
+							],
+						},
+						reviewThreads: { nodes: [] },
+						latestReviews: { nodes: [] },
+						comments: { nodes: [] },
+					},
+				],
+			},
+		},
+	});
+
 // A throwaway paude: its own data, settings and a git project ("demo") with a file the fake names. `claude` is the
 // real one when given; the fake otherwise, `fake` choosing how it behaves.
 // `noPullRequest`: a gh that finds no pull request for any branch, so the Review tab offers to open one
+// `pullRequests`: a gh whose searches find one of the person's, its check failing, and one waiting on their review
 // `noGh`: no gh at all, so a pull request comes from GitHub's own ref for it on origin
 export const startServer = async ({
 	claude = FAKE_CLAUDE,
 	fake = 'turns',
 	noPullRequest = false,
+	pullRequests = false,
 	noGh = false,
 } = {}) => {
 	const dir = await mkdtemp(path.join(os.tmpdir(), 'paude-e2e-'));
@@ -59,11 +96,13 @@ export const startServer = async ({
 		env.PATH = env.PATH.split(':')
 			.filter(folder => !Bun.spawnSync(['test', '-e', path.join(folder, 'gh')]).success)
 			.join(':');
-	if (noPullRequest) {
+	if (noPullRequest || pullRequests) {
+		const answer = pullRequests
+			? `case "$*" in *author:@me*) echo '${foundOne(7, 'Lock per user', 'tester', 'FAILURE')}';; *) echo '${foundOne(9, 'Read the config once', 'ana', 'SUCCESS')}';; esac`
+			: 'echo "no pull requests found for branch" >&2\nexit 1';
+
 		await mkdir(path.join(dir, 'bin'));
-		await writeFile(path.join(dir, 'bin', 'gh'), '#!/bin/sh\necho "no pull requests found for branch" >&2\nexit 1\n', {
-			mode: 0o755,
-		});
+		await writeFile(path.join(dir, 'bin', 'gh'), `#!/bin/sh\n${answer}\n`, { mode: 0o755 });
 		env.PATH = `${path.join(dir, 'bin')}:${env.PATH}`;
 	}
 	const server = Bun.spawn(
@@ -135,8 +174,36 @@ export const startServer = async ({
 			`${lines.map(line => JSON.stringify({ sessionId, cwd: project, ...line })).join('\n')}\n`,
 		);
 
+	// This server's own `paude` command: { code, out, err }
+	const paude = async (...args) => {
+		const child = Bun.spawn(['bun', path.join(ROOT, 'bin', 'paude.js'), ...args], {
+			env: {
+				...env,
+				XDG_CONFIG_HOME: path.join(dir, 'config'),
+				PAUDE_LOCAL_URL: url,
+				PAUDE_DATA: path.join(dir, 'data'),
+			},
+			stdin: 'ignore',
+			stdout: 'pipe',
+			stderr: 'pipe',
+		});
+		const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+
+		return { code: await child.exited, out, err };
+	};
+
+	// A watch of its own, as its folder's files: { [file]: text }
+	const defineWatch = (name, files) =>
+		Promise.all(
+			Object.entries(files).map(([file, text]) =>
+				Bun.write(path.join(dir, 'config', 'paude', 'watches', name, file), text),
+			),
+		);
+
 	return {
 		url,
+		paude,
+		defineWatch,
 		hook,
 		startAddress,
 		writeTranscript,

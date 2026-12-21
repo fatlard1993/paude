@@ -65,6 +65,7 @@ import {
 	projectFilesPane,
 	projectPanes,
 	projectsPane,
+	watchesPane,
 	sessionsPane,
 } from './shipDock';
 import refusal from './reason';
@@ -74,7 +75,6 @@ import { logCard, manifestCard, promptCard, replyCard } from './replyCard';
 import { arrivalOf } from './sidePanel';
 import Ship, { BEAM_SECONDS, BRIDGE, LOUNGE, ZOOMS, remoteOfBay, sessionKey, triage, GROUP_SEPARATOR } from './scene';
 import { DRAWER_BESIDE, DRAWER_OPENS, FOCUS_WIDTH, Stage } from './universeStyle';
-import { watchSession } from '../watchSession';
 
 // Panels framed as void-driller frames them, corners cut by augmented-ui
 const FRAME = { large: 'tl-clip tr-2-clip-x br-clip bl-2-clip-y border', small: 'tl-clip br-clip border' };
@@ -1563,9 +1563,9 @@ export default class Universe extends View {
 					run: () => (window.location.hash = '#/signals'),
 				},
 				{
-					label: 'Pull request watch',
+					label: 'Watches',
 					hotkey: 'w',
-					run: () => this.openWatch(),
+					run: () => this.openShipDock('watches'),
 				},
 			),
 			{ label: 'Look closer', hotkey: 'z', run: () => this.aboard.look(BRIDGE) },
@@ -1638,7 +1638,7 @@ export default class Universe extends View {
 		const withLocal = !only || only === localName();
 
 		this.openListDock(`ship:${only ?? 'all'}`, {
-			title: only ? `Sessions on ${only}` : 'Sessions and projects',
+			title: only ? `Sessions on ${only}` : 'Sessions, projects and watches',
 			about: only ? 'newest first' : 'on every paude you use: find, wake or start one',
 			entries: [
 				sessionsPane({
@@ -1662,6 +1662,7 @@ export default class Universe extends View {
 									...(only ? [] : (this.remotes ?? []).filter(({ error }) => !error)),
 								],
 							}),
+							watchesPane({ openSession: id => this.openWatchSession(id) }),
 							enginesPane({
 								remotes: this.remotes,
 								localName: localName(),
@@ -1876,14 +1877,12 @@ export default class Universe extends View {
 		this.aboard.lookAt(worker.seat);
 	}
 
-	// The pull request watch's session docked on its Watch panel, started first if the watch has none; one not aboard
-	// yet opens on its own page
-	async openWatch() {
-		const id = await watchSession();
-		const worker = id && this.aboard.workers.get(sessionKey(LOCAL, id));
+	// A watch's session: docked while it runs; one not running, or not aboard yet, on its own page
+	openWatchSession(id) {
+		const worker = this.aboard.workers.get(sessionKey(LOCAL, id));
 
-		if (worker) this.openDock(worker, 'watch');
-		else if (id) window.location.hash = `#/sessions/${id}`;
+		if (worker && live(worker.session)) this.openDock(worker, 'terminal');
+		else window.location.hash = `#/sessions/${id}`;
 	}
 
 	// A session's panels docked at the side, opened on `key`; the same session's dock switches to it

@@ -40,7 +40,6 @@ import {
 	startSessionIn,
 } from './PromptHome';
 import makersCard from './Arcade/makersCard';
-import { watchSession } from './watchSession';
 
 // The project list's last row: pressed, it opens into the folder's path
 const AddFolder = styled(
@@ -130,13 +129,9 @@ export default class Home extends View {
 			onPress: () => (window.location.hash = '#/signals'),
 		});
 		ghostButton(bar, {
-			icon: 'code-pull-request',
-			title: "Watch: your pull requests and the reviews asked of you, in the watch's session",
-			onPress: async () => {
-				const id = await watchSession();
-
-				if (id) window.location.hash = `#/sessions/${id}`;
-			},
+			icon: 'binoculars',
+			title: 'Watches: your pull requests, and any you define, to turn on or off',
+			onPress: () => (window.location.hash = '#/watches'),
 		});
 		ghostButton(bar, { icon: 'right-from-bracket', title: 'Log out', onPress: () => this.logout() });
 

@@ -4326,3 +4326,141 @@ test(
 	},
 	TIMEOUT_MS,
 );
+
+// A watch of one's own beside the pull request watch, its value not set yet, and pull requests that need looking at
+const watchServer = async () => {
+	const server = await startServer({ pullRequests: true });
+
+	await server.defineWatch('oncall', {
+		'watch.json': JSON.stringify({ title: 'On call', checks: { sweep: { cron: '0 0 1 1 *', prompt: 'sweep.md' } } }),
+		'sweep.md': 'Look at {{CHANNEL}}',
+	});
+
+	return server;
+};
+
+test(
+	"home's watches button lists every watch and turns none on; each is turned on, set and turned off there, or with `paude watch off`",
+	async () => {
+		const server = await watchServer();
+		const { browser, page } = await openBrowser('dom');
+		const press = async (selector, text) => {
+			const where = await centerOf(page, selector, text);
+
+			await page.mouse.click(where.x, where.y);
+		};
+		const pulls = async () => (await server.api('/api/watch')).json();
+		const oncall = async () => (await (await server.api('/api/watches')).json())[0];
+		const row = (nth, text) =>
+			eventually(async () =>
+				expect(await page.$eval(`.watch:nth-of-type(${nth})`, node => node.innerText)).toContain(text),
+			);
+
+		try {
+			await page.goto(await server.loginLink(''));
+			await press('button[title^="Watches"]');
+			await row(1, 'Off. Turned on, it reads GitHub every 5 minutes and starts a Claude session.');
+			await row(2, 'Off. Turned on, it runs sweep on schedule and starts a Claude session.');
+			await row(2, 'Needs a value for CHANNEL.');
+			await wait(1000);
+			expect(await pulls()).toMatchObject({ on: false, session: null, readAt: null });
+			expect(await oncall()).toMatchObject({ on: false, session: null });
+
+			await press('.watch:nth-of-type(1) .opener');
+			await press('input[aria-label="GitHub login to ignore"]');
+			await page.keyboard.type('@build-bot, deploys');
+			await press('.watch button', 'Ignore');
+			await eventually(async () => expect((await pulls()).ignore).toEqual(['build-bot', 'deploys']));
+			await press('button[title="Stop ignoring build-bot"]');
+			await eventually(async () => expect((await pulls()).ignore).toEqual(['deploys']));
+
+			await press('.watch:nth-of-type(2) .opener');
+			await press('input[aria-label="CHANNEL"]');
+			await page.keyboard.type('#alerts');
+			await press('.watch button', 'Set');
+			await eventually(async () => expect((await oncall()).vars.CHANNEL).toBe('#alerts'));
+
+			await press('.watch:nth-of-type(2) .turn');
+			await row(2, '1 check · 0 open');
+			expect((await pulls()).on).toBe(false);
+			await press('.watch:nth-of-type(1) .turn');
+			await row(1, '1 yours · 1 needs you · 1 to review');
+			await row(1, 'app#7 Lock per user');
+			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/list.png` });
+
+			const { session } = await pulls();
+
+			await press('.watch:nth-of-type(1) .turn');
+			await row(1, 'Off.');
+			expect(await pulls()).toMatchObject({ on: false, session, ignore: ['deploys'] });
+
+			await press('.watch:nth-of-type(1) .turn');
+			await row(1, '1 yours');
+
+			const off = await server.paude('watch', 'off');
+
+			expect({ code: off.code, out: off.out }).toEqual({ code: 0, out: expect.stringContaining('Not watching.') });
+			expect((await pulls()).on).toBe(false);
+			expect((await oncall()).on).toBe(true);
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS * 2,
+);
+
+test(
+	"the universe has the watches at its side, to turn on and off without leaving the ship; a watch's session shows its own",
+	async () => {
+		const server = await watchServer();
+		const { browser, page } = await openBrowser('dom');
+		const press = async (selector, text) => {
+			const where = await centerOf(page, selector, text);
+
+			await page.mouse.click(where.x, where.y);
+		};
+		const pulls = async () => (await server.api('/api/watch')).json();
+		const shows = (selector, text) =>
+			eventually(async () => expect(await page.$eval(selector, node => node.innerText)).toContain(text));
+
+		try {
+			await page.goto(await server.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/universe'));
+			// The bridge's hotkeys come with its panel, once the ship has come in
+			await eventually(async () => {
+				await page.keyboard.press('w');
+				await wait(500);
+				expect(await page.$('.dock')).not.toBeNull();
+			}, 30_000);
+			await shows('.dock', 'On call');
+			await shows('.dock', 'Off. Turned on, it reads GitHub');
+			expect(await pulls()).toMatchObject({ on: false, session: null });
+
+			await press('.dock .watch:nth-of-type(1) .turn');
+			await shows('.dock', '1 yours · 1 needs you · 1 to review');
+			await press('.dock .watch:nth-of-type(1) .opener');
+			await shows('.dock', 'checks failing: test');
+			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/dock.png` });
+			expect(page.url()).toEndWith('#/universe');
+
+			const { session } = await pulls();
+
+			await press('.dock button[title="Open its session"]');
+			await eventually(async () => {
+				const docked = await page.$$eval('.dock .docked.terminal', panels => panels.length);
+
+				expect(docked || page.url().endsWith(`#/sessions/${session}`)).toBeTruthy();
+			});
+			await page.evaluate(id => (window.location.hash = `#/sessions/${id}`), session);
+			await press('button[title="Turn the watch off"]');
+			await eventually(async () => expect((await pulls()).on).toBe(false));
+			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/panel.png` });
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS * 2,
+);

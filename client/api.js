@@ -130,6 +130,9 @@ export const getWatch = async () => await GET('/api/watch', { invalidateAfter: 0
 
 export const setWatch = async on => await POST('/api/watch', { body: { on } });
 
+// The logins whose words aren't feedback, the whole list
+export const setWatchIgnored = async ignore => await POST('/api/watch', { body: { ignore } });
+
 export const getWatches = async () => await GET('/api/watches', { invalidateAfter: 0 });
 
 export const setDefinedWatch = async (name, body) => await POST(`/api/watches/${encodeURIComponent(name)}`, { body });

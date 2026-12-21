@@ -31,6 +31,7 @@ import { matchesFilter } from '../../shared/sessionSearch';
 import ArtifactsPanel from '../Terminal/ArtifactsPanel';
 import FilesPanel from '../Terminal/FilesPanel';
 import LinksPanel from '../Terminal/LinksPanel';
+import WatchList from '../WatchList';
 import { PANELS } from '../Terminal/panels';
 import { copyWithNotice } from '../Terminal/copySelection';
 import { heading } from './replyCard';
@@ -252,6 +253,13 @@ export const projectsPane = ({ remotes = [], onStart, onOpenThere, onWatched }) 
 
 		return { elem, refresh };
 	},
+});
+
+// Every watch on this paude to turn on or off, and what each found
+export const watchesPane = ({ openSession }) => ({
+	key: 'watches',
+	label: 'Watches',
+	make: appendTo => new WatchList({ appendTo, addClass: ['pane', 'scrolling'], openSession }),
 });
 
 // The other paudes this one is logged into, how each is doing, and a form to log into another. `onConnected` once one
