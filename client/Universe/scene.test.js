@@ -4404,3 +4404,30 @@ test("a cabinet whose game has no icon of its own wears its project's, and anoth
 		`/api/remotes/at/${encodeURIComponent('https://vps')}/api/projects/field-guide/icon`,
 	);
 });
+
+test('a pod is pointed at anywhere on it, up to its lamp, not only near its foot, rather than the hold behind it', () => {
+	const surface = new Proxy(function () {}, { get: () => surface, set: () => true, apply: () => surface });
+	const had = globalThis.document;
+
+	globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => surface }) };
+
+	try {
+		const made = shipWith([
+			{
+				...answer('here', [session({ checkout: '/work/paude' })], { projects: ['paude'] }),
+				checkouts: [{ root: '/work/paude', changed: 2, unpushed: 1 }],
+			},
+		]);
+
+		run(made, 10);
+		made.draw(surface, 1);
+
+		const pod = made.hits.find(({ kind }) => kind === 'cargo');
+		const middle = (pod.area.left + pod.area.right) / 2;
+
+		expect(made.hit(middle, pod.area.top + 1).kind).toBe('cargo');
+		expect(made.hit(pod.area.left + 1, pod.area.bottom - 1).kind).toBe('cargo');
+	} finally {
+		globalThis.document = had;
+	}
+});

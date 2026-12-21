@@ -7464,9 +7464,15 @@ export default class Ship {
 							size: 1,
 							gap: -6,
 						});
+					// The whole pod, light to deck
+					const [corner, across] = [
+						this.toScreen({ x: at.x - 6, y: at.y - 12 }),
+						this.toScreen({ x: at.x + 7, y: at.y + 1 }),
+					];
+
 					this.hits.push({
 						...this.toScreen({ x: at.x, y: at.y - 5 }),
-						r: 6 * this.camera.zoom,
+						area: { left: corner.x, top: corner.y, right: across.x, bottom: across.y },
 						kind: 'delivery',
 						checkout,
 					});
@@ -7799,9 +7805,15 @@ export default class Ship {
 									width: 2.4 * UNIT.x,
 								});
 						}
+						// The whole pod, lamp to cradle, so no gap inside it falls through to the hold
+						const [corner, across] = [
+							this.toScreen({ x: at.x - 12, y: at.y - 24 }),
+							this.toScreen({ x: at.x + 19, y: at.y }),
+						];
+
 						this.hits.push({
-							...this.toScreen({ x: at.x + 4, y: at.y - 4 }),
-							r: 10 * this.camera.zoom,
+							...this.toScreen({ x: at.x + 4, y: at.y - 12 }),
+							area: { left: corner.x, top: corner.y, right: across.x, bottom: across.y },
 							kind: 'cargo',
 							bay,
 							checkout,
