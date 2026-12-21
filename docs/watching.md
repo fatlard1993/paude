@@ -237,7 +237,7 @@ A short-lived session is ended and deleted (transcript, chat and comments, and i
 
 ## The list of watches
 
-A watch looks at something for you on a schedule and brings what it finds to a session of its own. paude has one built in, [your pull requests](#watching-your-pull-requests), and lists [the ones you define](#watches-of-your-own) beside it.
+A watch looks at something for you on a schedule and brings what it finds to a session of its own. paude has two built in, one on [your pull requests](#watching-your-pull-requests) and one on [the reviews asked of you](#watching-for-reviews-asked-of-you), and lists [the ones you define](#watches-of-your-own) beside them. Each has a switch and a session of its own.
 
 The binoculars on the home page's bar open the list. In the universe it's the **Watches** tab at the ship's side, from the bridge's menu or **w**. Opening it turns nothing on.
 
@@ -245,7 +245,7 @@ Each watch's row says whether it's on, what it holds (or, off, what turning it o
 
 ## Watching your pull requests
 
-`paude watch on` watches the open pull requests you wrote and the ones waiting on your review, in a session of the machine's own (in your home folder, as a tidy-up of every project is). It's watched by you, so what it says reaches you as any watched session's news does.
+`paude watch on` watches the open pull requests you wrote, in a session of the machine's own (in your home folder, as a tidy-up of every project is). It's watched by you, so what it says reaches you as any watched session's news does.
 
 ### Turning it on and off
 
@@ -255,7 +255,7 @@ Turn it on from the [list of watches](#the-list-of-watches), with the power butt
 
 paude reads GitHub itself every five minutes with `gh`, and compares each read with the last, so a read that finds nothing new costs no Claude at all.
 
-The first read is only where changes count from, so pull requests already sitting with unresolved threads or failing checks are listed once in the session's opening brief, not announced.
+The first read is only where changes count from, so ones already sitting with unresolved threads or failing checks are listed once in the session's opening brief, not announced.
 
 GitHub can say whether a pull request conflicts only once it has worked it out again; until then the last answer stands.
 
@@ -269,8 +269,7 @@ When paude can't read GitHub (gh not logged in, say), it says so in the session'
 | a conflict cleared | a conflict |
 | an approval | changes requested |
 | ready to merge (approved, checks passing, no conflicts) | anything new a person other than you said on it |
-| merged or closed | a review asked of you |
-| new commits on one waiting for your review |  |
+| merged or closed |  |
 
 Under each, paude says where work on it would go: the session already on its branch, in a project whose origin is its repository (one running first, then the latest), or failing that the project that is its repository.
 
@@ -285,7 +284,6 @@ Claude:
 - reads the failed check's log and says whether it looks like a flake
 - sizes the conflict
 - says what a reviewer asks and drafts a reply
-- says what a review asked of you is and where to look first
 
 It does nothing on GitHub or in any checkout: merging, pushing, commenting, re-running and changing code wait for you.
 
@@ -305,7 +303,7 @@ A permission prompt it would raise is turned back at once, since nobody sits at 
 Work that needs code it hands on by proposing it with:
 
 - `paude ask`: the fix, with what it found, to the session on the branch
-- `paude start --worktree ... --from <pull request>`: a new session in a worktree on the pull request, for a fix no session works on or to review one asked of you
+- `paude start --worktree ... --from <pull request>`: a new session in a worktree on the pull request, for a fix no session works on
 
 As from any session, paude asks you in the watch's session before anything is sent or started, so your yes or no there is the decision. The session waits on you meanwhile, holding what paude has for it until you answer.
 
@@ -315,9 +313,8 @@ Only sessions and projects on this machine's paude are known to it.
 
 Most of that never reaches the session, so the watch's session has a panel of its own beside it, **Watch** (the binoculars), open when the session is. It shows what the watch's row in the list opens to:
 
-- the pull requests of yours that need you: checks failing, a conflict, changes requested
-- the ones waiting on your review
-- the rest of yours
+- the pull requests that need you: checks failing, a conflict, changes requested
+- the rest that are open
 - the latest changes, saying which still wait for the session to be idle
 - the ignored logins
 
@@ -331,13 +328,22 @@ Its power button turns the watch on and off, and it reads itself again every hal
 - `paude watch ignore <login>...` names the logins that aren't feedback: the whole list, in place of the one before. With no login it empties the list.
 - Turning it on again starts the same session again while it still starts, under the watch's rules as they are now.
 
+## Watching for reviews asked of you
+
+The **Reviews** watch reads the open pull requests waiting on your review. Turn it on from the [list of watches](#the-list-of-watches), with its panel's power button, or with `paude watch reviews on`; `paude watch reviews off` stops it, and `paude watch reviews` says how it stands.
+
+It works as the pull request watch does: the same reads every five minutes, the same [limits on its session](#what-it-isnt-allowed-to-do), and what's already waiting listed once in its opening brief.
+
+- A review newly asked of you is typed into its session, with the project here that is its repository. Claude says what it is, how big, and where to look first, and may propose a session in a worktree on it (`paude start --worktree ... --from <pull request>`), which paude asks you about first.
+- New commits on one that waits are said by paude in the session's chat.
+
 ## Watches of your own
 
 A watch of your own runs checks you write, each on a schedule of its own, and brings what they find to a session of the machine's own, as the pull request watch does. An on-call week is the kind of thing it's for: sweeps of the alert channels every half hour, a quieter watch for pages overnight, a check on ship days, a brief each morning.
 
 ### Defining one
 
-Each watch is a folder in `~/.config/paude/watches/`, named in lower case letters, digits and dashes. Its `watch.json` names the rest:
+Each watch is a folder in `~/.config/paude/watches/`, named in lower case letters, digits and dashes, and not `pull-requests` or `reviews`, which are paude's own. Its `watch.json` names the rest:
 
 ```json
 {
@@ -384,7 +390,7 @@ A run that fails (Claude Code failing, an answer paude can't read, or a check th
 
 ### From the command line
 
-- `paude watch list` shows every watch defined, with its checks' last runs and what each left open.
+- `paude watch list` shows every watch, those built in too, with each check's last run and what it left open.
 - `paude watch <name>` shows one, and `--json` gives it for a script or a Claude.
 - `paude watch <name> on` starts its session on the watch's brief and runs its checks on their schedules. `off` stops the checks and leaves the session.
 - `paude watch <name> set NAME value` sets a value.

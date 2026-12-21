@@ -125,17 +125,11 @@ export const createSession = async (project, text, checkout, mode, model, arcade
 // Every project on this machine gone over at once: { id }
 export const tidyMachine = async () => await POST('/api/tidy', { invalidates: [['sessions']] });
 
-// The owner's pull request watch: what it reads, what changed lately and who answered, and turning it on or off
-export const getWatch = async () => await GET('/api/watch', { invalidateAfter: 0 });
-
-export const setWatch = async on => await POST('/api/watch', { body: { on } });
-
-// The logins whose words aren't feedback, the whole list
-export const setWatchIgnored = async ignore => await POST('/api/watch', { body: { ignore } });
-
+// Every watch, those built in first: whether each is on, what it found and its settings
 export const getWatches = async () => await GET('/api/watches', { invalidateAfter: 0 });
 
-export const setDefinedWatch = async (name, body) => await POST(`/api/watches/${encodeURIComponent(name)}`, { body });
+// { on }, { set: { key, value } } or, for the pull request watch, { ignore }: the whole list of logins
+export const setWatch = async (name, body) => await POST(`/api/watches/${encodeURIComponent(name)}`, { body });
 
 // What deleted sessions' signals say, read together, with what tidy-ups and the sweep did
 export const getSignals = async () => await GET('/api/signals', { invalidateAfter: 0 });

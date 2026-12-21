@@ -4327,7 +4327,7 @@ test(
 	TIMEOUT_MS,
 );
 
-// A watch of one's own beside the pull request watch, its value not set yet, and pull requests that need looking at
+// A watch of one's own beside the built-in ones, its value not set yet, and pull requests that need looking at
 const watchServer = async () => {
 	const server = await startServer({ pullRequests: true });
 
@@ -4350,7 +4350,7 @@ test(
 			await page.mouse.click(where.x, where.y);
 		};
 		const pulls = async () => (await server.api('/api/watch')).json();
-		const oncall = async () => (await (await server.api('/api/watches')).json())[0];
+		const oncall = async () => (await (await server.api('/api/watches')).json()).at(-1);
 		const row = (nth, text) =>
 			eventually(async () =>
 				expect(await page.$eval(`.watch:nth-of-type(${nth})`, node => node.innerText)).toContain(text),
@@ -4359,9 +4359,13 @@ test(
 		try {
 			await page.goto(await server.loginLink(''));
 			await press('button[title^="Watches"]');
-			await row(1, 'Off. Turned on, it reads GitHub every 5 minutes and starts a Claude session.');
-			await row(2, 'Off. Turned on, it runs sweep on schedule and starts a Claude session.');
-			await row(2, 'Needs a value for CHANNEL.');
+			await row(
+				1,
+				'Off. Turned on, it reads GitHub every 5 minutes for your pull requests and starts a Claude session.',
+			);
+			await row(2, 'for reviews asked of you and starts a Claude session.');
+			await row(3, 'Off. Turned on, it runs sweep on schedule and starts a Claude session.');
+			await row(3, 'Needs a value for CHANNEL.');
 			await wait(1000);
 			expect(await pulls()).toMatchObject({ on: false, session: null, readAt: null });
 			expect(await oncall()).toMatchObject({ on: false, session: null });
@@ -4374,18 +4378,23 @@ test(
 			await press('button[title="Stop ignoring build-bot"]');
 			await eventually(async () => expect((await pulls()).ignore).toEqual(['deploys']));
 
-			await press('.watch:nth-of-type(2) .opener');
+			await press('.watch:nth-of-type(3) .opener');
 			await press('input[aria-label="CHANNEL"]');
 			await page.keyboard.type('#alerts');
 			await press('.watch button', 'Set');
 			await eventually(async () => expect((await oncall()).vars.CHANNEL).toBe('#alerts'));
 
-			await press('.watch:nth-of-type(2) .turn');
-			await row(2, '1 check · 0 open');
+			await press('.watch:nth-of-type(3) .turn');
+			await row(3, '1 check · 0 open');
 			expect((await pulls()).on).toBe(false);
 			await press('.watch:nth-of-type(1) .turn');
-			await row(1, '1 yours · 1 needs you · 1 to review');
+			await row(1, '1 open · 1 needs you');
 			await row(1, 'app#7 Lock per user');
+			expect(await page.$eval('.watch:nth-of-type(1)', node => node.innerText)).not.toContain('app#9');
+			await press('.watch:nth-of-type(2) .turn');
+			await row(2, '1 waiting on you');
+			await press('.watch:nth-of-type(2) .opener');
+			await row(2, 'app#9 Read the config once');
 			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/list.png` });
 
 			const { session } = await pulls();
@@ -4395,13 +4404,23 @@ test(
 			expect(await pulls()).toMatchObject({ on: false, session, ignore: ['deploys'] });
 
 			await press('.watch:nth-of-type(1) .turn');
-			await row(1, '1 yours');
+			await row(1, '1 open');
 
 			const off = await server.paude('watch', 'off');
 
-			expect({ code: off.code, out: off.out }).toEqual({ code: 0, out: expect.stringContaining('Not watching.') });
+			expect({ code: off.code, out: off.out }).toEqual({
+				code: 0,
+				out: expect.stringContaining('Pull requests watch is off'),
+			});
 			expect((await pulls()).on).toBe(false);
 			expect((await oncall()).on).toBe(true);
+
+			const reviews = await server.paude('watch', 'reviews', 'off');
+
+			expect({ code: reviews.code, out: reviews.out }).toEqual({
+				code: 0,
+				out: expect.stringContaining('Reviews watch is off'),
+			});
 		} finally {
 			await browser.close();
 			await server.stop();
@@ -4439,7 +4458,7 @@ test(
 			expect(await pulls()).toMatchObject({ on: false, session: null });
 
 			await press('.dock .watch:nth-of-type(1) .turn');
-			await shows('.dock', '1 yours · 1 needs you · 1 to review');
+			await shows('.dock', '1 open · 1 needs you');
 			await press('.dock .watch:nth-of-type(1) .opener');
 			await shows('.dock', 'checks failing: test');
 			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/dock.png` });

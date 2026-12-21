@@ -130,7 +130,7 @@ export default class Home extends View {
 		});
 		ghostButton(bar, {
 			icon: 'binoculars',
-			title: 'Watches: your pull requests, and any you define, to turn on or off',
+			title: 'Watches: your pull requests, reviews asked of you, and any you define, to turn on or off',
 			onPress: () => (window.location.hash = '#/watches'),
 		});
 		ghostButton(bar, { icon: 'right-from-bracket', title: 'Log out', onPress: () => this.logout() });

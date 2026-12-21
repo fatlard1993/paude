@@ -1,19 +1,25 @@
 import { ensureLocalServer } from './servers';
 
-// `paude watch`: the owner's pull request watch on this machine's paude, and the watches defined beside it, as text or, with --json, as each stands for a
-// script or a Claude to read
+// `paude watch`: the watches on this machine's paude, those built in (your pull requests, the reviews asked of you) and
+// those defined beside them, as text or, with --json, as each stands for a script or a Claude to read
 
 const ago = at => (at ? `${Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60_000))}m ago` : 'never');
 
+const PULL_REQUESTS = 'pull-requests';
+const turnOn = ({ name }) => `\`paude watch ${name === PULL_REQUESTS ? 'on' : `${name} on`}\``;
+const watched = ({ name, items }) =>
+	name === PULL_REQUESTS ? `${items.length} of your pull requests` : `${items.length} waiting on your review`;
+
+// A built-in watch
 export const formatWatch = state =>
 	[
 		state.on
-			? `Watching ${state.mine} of your pull requests and ${state.asked} waiting on your review, in session ${state.session}; last read ${ago(state.readAt)}.`
-			: `Not watching.${state.session ? ` Its session was ${state.session}.` : ''} \`paude watch on\` starts it.`,
+			? `The ${state.title} watch is on: ${watched(state)}, in session ${state.session}; last read ${ago(state.readAt)}.`
+			: `The ${state.title} watch is off.${state.session ? ` Its session was ${state.session}.` : ''} ${turnOn(state)} starts it.`,
 		state.replaced
 			? `Its earlier session, ${state.replaced.session}, wouldn't start again (${state.replaced.why}), so this is a new one.`
 			: null,
-		state.sessionGone ? `Its session, ${state.session}, was deleted: \`paude watch on\` starts a new one.` : null,
+		state.sessionGone ? `Its session, ${state.session}, was deleted: ${turnOn(state)} starts a new one.` : null,
 		state.waiting ? `${state.waiting} changes wait for the session to be idle to look into them.` : null,
 		state.error ? `Trouble: ${state.error}` : null,
 		state.ignore.length ? `Not counted as feedback: ${state.ignore.join(', ')}.` : null,
@@ -52,6 +58,10 @@ export const formatDefined = state =>
 	]
 		.filter(Boolean)
 		.join('\n');
+
+const format = state => (state.builtIn ? formatWatch(state) : formatDefined(state));
+
+const READING = 'Reading GitHub before the watch starts: several seconds.';
 
 const call = async (server, path, body) => {
 	const response = await fetch(`${server.url}${path}`, {
@@ -113,9 +123,7 @@ const showDefined = async args => {
 
 		if (json) return console.log(JSON.stringify(states, null, 2));
 
-		return console.log(
-			states.length ? states.map(formatDefined).join('\n\n') : 'No watches are defined in ~/.config/paude/watches.',
-		);
+		return console.log(states.map(format).join('\n\n'));
 	}
 
 	const parsed = parseDefined(words);
@@ -124,12 +132,14 @@ const showDefined = async args => {
 	if (parsed.body?.run)
 		console.error(`Running ${parsed.body.run} now: a Claude of its own looks, which takes a minute or more.`);
 
+	if (parsed.body?.on && [PULL_REQUESTS, 'reviews'].includes(parsed.name)) console.error(READING);
+
 	const state = parsed.body
 		? await call(server, `/api/watches/${parsed.name}`, parsed.body)
 		: (await call(server, '/api/watches')).find(({ name }) => name === parsed.name);
 
-	if (!state) throw new Error(`No watch called ${parsed.name} is defined in ~/.config/paude/watches.`);
-	console.log(json ? JSON.stringify(state, null, 2) : formatDefined(state));
+	if (!state) throw new Error(`No watch is called ${parsed.name}: \`paude watch list\` shows them all.`);
+	console.log(json ? JSON.stringify(state, null, 2) : format(state));
 	if (state.checks?.[parsed.body?.run]?.run?.error) process.exitCode = 1;
 };
 
@@ -143,7 +153,7 @@ export const showWatch = async args => {
 
 	const server = await ensureLocalServer();
 
-	if (verb === 'on') console.error('Reading your pull requests from GitHub before the watch starts: several seconds.');
+	if (verb === 'on') console.error(READING);
 
 	const response = await fetch(`${server.url}/api/watch`, {
 		method: body ? 'POST' : 'GET',

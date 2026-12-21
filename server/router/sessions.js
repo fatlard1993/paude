@@ -97,7 +97,7 @@ import {
 import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
 import { GitError } from '../git';
-import { WATCH_SETUP, setIgnored, watchOff, watchOn, watchState } from '../watch';
+import { builtInNamed, builtInWatches, pullRequestWatch } from '../watch';
 import { watchOfSession } from '../watchSessions';
 import { definedOff, definedOn, definedState, listDefinitions, runCheck, setValue } from '../definedWatches';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
@@ -218,6 +218,18 @@ export const startWith = async (
 	await watchProjectIfNew(identity, project);
 
 	return id;
+};
+
+// A built-in watch turned on or off, or told whose words aren't feedback, and how it then stands
+const setBuiltIn = async (identity, watch, { on, ignore }) => {
+	if (Array.isArray(ignore)) await watch.setIgnored(ignore);
+	if (on === false) return watch.watchOff();
+	if (on === true)
+		return watch.watchOn(identity, {
+			start: brief => startWith(os.homedir(), brief, { identity, project: null, setup: watch.setup }),
+		});
+
+	return watch.watchState();
 };
 
 const creatingSession = (create, text, how) => {
@@ -1144,24 +1156,32 @@ const sessionsRoutes = async (request, server) => {
 	if (requestMatch('GET', '/api/watch', request)) {
 		if (!identity.owner) return new Response('Only the owner reads the pull request watch', { status: 403 });
 
-		return Response.json(await withSessionGone(watchState()));
+		return Response.json(await withSessionGone(pullRequestWatch.watchState()));
 	}
-	// The watches defined in ~/.config/paude/watches, each as it stands
+	// Every watch as it stands: those built in, then those defined in ~/.config/paude/watches
 	if (requestMatch('GET', '/api/watches', request)) {
 		if (!identity.owner) return new Response('Only the owner reads the watches', { status: 403 });
 
 		return Response.json(
-			await Promise.all((await listDefinitions()).map(async ({ name }) => withSessionGone(await definedState(name)))),
+			await Promise.all([
+				...builtInWatches.map(watch => withSessionGone(watch.watchState())),
+				...(await listDefinitions()).map(async ({ name }) => withSessionGone(await definedState(name))),
+			]),
 		);
 	}
 	match = requestMatch('POST', '/api/watches/:name', request);
 	if (match) {
 		if (!identity.owner) return new Response('Only the owner sets the watches', { status: 403 });
 
-		const { on, set, run } = await request.json();
+		const { on, set, run, ignore } = await request.json();
 		const { name } = match;
+		const own = builtInNamed(name);
+
+		if (own && (set || run))
+			return new Response(`The ${name} watch is built in: it has no values to set or checks to run`, { status: 400 });
 
 		try {
+			if (own) return Response.json(await setBuiltIn(identity, own, { on, ignore }));
 			if (set) await setValue(name, set.key, String(set.value ?? ''));
 			if (run) {
 				const ran = await runCheck(name, run);
@@ -1189,16 +1209,7 @@ const sessionsRoutes = async (request, server) => {
 		const { on, ignore } = await request.json();
 
 		try {
-			if (Array.isArray(ignore)) await setIgnored(ignore);
-			if (on === false) return Response.json(await watchOff());
-			if (on === true)
-				return Response.json(
-					await watchOn(identity, {
-						start: brief => startWith(os.homedir(), brief, { identity, project: null, setup: WATCH_SETUP }),
-					}),
-				);
-
-			return Response.json(watchState());
+			return Response.json(await setBuiltIn(identity, pullRequestWatch, { on, ignore }));
 		} catch (error) {
 			if (error instanceof GitError || error instanceof ClaudeLoggedOut)
 				return new Response(error.message, { status: 409 });

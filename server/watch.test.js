@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'fs/promises';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -6,7 +6,10 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { initActivity } from './activity';
 import { getNotes, initNotes } from './notes';
-import { MARK, WATCH_RULES, WATCH_SETUP, deliver, ownerWords, initWatch, lookPrompt, readOnce, sayLine, setIgnored, watchBrief, watchOff, watchOn, watchSetupOf, watchState } from './watch';
+import { MARK, builtInNamed, initWatches, lookPrompt, ownerWords, pullRequestWatch, reviewWatch, sayLine, watchBrief, watchSetupOf } from './watch';
+
+const { deliver, readOnce, setIgnored, setup, watchOff, watchOn, watchState } = pullRequestWatch;
+const WATCH_RULES = setup.systemPrompt;
 
 const about = { key: 'me/app#1', repo: 'me/app', number: 1, title: 'Lock per user', url: 'https://github.com/me/app/pull/1' };
 const item = more => ({
@@ -32,7 +35,7 @@ beforeEach(async () => {
 	data = await mkdtemp(join(tmpdir(), 'watch-'));
 	await initNotes(data);
 	await initActivity(data);
-	stop = await initWatch(data);
+	stop = await initWatches(data);
 });
 
 afterEach(async () => {
@@ -106,7 +109,7 @@ test('on: the first read is where changes count from, and the session starts wit
 	});
 
 	expect(briefed).toContain('checks failing (test)');
-	expect(watchState()).toMatchObject({ on: true, session: 'watch-session-briefed', mine: 1, waiting: 0, error: null });
+	expect(watchState()).toMatchObject({ on: true, session: 'watch-session-briefed', items: [expect.objectContaining({ role: 'mine' })], waiting: 0, error: null });
 	expect(await chatOf('watch-session-briefed')).toEqual([]);
 });
 
@@ -159,9 +162,8 @@ test("a session that won't start is said, and what's waiting stays", async () =>
 test('the watch session, and only it, starts again with the watch\'s settings and rules', async () => {
 	await turnedOn([read(item())]);
 
-	expect(watchSetupOf(id)).toBe(WATCH_SETUP);
+	expect(watchSetupOf(id)).toBe(setup);
 	expect(watchSetupOf('another')).toBeNull();
-	expect(WATCH_SETUP.systemPrompt).toBe(WATCH_RULES);
 });
 
 test('on again takes the same session back up, started again under the rules as they are now', async () => {
@@ -247,4 +249,38 @@ test("a session that won't start again is replaced, and what was left behind and
 test('ignored logins are kept once each, whatever their case, without the @ they may be typed with', async () => {
 	expect((await setIgnored(['@BuildBot', ' buildbot ', '', 'deploys'])).ignore).toEqual(['BuildBot', 'deploys']);
 	expect((await setIgnored([])).ignore).toEqual([]);
+});
+
+test('the review watch is one of its own: turned on, told and turned off apart from the pull request watch', async () => {
+	const asked = item({ key: 'me/app#3', number: 3, role: 'asked', author: 'ana' });
+
+	await turnedOn([read(item())]);
+	expect(reviewWatch.watchState()).toMatchObject({ on: false, session: null });
+	await reviewWatch.watchOn({ owner: true }, { start: async () => 'review-session', read: async () => read(), stop: async () => {} });
+	await reviewWatch.readOnce({ read: async () => read(asked) });
+	expect(reviewWatch.watchState()).toMatchObject({ name: 'reviews', on: true, session: 'review-session', waiting: 1 });
+	expect(watchState()).toMatchObject({ name: 'pull-requests', session: id, waiting: 0 });
+	expect(watchSetupOf('review-session')).toBe(reviewWatch.setup);
+	await watchOff();
+	expect(reviewWatch.watchState().on).toBe(true);
+	await reviewWatch.watchOff();
+	expect(builtInNamed('reviews')).toBe(reviewWatch);
+	expect(builtInNamed('oncall')).toBeNull();
+});
+
+test('each is told its own work: failing checks and feedback, or the reviews asked', () => {
+	expect(WATCH_RULES).toContain('A failing check');
+	expect(WATCH_RULES).not.toContain('A review asked of the person');
+	expect(reviewWatch.setup.systemPrompt).toContain('A review asked of the person');
+	expect(reviewWatch.setup.systemPrompt).not.toContain('A failing check');
+	expect(reviewWatch.setup.systemPrompt).toContain('Read only. Never merge, push, comment');
+});
+
+test('what was saved while one watch read both keeps only its own', async () => {
+	const both = [item(), item({ key: 'me/app#3', role: 'asked', author: 'ana' })];
+
+	stop();
+	await writeFile(join(data, 'watch.json'), JSON.stringify({ kept: read(...both), waiting: both, recent: both }));
+	stop = await initWatches(data);
+	expect(watchState()).toMatchObject({ waiting: 1, recent: [{ role: 'mine' }], items: [{ role: 'mine' }] });
 });

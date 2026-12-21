@@ -88,28 +88,22 @@ export const itemOf = (node, role, me, ignore = []) => {
 	};
 };
 
-// Both searches, or a GitError saying what gh said. `truncated` names a search that found more than it read, whose
-// unread ones a comparison mustn't take for closed.
-export const readWatched = async ({ cwd = os.homedir(), ignore = [] } = {}) => {
-	const read = await Promise.all(
-		Object.entries(SEARCHES).map(async ([role, q]) => {
-			const { code, out, err } = await gh(
-				['api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=${q}`, '-F', `most=${MOST}`],
-				cwd,
-			);
-
-			if (code !== 0) throw new GitError(err || `gh could not search for ${role === 'mine' ? 'your' : 'requested'} pull requests`);
-
-			const { viewer, search } = JSON.parse(out).data;
-			const nodes = search.nodes.filter(node => node.repository);
-
-			return { role, items: nodes.map(node => itemOf(node, role, viewer.login, ignore)), more: search.issueCount > nodes.length };
-		}),
+// The pull requests of one role, or a GitError saying what gh said. `truncated` names the role when its search found
+// more than it read, whose unread ones a comparison mustn't take for closed.
+export const readWatched = async ({ role, cwd = os.homedir(), ignore = [] }) => {
+	const { code, out, err } = await gh(
+		['api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=${SEARCHES[role]}`, '-F', `most=${MOST}`],
+		cwd,
 	);
 
+	if (code !== 0) throw new GitError(err || `gh could not search for ${role === 'mine' ? 'your' : 'requested'} pull requests`);
+
+	const { viewer, search } = JSON.parse(out).data;
+	const nodes = search.nodes.filter(node => node.repository);
+
 	return {
-		items: read.flatMap(({ items }) => items),
-		truncated: read.filter(({ more }) => more).map(({ role }) => role),
+		items: nodes.map(node => itemOf(node, role, viewer.login, ignore)),
+		truncated: search.issueCount > nodes.length ? [role] : [],
 	};
 };
 

@@ -409,7 +409,7 @@ A project's page has the same list across its latest sessions, each link naming 
 
 ## Watch
 
-A watch's session, the pull request watch's or one of your own, has a **Watch** panel (the binoculars): whether the watch is on, what it found, and its settings. [Watching your pull requests](watching.md#watching-your-pull-requests) and [Watches of your own](watching.md#watches-of-your-own) say what each shows.
+A watch's session, a built-in one's or one of your own, has a **Watch** panel (the binoculars): whether the watch is on, what it found, and its settings. [Watching your pull requests](watching.md#watching-your-pull-requests) and [Watches of your own](watching.md#watches-of-your-own) say what each shows.
 
 ## Artifacts
 

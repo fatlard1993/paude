@@ -5,7 +5,7 @@ import { button, element, icon } from './dom';
 import WatchDetails, { readWatches, turnWatch } from './WatchDetails';
 import { summaryOf, troublesOf } from './watchWords';
 
-// Every watch there is to turn on, the pull request watch one of them: a row each, opening to what it found and its
+// Every watch there is to turn on, those built in and those defined: a row each, opening to what it found and its
 // settings. On a page of its own from home, and a pane in the universe. `openSession` is given a watch's session's id.
 
 const REFRESH_MS = 30 * 1000;
@@ -118,15 +118,18 @@ export default class WatchList extends Sheet {
 		this.said.hidden = !why;
 		if (why) return void (this.said.textContent = `Could not read the watches: ${why}.`);
 
-		for (const [name, { node }] of this.rows)
-			if (!watches.some(watch => watch.name === name)) {
+		// A folder named as a built-in watch is listed too, saying it needs another name
+		const keyOf = watch => `${watch.builtIn ? 'built in' : 'defined'} ${watch.name}`;
+
+		for (const [key, { node }] of this.rows)
+			if (!watches.some(watch => keyOf(watch) === key)) {
 				node.remove();
-				this.rows.delete(name);
+				this.rows.delete(key);
 			}
 		for (const watch of watches) {
-			if (!this.rows.has(watch.name)) this.rows.set(watch.name, this.row());
+			if (!this.rows.has(keyOf(watch))) this.rows.set(keyOf(watch), this.row());
 
-			const row = this.rows.get(watch.name);
+			const row = this.rows.get(keyOf(watch));
 
 			row.show(watch);
 			if (!row.node.parentNode) this.elem.lastChild.before(row.node);
@@ -191,9 +194,14 @@ export default class WatchList extends Sheet {
 							]
 						: []),
 					...(watch.on && watch.sessionGone ? [button('New session', turn(watch, true))] : []),
-					button(watch.on ? 'Turn off' : 'Turn on', turn(watch, !watch.on), {
-						className: watch.on ? 'variant-flat turn' : 'turn',
-					}),
+					// One whose definition can't be read has nothing to turn on
+					...(watch.on || watch.builtIn || !watch.error
+						? [
+								button(watch.on ? 'Turn off' : 'Turn on', turn(watch, !watch.on), {
+									className: watch.on ? 'variant-flat turn' : 'turn',
+								}),
+							]
+						: []),
 				);
 			},
 		};

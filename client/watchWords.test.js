@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 
 import { changeWords, pullRequestName, summaryOf, troublesOf } from './watchWords';
 
-const pulls = { name: 'pull-requests', on: true, session: 's1', mine: 2, asked: 1, items: [] };
+const pulls = { name: 'pull-requests', builtIn: true, on: true, session: 's1', items: [] };
+const reviews = { ...pulls, name: 'reviews' };
 const oncall = {
 	name: 'oncall',
 	on: true,
@@ -12,15 +13,16 @@ const oncall = {
 
 test('a watch that is off says what turning it on does, whichever watch it is', () => {
 	expect(summaryOf({ ...pulls, on: false })).toBe(
-		'Off. Turned on, it reads GitHub every 5 minutes and starts a Claude session.',
+		'Off. Turned on, it reads GitHub every 5 minutes for your pull requests and starts a Claude session.',
 	);
+	expect(summaryOf({ ...reviews, on: false })).toContain('every 5 minutes for reviews asked of you and starts');
 	expect(summaryOf({ ...oncall, on: false })).toBe(
 		'Off. Turned on, it runs sweep, brief on schedule and starts a Claude session.',
 	);
 });
 
 test('one that is on says what it holds, and how many pull requests need you', () => {
-	expect(summaryOf(pulls)).toBe('2 yours · 1 to review');
+	expect(summaryOf(pulls)).toBe('0 open');
 	expect(
 		summaryOf({
 			...pulls,
@@ -29,7 +31,8 @@ test('one that is on says what it holds, and how many pull requests need you', (
 				{ role: 'mine', ci: 'passing' },
 			],
 		}),
-	).toBe('2 yours · 1 needs you · 1 to review');
+	).toBe('2 open · 1 needs you');
+	expect(summaryOf({ ...reviews, items: [{ role: 'asked' }] })).toBe('1 waiting on you');
 	expect(summaryOf(oncall)).toBe('2 checks · 1 open');
 });
 

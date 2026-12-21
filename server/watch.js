@@ -9,10 +9,10 @@ import { addChat } from './notes';
 import { compare, layerOf, readWatched, sameLogin } from './prWatch';
 import { openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 import { watchSettings } from './watchSettings';
-import { PULL_REQUESTS, setWatchSession } from './watchSessions';
+import { PULL_REQUESTS, REVIEWS, setWatchSession } from './watchSessions';
 
-// The owner's pull request watch: a session of the machine's own that paude tells what changed on their pull requests
-// and the reviews asked of them. paude reads GitHub itself and says what needs no looking into in the session's chat;
+// The watches paude has built in, each a session of the machine's own that paude tells what changed on GitHub: one on
+// the owner's own pull requests, one on the reviews asked of them. paude reads GitHub itself and says what needs no looking into in the session's chat;
 // what does (a failing check, a conflict, what a reviewer said) is typed into the session once Claude is idle, for it
 // to look into and say what it found. A read that finds nothing new costs no Claude at all.
 export const READ_EVERY_MS = 5 * 60 * 1000;
@@ -21,31 +21,6 @@ const PAUDE = { author: 'paude', authorId: 'paude' };
 export const MARK = 'pr-watch from paude, not the person:';
 // How many of the latest changes are kept to show, newest last
 export const RECENT = 100;
-
-let file;
-// { on, session, kept: compare's kept read, readAt, error, waiting: [change], ignore: [login], recent: [{ ...change,
-// at, layer, typedAt }] }: what the session hasn't been sent yet, and the latest changes with who answered each
-let state = { on: false, session: null, kept: null, readAt: null, error: null, waiting: [], ignore: [], recent: [] };
-let timers = [];
-// When the next read is due, while the watch is on
-let nextReadAt = null;
-let reading = null;
-
-const save = () => file && writeJsonFile(file, () => state);
-
-export const watchState = () => ({
-	on: state.on,
-	session: state.session,
-	readAt: state.readAt,
-	error: state.error,
-	nextReadAt: state.on ? nextReadAt : null,
-	waiting: state.waiting.length,
-	mine: state.kept?.items.filter(item => item.role === 'mine').length ?? 0,
-	asked: state.kept?.items.filter(item => item.role === 'asked').length ?? 0,
-	ignore: state.ignore,
-	items: state.kept?.items ?? [],
-	recent: state.recent ?? [],
-});
 
 const pr = change => `${change.repo}#${change.number} "${change.title}"`;
 
@@ -116,22 +91,48 @@ const lineOf = item =>
 const standsOut = item =>
 	item.role === 'asked' || item.ci === 'failing' || item.merge === 'conflict' || item.review !== 'none';
 
-// What the watch session is and may do, added to Claude's system prompt so a compaction can't lose it
-export const WATCH_RULES = [
-	"You are this machine's pull request watch, in a session of paude's own. paude reads GitHub every five minutes: the open pull requests the person wrote, and those waiting on their review. What needs no looking into, paude says in this session's chat itself. What does, it types in here, marked as paude's and not the person's: a check failing, a conflict, changes requested, something new a reviewer said.",
-	'For each, look into it and say what you found, briefly:',
-	"- A failing check: read its log (`gh run view <run> --log-failed` for a GitHub Actions run; another CI's link otherwise) and say whether it looks like a flake or a real failure, and what would fix it.",
-	"- A conflict: see how big it is (`gh pr view`, `gh pr diff`, or git in the person's checkout) and say what resolving it takes.",
-	'- Changes requested or new feedback: read what was said (`gh pr view <url> --comments`, and the review comments through `gh api`), say what is asked, and draft any reply for the person to post.',
-	'- A review asked of the person: read what it changes (`gh pr view <url>`, `gh pr diff <url> --name-only`) and say in a few lines what it is, how big, and where to look first.',
-	"Read only. Never merge, push, comment, review, approve, re-run, close or edit anything on GitHub, and change no file in any checkout: propose it and wait for the person. This session's permissions refuse those, and nobody answers a permission prompt here. When nothing needs saying, say nothing more than a line.",
-	'Work that needs code goes elsewhere, and paude says under each change where: the session already working on its branch, or the project that is its repository. Propose handing it on by doing it: `paude ask <session-id> -- "<what to fix, and what you found>"` sends the session on that branch the fix; `paude start --project <project> --worktree <short-name> --from <pull request link> -- "<what to do>"` starts a session in a new worktree on the pull request, for a fix no session works on, or to review one asked of the person. paude asks the person in this session before anything is sent or started, and their answer is the decision, so run it in the background (it waits for them) and say in your reply what you proposed. Only one waits at a time: if paude says one is already waiting, name the others in your reply instead.',
-].join('\n\n');
+// What each watch's session is and may do, added to Claude's system prompt so a compaction can't lose it
+const rulesOf = ({ reads, typed, looks, handOn }) =>
+	[
+		`You are this machine's watch on ${reads}, in a session of paude's own. paude reads GitHub every five minutes. What needs no looking into, paude says in this session's chat itself. What does, it types in here, marked as paude's and not the person's: ${typed}.`,
+		'For each, look into it and say what you found, briefly:',
+		...looks,
+		"Read only. Never merge, push, comment, review, approve, re-run, close or edit anything on GitHub, and change no file in any checkout: propose it and wait for the person. This session's permissions refuse those, and nobody answers a permission prompt here. When nothing needs saying, say nothing more than a line.",
+		`${handOn} paude asks the person in this session before anything is sent or started, and their answer is the decision, so run it in the background (it waits for them) and say in your reply what you proposed. Only one waits at a time: if paude says one is already waiting, name the others in your reply instead.`,
+	].join('\n\n');
 
-export const WATCH_SETUP = { settings: watchSettings, systemPrompt: WATCH_RULES };
-
-// The watch's settings and rules for a session paude takes back up, when it's the watch's
-export const watchSetupOf = id => (id && id === state.session ? WATCH_SETUP : null);
+const KINDS = {
+	[PULL_REQUESTS]: {
+		title: 'Pull requests',
+		role: 'mine',
+		stored: 'watch.json',
+		reads: 'the open pull requests the person wrote',
+		what: 'your pull requests',
+		turnOn: 'paude watch on',
+		typed: 'a check failing, a conflict, changes requested, something new a reviewer said',
+		looks: [
+			"- A failing check: read its log (`gh run view <run> --log-failed` for a GitHub Actions run; another CI's link otherwise) and say whether it looks like a flake or a real failure, and what would fix it.",
+			"- A conflict: see how big it is (`gh pr view`, `gh pr diff`, or git in the person's checkout) and say what resolving it takes.",
+			'- Changes requested or new feedback: read what was said (`gh pr view <url> --comments`, and the review comments through `gh api`), say what is asked, and draft any reply for the person to post.',
+		],
+		handOn:
+			'Work that needs code goes elsewhere, and paude says under each change where: the session already working on its branch, or the project that is its repository. Propose handing it on by doing it: `paude ask <session-id> -- "<what to fix, and what you found>"` sends the session on that branch the fix; `paude start --project <project> --worktree <short-name> --from <pull request link> -- "<what to do>"` starts a session in a new worktree on the pull request, for a fix no session works on.',
+	},
+	[REVIEWS]: {
+		title: 'Reviews',
+		role: 'asked',
+		stored: 'watch-reviews.json',
+		reads: "the open pull requests waiting on the person's review",
+		what: 'the reviews asked of you',
+		turnOn: 'paude watch reviews on',
+		typed: 'a review newly asked of the person. New commits on one that waits are said in the chat',
+		looks: [
+			'- A review asked of the person: read what it changes (`gh pr view <url>`, `gh pr diff <url> --name-only`) and say in a few lines what it is, how big, and where to look first.',
+		],
+		handOn:
+			'The review itself goes elsewhere, and paude says under each which project is its repository. Propose it by doing it: `paude start --project <project> --worktree <short-name> --from <pull request link> -- "<what to review, and where to look first>"` starts a session in a new worktree on the pull request.',
+	},
+};
 
 // The watch session's opening prompt: what stands out as it starts
 export const watchBrief = kept => {
@@ -145,167 +146,230 @@ export const watchBrief = kept => {
 	].join('\n\n');
 };
 
-const say = async text => {
-	const update = await addChat(state.session, PAUDE.author, text, { authorId: PAUDE.authorId }).catch(() => null);
+// One of the built-in watches, with a state, a session and a switch of its own
+const builtIn = name => {
+	const kind = KINDS[name];
+	const setup = { settings: watchSettings, systemPrompt: rulesOf(kind) };
+	const readRole = options => readWatched({ ...options, role: kind.role });
 
-	if (!update) return;
-	runningSession(state.session)?.broadcast(update);
-	await recordChange(state.session);
-};
+	let file;
+	// { on, session, kept: compare's kept read, readAt, error, waiting: [change], ignore: [login], recent: [{ ...change,
+	// at, layer, typedAt }] }: what the session hasn't been sent yet, and the latest changes with who answered each
+	let state = { on: false, session: null, kept: null, readAt: null, error: null, waiting: [], ignore: [], recent: [] };
+	let timers = [];
+	// When the next read is due, while the watch is on
+	let nextReadAt = null;
+	let reading = null;
 
-// One read: compared with the last, what paude says is said, and what needs looking into waits to be typed in
-export const readOnce = async ({ read = readWatched } = {}) => {
-	let after;
+	const save = () => file && writeJsonFile(file, () => state);
 
-	try {
-		after = await read({ ignore: state.ignore });
-	} catch (error) {
-		const why = `paude could not read your pull requests from GitHub: ${error.message}`;
-
-		if (state.error !== why) {
-			state.error = why;
-			console.error(`Watch: ${why}`);
-			await say(why);
-			await save();
-		}
-
-		return;
-	}
-
-	const { kept, changes } = compare(state.kept, after);
-	const at = new Date().toISOString();
-
-	if (state.error) await say('paude reads your pull requests from GitHub again.');
-	state = {
-		...state,
-		kept,
-		readAt: at,
-		error: null,
-		waiting: [
-			...state.waiting,
-			...changes.filter(change => layerOf(change) === 'look').map(change => ({ ...change, at })),
-		],
-		recent: [
-			...(state.recent ?? []),
-			...changes.map(change => ({ ...change, at, layer: layerOf(change), line: lineFor(change), typedAt: null })),
-		].slice(-RECENT),
-	};
-	await save();
-
-	for (const change of changes.filter(change => layerOf(change) === 'say')) await say(sayLine(change));
-};
-
-// What waits is typed in once Claude is idle with an empty prompt box, all of it at once; the session is taken back
-// up first if it isn't running
-export const deliver = async ({ open = openSession, type = typeWhenIdle, owners = ownersFor } = {}) => {
-	if (!state.waiting.length || !state.session) return;
-
-	const session = runningSession(state.session) ?? (await open(state.session));
-
-	if (!session) {
-		const why = `the watch's session ${state.session} won't start: \`paude watch on\` starts a new one`;
-
-		if (state.error !== why) {
-			state.error = why;
-			console.error(`Watch: ${why}`);
-			await save();
-		}
-
-		return;
-	}
-	const known = await owners(state.waiting).catch(error => {
-		console.error("Watch: who works on the pull requests' branches could not be read:", error);
-
-		return {};
+	const watchState = () => ({
+		name,
+		title: kind.title,
+		builtIn: true,
+		on: state.on,
+		session: state.session,
+		readAt: state.readAt,
+		error: state.error,
+		nextReadAt: state.on ? nextReadAt : null,
+		waiting: state.waiting.length,
+		ignore: state.ignore,
+		items: state.kept?.items ?? [],
+		recent: state.recent ?? [],
 	});
 
-	if (!type(state.session, session, lookPrompt(state.waiting, known))) return;
+	// A state saved while one watch read both kinds keeps only this one's
+	const ofRole = saved => {
+		const own = changes => (changes ?? []).filter(({ role }) => role === kind.role);
 
-	const typedAt = new Date().toISOString();
-	const sent = new Set(state.waiting.map(change => `${change.at} ${change.key} ${change.kind}`));
+		return {
+			...saved,
+			kept: saved.kept && { ...saved.kept, items: own(saved.kept.items) },
+			waiting: own(saved.waiting),
+			recent: own(saved.recent),
+		};
+	};
 
-	state.recent = state.recent.map(change =>
-		sent.has(`${change.at} ${change.key} ${change.kind}`) ? { ...change, typedAt } : change,
-	);
-	state.waiting = [];
-	await save();
+	const say = async text => {
+		const update = await addChat(state.session, PAUDE.author, text, { authorId: PAUDE.authorId }).catch(() => null);
+
+		if (!update) return;
+		runningSession(state.session)?.broadcast(update);
+		await recordChange(state.session);
+	};
+
+	// One read: compared with the last, what paude says is said, and what needs looking into waits to be typed in
+	const readOnce = async ({ read = readRole } = {}) => {
+		let after;
+
+		try {
+			after = await read({ ignore: state.ignore });
+		} catch (error) {
+			const why = `paude could not read ${kind.what} from GitHub: ${error.message}`;
+
+			if (state.error !== why) {
+				state.error = why;
+				console.error(`Watch ${name}: ${why}`);
+				await say(why);
+				await save();
+			}
+
+			return;
+		}
+
+		const { kept, changes } = compare(state.kept, after);
+		const at = new Date().toISOString();
+
+		if (state.error) await say(`paude reads ${kind.what} from GitHub again.`);
+		state = {
+			...state,
+			kept,
+			readAt: at,
+			error: null,
+			waiting: [
+				...state.waiting,
+				...changes.filter(change => layerOf(change) === 'look').map(change => ({ ...change, at })),
+			],
+			recent: [
+				...(state.recent ?? []),
+				...changes.map(change => ({ ...change, at, layer: layerOf(change), line: lineFor(change), typedAt: null })),
+			].slice(-RECENT),
+		};
+		await save();
+
+		for (const change of changes.filter(change => layerOf(change) === 'say')) await say(sayLine(change));
+	};
+
+	// What waits is typed in once Claude is idle with an empty prompt box, all of it at once; the session is taken back
+	// up first if it isn't running
+	const deliver = async ({ open = openSession, type = typeWhenIdle, owners = ownersFor } = {}) => {
+		if (!state.waiting.length || !state.session) return;
+
+		const session = runningSession(state.session) ?? (await open(state.session));
+
+		if (!session) {
+			const why = `the watch's session ${state.session} won't start: \`${kind.turnOn}\` starts a new one`;
+
+			if (state.error !== why) {
+				state.error = why;
+				console.error(`Watch ${name}: ${why}`);
+				await save();
+			}
+
+			return;
+		}
+		const known = await owners(state.waiting).catch(error => {
+			console.error(`Watch ${name}: who works on the pull requests' branches could not be read:`, error);
+
+			return {};
+		});
+
+		if (!type(state.session, session, lookPrompt(state.waiting, known))) return;
+
+		const typedAt = new Date().toISOString();
+		const sent = new Set(state.waiting.map(change => `${change.at} ${change.key} ${change.kind}`));
+
+		state.recent = state.recent.map(change =>
+			sent.has(`${change.at} ${change.key} ${change.kind}`) ? { ...change, typedAt } : change,
+		);
+		state.waiting = [];
+		await save();
+	};
+
+	const readSoon = () => {
+		nextReadAt = new Date(Date.now() + READ_EVERY_MS).toISOString();
+		reading ??= readOnce()
+			.catch(error => console.error(`Watch ${name}: a read failed:`, error))
+			.finally(() => (reading = null));
+
+		return reading;
+	};
+
+	const run = () => {
+		timers.forEach(clearInterval);
+		nextReadAt = state.on ? new Date(Date.now() + READ_EVERY_MS).toISOString() : null;
+		timers = state.on
+			? [
+					setInterval(readSoon, READ_EVERY_MS),
+					setInterval(
+						() => deliver().catch(error => console.error(`Watch ${name}: delivering failed:`, error)),
+						DELIVER_EVERY_MS,
+					),
+				]
+			: [];
+	};
+
+	const init = async dataDir => {
+		file = path.join(dataDir, kind.stored);
+		state = ofRole({ ...state, ...((await readJsonFile(file)) ?? {}) });
+		setWatchSession(name, state.session);
+		run();
+
+		return () => timers.forEach(clearInterval);
+	};
+
+	// On: read first, so the session starts knowing what stands out, then a session of the machine's own unless the watch
+	// has one that still starts. That one is started again, so it runs under the watch's settings and rules as they are
+	// now. `start` starts one with the brief and gives its id.
+	const watchOn = async (
+		identity,
+		{ start, read = readRole, open = openSession, stop = stopSession, whyNot = startFailureOf } = {},
+	) => {
+		const kept = compare(null, await read({ ignore: state.ignore })).kept;
+		const earlier = state.session;
+
+		if (earlier) await stop(earlier);
+
+		const reusable = earlier && (await open(earlier));
+		const session = reusable ? earlier : await start(watchBrief(kept));
+		// The session it had wouldn't start again: said, since its conversation is left behind for a new one
+		const replaced =
+			earlier && !reusable ? { session: earlier, why: whyNot(earlier) ?? 'it would not start again' } : null;
+
+		if (replaced)
+			console.error(`Watch ${name}: its session ${earlier} wouldn't start again (${replaced.why}); started ${session}`);
+		state = { ...state, on: true, session, kept, readAt: new Date().toISOString(), error: null, waiting: [] };
+		setWatchSession(name, session);
+		await save();
+		await setWatching(identity, session, true);
+		run();
+
+		return { ...watchState(), ...(replaced && { replaced }) };
+	};
+
+	const watchOff = async () => {
+		state.on = false;
+		await save();
+		run();
+
+		return watchState();
+	};
+
+	// Logins of accounts a team runs as bots that GitHub counts as people, so what they say isn't feedback
+	const setIgnored = async logins => {
+		const named = logins.map(login => String(login).trim().replace(/^@/, '')).filter(Boolean);
+
+		state.ignore = named.filter((login, index) => named.findIndex(each => sameLogin(each, login)) === index);
+		await save();
+
+		return watchState();
+	};
+
+	return { name, setup, init, watchState, readOnce, deliver, watchOn, watchOff, setIgnored };
 };
 
-const readSoon = () => {
-	nextReadAt = new Date(Date.now() + READ_EVERY_MS).toISOString();
-	reading ??= readOnce()
-		.catch(error => console.error('Watch: a read failed:', error))
-		.finally(() => (reading = null));
+export const pullRequestWatch = builtIn(PULL_REQUESTS);
+export const reviewWatch = builtIn(REVIEWS);
+export const builtInWatches = [pullRequestWatch, reviewWatch];
 
-	return reading;
+export const builtInNamed = name => builtInWatches.find(watch => watch.name === name) ?? null;
+
+export const initWatches = async dataDir => {
+	const stops = await Promise.all(builtInWatches.map(watch => watch.init(dataDir)));
+
+	return () => stops.forEach(stop => stop());
 };
 
-const run = () => {
-	timers.forEach(clearInterval);
-	nextReadAt = state.on ? new Date(Date.now() + READ_EVERY_MS).toISOString() : null;
-	timers = state.on
-		? [
-				setInterval(readSoon, READ_EVERY_MS),
-				setInterval(
-					() => deliver().catch(error => console.error('Watch: delivering failed:', error)),
-					DELIVER_EVERY_MS,
-				),
-			]
-		: [];
-};
-
-export const initWatch = async dataDir => {
-	file = path.join(dataDir, 'watch.json');
-	state = { ...state, ...((await readJsonFile(file)) ?? {}) };
-	setWatchSession(PULL_REQUESTS, state.session);
-	run();
-
-	return () => timers.forEach(clearInterval);
-};
-
-// On: read first, so the session starts knowing what stands out, then a session of the machine's own unless the watch
-// has one that still starts. That one is started again, so it runs under the watch's settings and rules as they are
-// now. `start` starts one with the brief and gives its id.
-export const watchOn = async (
-	identity,
-	{ start, read = readWatched, open = openSession, stop = stopSession, whyNot = startFailureOf } = {},
-) => {
-	const kept = compare(null, await read({ ignore: state.ignore })).kept;
-	const earlier = state.session;
-
-	if (earlier) await stop(earlier);
-
-	const reusable = earlier && (await open(earlier));
-	const session = reusable ? earlier : await start(watchBrief(kept));
-	// The session it had wouldn't start again: said, since its conversation is left behind for a new one
-	const replaced =
-		earlier && !reusable ? { session: earlier, why: whyNot(earlier) ?? 'it would not start again' } : null;
-
-	if (replaced)
-		console.error(`Watch: its session ${earlier} wouldn't start again (${replaced.why}); started ${session}`);
-	state = { ...state, on: true, session, kept, readAt: new Date().toISOString(), error: null, waiting: [] };
-	setWatchSession(PULL_REQUESTS, session);
-	await save();
-	await setWatching(identity, session, true);
-	run();
-
-	return { ...watchState(), ...(replaced && { replaced }) };
-};
-
-export const watchOff = async () => {
-	state.on = false;
-	await save();
-	run();
-
-	return watchState();
-};
-
-// Logins of accounts a team runs as bots that GitHub counts as people, so what they say isn't feedback
-export const setIgnored = async logins => {
-	const named = logins.map(login => String(login).trim().replace(/^@/, '')).filter(Boolean);
-
-	state.ignore = named.filter((login, index) => named.findIndex(each => sameLogin(each, login)) === index);
-	await save();
-
-	return watchState();
-};
+// The settings and rules for a session paude takes back up, when it's a built-in watch's
+export const watchSetupOf = id =>
+	(id && builtInWatches.find(watch => watch.watchState().session === id)?.setup) || null;

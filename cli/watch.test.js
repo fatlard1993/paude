@@ -41,8 +41,23 @@ test("a watch's checks show their last run, a failure in full, and what each lef
 	expect(text).toContain('off-hours (7,37 0-5,18-23 * * *): failed 0m ago: it could not look');
 });
 
+const builtIn = { name: 'pull-requests', title: 'Pull requests', builtIn: true, items: [{}], ignore: [], waiting: 0 };
+
 test('a watch whose session was deleted says so, and how to start a new one', () => {
-	const text = formatWatch({ on: true, session: 's1', sessionGone: true, mine: 1, asked: 0, ignore: [], waiting: 0 });
+	const text = formatWatch({ ...builtIn, on: true, session: 's1', sessionGone: true });
 
 	expect(text).toContain('Its session, s1, was deleted: `paude watch on` starts a new one.');
+});
+
+test('each built-in watch says what it holds and how to turn it on', () => {
+	expect(formatWatch({ ...builtIn, on: true, session: 's1' })).toContain(
+		'is on: 1 of your pull requests, in session s1',
+	);
+	expect(formatWatch({ ...builtIn, on: false })).toBe('The Pull requests watch is off. `paude watch on` starts it.');
+	expect(formatWatch({ ...builtIn, name: 'reviews', title: 'Reviews', on: true, session: 's2' })).toContain(
+		'is on: 1 waiting on your review',
+	);
+	expect(formatWatch({ ...builtIn, name: 'reviews', title: 'Reviews', on: false })).toContain(
+		'`paude watch reviews on`',
+	);
 });

@@ -195,3 +195,7 @@ test('only the checks of a watch that is on, due this minute, run', () => {
 	expect(dueChecks([on, off], new Date('2026-12-18T10:31:00'), isOn)).toEqual([]);
 	expect(dueChecks([{ name: 'on', error: 'broken' }], new Date('2026-12-18T10:30:00'), isOn)).toEqual([]);
 });
+
+test("a folder named as one of paude's own watches is refused, saying so", async () => {
+	expect((await readDefinition('reviews', '/nowhere')).error).toContain('paude has a watch of its own by that name');
+});

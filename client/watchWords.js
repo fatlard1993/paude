@@ -1,9 +1,7 @@
-// What a watch's row says: the pull request watch, as GET /api/watch answers, or one defined in
-// ~/.config/paude/watches, as GET /api/watches does
+// What a watch's row says, from what GET /api/watches answers: one built in, which reads GitHub (your pull requests, or
+// the reviews asked of you), or one defined in ~/.config/paude/watches
 
 export const PULL_REQUESTS = 'pull-requests';
-
-export const isPullRequests = watch => watch.name === PULL_REQUESTS;
 
 const counted = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -16,19 +14,19 @@ const openItems = watch => Object.values(watch.checks ?? {}).flatMap(({ open }) 
 const wouldDo = watch => {
 	const checks = Object.keys(watch.checks ?? {});
 
-	return isPullRequests(watch)
-		? 'reads GitHub every 5 minutes'
+	return watch.builtIn
+		? `reads GitHub every 5 minutes for ${watch.name === PULL_REQUESTS ? 'your pull requests' : 'reviews asked of you'}`
 		: `runs ${checks.join(', ') || 'no checks yet'}${checks.length ? ' on schedule' : ''}`;
 };
 
 export const summaryOf = watch => {
 	if (!watch.on) return `Off. Turned on, it ${wouldDo(watch)} and starts a Claude session.`;
-	if (isPullRequests(watch)) {
+	if (watch.builtIn) {
 		const wrong = watch.items.filter(needsYou).length;
 
-		return [`${watch.mine} yours`, wrong && `${counted(wrong, 'needs', 'need')} you`, `${watch.asked} to review`]
-			.filter(Boolean)
-			.join(' · ');
+		return watch.name === PULL_REQUESTS
+			? [`${watch.items.length} open`, wrong && `${counted(wrong, 'needs', 'need')} you`].filter(Boolean).join(' · ')
+			: `${watch.items.length} waiting on you`;
 	}
 
 	return `${counted(Object.keys(watch.checks ?? {}).length, 'check')} · ${openItems(watch).length} open`;

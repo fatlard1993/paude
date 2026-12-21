@@ -1,9 +1,9 @@
 import { Component, List, Notify, styled } from '@vanilla-bean/components';
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 
-import { getWatch, getWatches, setDefinedWatch, setWatch, setWatchIgnored } from './api';
+import { getWatches, setWatch } from './api';
 import { button, element, literal } from './dom';
-import { PULL_REQUESTS, changeWords, isPullRequests, needsYou, pullRequestName } from './watchWords';
+import { PULL_REQUESTS, changeWords, needsYou, pullRequestName } from './watchWords';
 
 // What a watch found and what it's set to, the same in the list of watches and beside the watch's session:
 // `show(watch)` draws it. `changed` is told once a setting is saved.
@@ -88,22 +88,18 @@ const Sheet = styled(
 export const refusal = ({ body, response }) =>
 	(typeof body === 'string' && body) || `the server answered ${response?.status ?? 'nothing'}`;
 
-// Every watch there is, the pull request watch first: { watches } or { why }
+// { watches } or { why }
 export const readWatches = async () => {
-	const [pulls, defined] = await Promise.all([getWatch(), getWatches()]);
-	const failed = [pulls, defined].find(({ response }) => !response?.ok);
+	const read = await getWatches();
 
-	if (failed) return { why: refusal(failed) };
-
-	return { watches: [{ ...pulls.body, name: PULL_REQUESTS, title: 'Pull requests' }, ...defined.body] };
+	return read.response?.ok ? { watches: read.body } : { why: refusal(read) };
 };
 
 // Turned on or off; whether it was, the reason said when it wasn't
 export const turnWatch = async (watch, on) => {
-	if (on && isPullRequests(watch))
-		new Notify({ intent: 'info', content: 'Reading your pull requests from GitHub first: several seconds.' });
+	if (on && watch.builtIn) new Notify({ intent: 'info', content: 'Reading GitHub first: several seconds.' });
 
-	const turned = await (isPullRequests(watch) ? setWatch(on) : setDefinedWatch(watch.name, { on }));
+	const turned = await setWatch(watch.name, { on });
 
 	if (!turned.response?.ok)
 		new Notify({
@@ -149,10 +145,10 @@ const pullRequest = item => {
 	];
 };
 
-const pullRequestSections = watch => [
+const gitHubSections = watch => [
 	...section('Needs you', watch.items.filter(needsYou).map(pullRequest)),
-	...section('To review', watch.items.filter(({ role }) => role === 'asked').map(pullRequest)),
-	...section('Yours', watch.items.filter(item => item.role === 'mine' && !needsYou(item)).map(pullRequest)),
+	...section('Waiting on your review', watch.items.filter(({ role }) => role === 'asked').map(pullRequest)),
+	...section('Open', watch.items.filter(item => item.role === 'mine' && !needsYou(item)).map(pullRequest)),
 	...section(
 		'Lately',
 		watch.recent
@@ -214,14 +210,14 @@ export default class WatchDetails extends Sheet {
 	}
 
 	show(watch) {
-		const found = isPullRequests(watch) ? pullRequestSections(watch) : checkSections(watch);
+		const found = watch.builtIn ? gitHubSections(watch) : checkSections(watch);
 		const set = JSON.stringify([watch.ignore, watch.missing]);
 
 		this.found.replaceChildren(...(found.length ? found : [element('span', 'quiet', 'Nothing found yet.')]));
 		// Left as they are until a setting changes, so what's being typed in one isn't lost to a reading
 		if (set === this.set) return;
 		this.set = set;
-		this.settings.replaceChildren(...(isPullRequests(watch) ? this.ignored(watch) : this.values(watch)));
+		this.settings.replaceChildren(...(watch.name === PULL_REQUESTS ? this.ignored(watch) : this.values(watch)));
 	}
 
 	async saved(answer) {
@@ -261,9 +257,13 @@ export default class WatchDetails extends Sheet {
 	// The list is sent whole, so it's changed from what it is now, not from what was last shown here: another page or
 	// `paude watch ignore` may have changed it since
 	async changeIgnored(change) {
-		const read = await getWatch();
+		const read = await getWatches();
 
-		return this.saved(read.response?.ok ? await setWatchIgnored(change(read.body.ignore)) : read);
+		if (!read.response?.ok) return this.saved(read);
+
+		const { ignore } = read.body.find(({ name }) => name === PULL_REQUESTS);
+
+		return this.saved(await setWatch(PULL_REQUESTS, { ignore: change(ignore) }));
 	}
 
 	values({ name, missing = [] }) {
@@ -272,7 +272,7 @@ export default class WatchDetails extends Sheet {
 				label: key,
 				placeholder: key,
 				action: 'Set',
-				save: async value => this.saved(await setDefinedWatch(name, { set: { key, value } })),
+				save: async value => this.saved(await setWatch(name, { set: { key, value } })),
 			}),
 		);
 	}
