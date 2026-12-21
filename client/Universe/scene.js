@@ -6369,10 +6369,11 @@ export default class Ship {
 
 	// Power from each engine's reactor along the hall to the bays where its sessions are at work, pulses running from its
 	// door to theirs
-	// At each answer: when its cache's countdown was read, to run it down smoothly between answers, and when the latest
+	// At each answer: when its cache's countdown and its keeping's were read, to run them down smoothly between answers, and when the latest
 	// ping or nudge was typed into it, for the drink it takes
 	noteKeeping(worker, session) {
 		if (session.context?.cache) worker.cacheAt = this.time;
+		if (session.warmth) worker.warmAt = this.time;
 		// Its keeper reading its reply: from when it began, till the nudge is typed or it's left to wait
 		worker.readAt = session.reading ? this.time - session.reading.ago / 1000 : undefined;
 

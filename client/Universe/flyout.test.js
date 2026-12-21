@@ -11,6 +11,7 @@ import {
 	screenOf,
 	shipReadouts,
 	signalOf,
+	warmthGauge,
 	statusLight,
 	tankGauges,
 } from './flyout';
@@ -466,4 +467,21 @@ test('a prompt nothing has answered yet says on the glass where its session stan
 		lines: ['Fixed.'],
 		now: null,
 	});
+});
+
+test("a session kept warm has a gauge of what's left of its hours, run down since they were read, low in amber", () => {
+	const ship = { time: 100 };
+	const worker = {
+		warmAt: 40,
+		session: { keeping: 'going', warmth: { life: 12 * 3_600_000, left: 3 * 3_600_000 + 60_000 } },
+	};
+	const gauge = warmthGauge(worker, ship);
+
+	expect(gauge).toMatchObject({ key: 'keeps going', tone: 'cool', words: '3h of 12h left, from the last prompt' });
+	expect(gauge.fill).toBeCloseTo(0.25, 3);
+	expect(gauge.drain).toEqual({ life: 12 * 3_600_000, spent: 9 * 3_600_000 });
+	expect(
+		warmthGauge({ ...worker, session: { ...worker.session, warmth: { life: 10, left: 1 } } }, { time: 40 }).tone,
+	).toBe('warn');
+	expect(warmthGauge({ session: {} }, ship)).toBe(null);
 });

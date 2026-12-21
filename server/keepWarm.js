@@ -90,6 +90,13 @@ const HOUR_MS = 60 * 60 * 1000;
 
 export const warmUntil = (id, now = Date.now()) => (warm[id]?.until > now ? warm[id].until : null);
 
+// How long it's kept warm for and how much of that is left, both in ms: { life, left }, or null when it isn't
+export const warmthOf = (id, now = Date.now()) => {
+	const until = warmUntil(id, now);
+
+	return until ? { life: warm[id].hours * HOUR_MS, left: until - now } : null;
+};
+
 export const goingOn = (id, now = Date.now()) => Boolean(warmUntil(id, now) && warm[id].going);
 
 export const fabledOn = (id, now = Date.now()) => Boolean(goingOn(id, now) && warm[id].fabled);

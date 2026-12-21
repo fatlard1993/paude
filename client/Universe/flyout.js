@@ -157,6 +157,24 @@ const short = ms => {
 // How long its context stays cached, as a gauge draining while its grey dozes off, or empty once it's gone cold, with
 // what its next turn costs for it; null when it isn't known. `drain` is how far through its life it is, so the card
 // drains it on its own between paints
+// How much is left of the hours it's kept warm (or kept going), running down between answers as its cache's does;
+// they count from the person's last prompt, so a prompt fills it again
+export const warmthGauge = (worker, ship) => {
+	const { warmth, keeping } = worker.session;
+
+	if (!warmth?.life) return null;
+
+	const left = Math.max(0, warmth.left - (ship.time - (worker.warmAt ?? ship.time)) * 1000);
+
+	return {
+		key: (LIFETIMES[keeping]?.label ?? 'kept warm').toLowerCase(),
+		fill: left / warmth.life,
+		tone: left / warmth.life < LOW_FUEL ? 'warn' : 'cool',
+		drain: { life: warmth.life, spent: warmth.life - left },
+		words: `${short(left)} of ${short(warmth.life)} left, from the last prompt`,
+	};
+};
+
 const cacheGauge = (worker, ship) => {
 	const { context } = worker.session;
 	const { cache } = context;
@@ -452,6 +470,7 @@ const FLYOUTS = {
 			instruments: [
 				context && contextGauge(context),
 				session.status !== 'stopped' && context && cacheGauge(target.worker, ship),
+				session.status !== 'stopped' && warmthGauge(target.worker, ship),
 				session.todos?.length && todoPips(session.todos),
 			],
 			// What a glance from the pointer shows: what it's doing, what's in its way, and what it's left
@@ -474,7 +493,8 @@ const FLYOUTS = {
 				session.assets && ['made', plural(session.assets, 'file')],
 				watchers.length && ['terminal open', watchers.join(', ')],
 				session.watching === false && ['watch', 'off: it leaves the ship when it stops'],
-				LIFETIMES[session.lifetime] && ['lasts', LIFETIMES[session.lifetime].label.toLowerCase()],
+				// Kept warm, its gauge says so
+				!session.warmth && LIFETIMES[session.lifetime] && ['lasts', LIFETIMES[session.lifetime].label.toLowerCase()],
 			],
 			hint: live(session)
 				? 'Press for its terminal · right-click or hold for orders'

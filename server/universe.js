@@ -19,7 +19,7 @@ import { sessionArtifacts } from './artifacts';
 import { backgroundOf } from './backgroundWork';
 import { meterOf } from './cacheMeter';
 import { capOf, capsFor, modelFor, windowFor } from './contextWindow';
-import { boostOf, isNudge, keptOf, readingOf, spentOf, toGoOf } from './keepWarm';
+import { boostOf, isNudge, keptOf, readingOf, spentOf, toGoOf, warmthOf } from './keepWarm';
 import { lifetimeOf } from './lifetime';
 import { crewOf } from './crew';
 import { fuelOf } from './fuel';
@@ -786,6 +786,8 @@ export const universe = async identity => {
 				// Kept warm to go (Claude's own, short keeping), now or until that ran out: its drink is a paper cup
 				toGo: toGoOf(session.id) || undefined,
 				lifetime: lifetimeOf(session.id),
+				// How long it's kept warm for and how much is left, as its cache's countdown is
+				warmth: warmthOf(session.id) ?? undefined,
 				boost: boostOf(session.id) ?? undefined,
 				// Its keeper reading its reply, before it's nudged on or left to wait
 				reading: readingOf(session.id) ?? undefined,

@@ -46,6 +46,7 @@ Pointing at a grey gives a glance at its session. The glance shows the grey's po
 
 - **context**, with a mark at three quarters full, where the skull swells. It's measured against the window Claude Code holds the session to, which can be less than its model's whole window (Claude Code keeps each model's cap in its `.claude.json`)
 - **cache**, which drains on its own as the cache's time runs out
+- **kept warm** (or keeps going, or fabled), what's left of the hours it's kept for, which drain on their own and fill again with each prompt of yours, amber under a fifth
 - **todos**, a pip each, the one under way lit amber
 
 The glance adds what the session is doing, what's in its way, and what it has left to ship. Pressing the grey gives its whole card beside the room: the same gauges, then everything else about it, and its verbs.

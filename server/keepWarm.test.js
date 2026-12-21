@@ -25,6 +25,7 @@ import {
 	typeWhenIdle,
 	warmMonitorsWith,
 	warmUntil,
+	warmthOf,
 } from './keepWarm';
 
 const HOUR = 60 * 60 * 1000;
@@ -342,4 +343,11 @@ test('to go leaves a session kept already as it is', async () => {
 	expect(await keepToGo('kept-long', 0)).toEqual({ warmUntil: 12 * HOUR, kept: 'going', already: true });
 	expect(toGoOf('kept-long', 0)).toBe(false);
 	await keepWarm('kept-long', 0, 0);
+});
+
+test("what's left of a session's warm hours is told with how many it has, and nothing once they're out", async () => {
+	await keepWarm('warmth', 12, 0);
+	expect(warmthOf('warmth', 3 * HOUR)).toEqual({ life: 12 * HOUR, left: 9 * HOUR });
+	expect(warmthOf('warmth', 13 * HOUR)).toBe(null);
+	expect(warmthOf('never')).toBe(null);
 });
