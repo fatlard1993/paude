@@ -378,6 +378,16 @@ const verdictWords = sessions => {
 	);
 };
 
+// What `name` said last among `sessions`' recent chat, with the session it was said in
+export const latestSaid = (sessions, name) =>
+	sessions
+		.flatMap(session =>
+			(session.talk?.lately ?? [])
+				.filter(line => !line.fromClaude && line.author === name)
+				.map(line => ({ ...line, session })),
+		)
+		.sort((a, b) => a.ago - b.ago)[0] ?? null;
+
 // Someone aboard by the name they go by
 const personNamed = (ship, name) => [...(ship?.people?.values() ?? [])].find(person => person.name === name);
 
@@ -669,14 +679,23 @@ const FLYOUTS = {
 			hint: 'Press for its changes, to commit and push',
 		};
 	},
-	person: target => {
-		const { name, role, sessions, hue } = target.person;
+	person: (target, ship) => {
+		const { name, role, sessions: keys, hue } = target.person;
+		const sessions = keys.map(key => ship?.workers?.get(key)?.session).filter(Boolean);
+		const said = latestSaid(sessions, name);
 
 		return {
 			title: name,
 			subtitle: role,
 			...(isHue(hue) && { sprite: { name: 'suit', colors: suitColors(hue) } }),
-			readouts: [{ key: 'terminals open', value: sessions.length, tone: 'busy' }],
+			readouts: [{ key: 'terminals open', value: keys.length, tone: 'busy' }],
+			crew: sessions.map(session => ({
+				session,
+				light: statusLight(session),
+				hue: ship.projectHues?.get(session.project) ?? null,
+			})),
+			...(said && { chat: [{ who: name, text: said.text, hue, toClaude: Boolean(said.toClaude), fromClaude: false }] }),
+			hint: sessions.length ? `Press for the chat ${said ? 'they spoke in last' : "they're in"}` : undefined,
 		};
 	},
 	airlock: (target, ship) => {

@@ -60,6 +60,7 @@ The rest of the ship's cards carry instruments of their own:
 - A speech bubble's glance is the chat's last lines, each under its writer's name in their suit's color, Claude's set apart and a line sent to Claude marked, with how many comments are still open.
 - Every card about a project's things, a session, its subagents, its terminal, its rack, its cargo or its pull request, is bordered in the project's color, with the project's icon beside its name. Where a card lists things from more than one project (the bridge's, the hold's), each is named in its own project's color, and the lounge's crew each stand on a stripe of theirs.
 - The transporter's card lists the other ships, each in its color with what needs you there, what's new and what's at work counted; in its card, pressing one picks it to beam to.
+- Someone aboard has the sessions they're in as a crew, each on a stripe of its project's color, and the last thing they said in any of them. Pressing them opens that chat, or the chat of the one session they're in, or asks which of theirs.
 - Someone aboard is drawn in their suit in their own color, a subagent as its small grey, and a Fable monitor as itself, with a light for what its session is doing.
 - A machine's card lights by its sessions, red while a usage limit holds them, and counts them; a cabinet's lights by whether it's on and played.
 - A QA bench has a pip for each session's verdict: teal tested since its changes, amber changed since, red failing.

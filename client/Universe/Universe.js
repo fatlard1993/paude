@@ -45,6 +45,7 @@ import {
 	doing,
 	flyoutOf,
 	fuelGauges,
+	latestSaid,
 	limitWords,
 	live,
 	plural,
@@ -1061,6 +1062,7 @@ export default class Universe extends View {
 
 			return undefined;
 		}
+		if (target?.kind === 'person' && target.person.sessions.length) return this.openPersonChat(target.person, point);
 		if (target?.kind === 'talk' && this.workerOf(target.session))
 			return this.dockOrReply(this.workerOf(target.session), 'notes');
 		if (target?.kind === 'subagent' && this.workerOf(target.session))
@@ -1098,6 +1100,30 @@ export default class Universe extends View {
 
 		this.select(null);
 		this.aboard.look('all', { fly: false });
+	}
+
+	// Someone aboard: the chat they spoke in last, or of the one session they're in, or a pick of theirs
+	openPersonChat(person, point) {
+		const workers = person.sessions.map(key => this.aboard.workers.get(key)).filter(Boolean);
+		const said = latestSaid(
+			workers.map(({ session }) => session),
+			person.name,
+		);
+		const spoken = said && workers.find(({ session }) => session === said.session);
+
+		if (spoken || workers.length === 1) return this.dockOrReply(spoken ?? workers[0], 'notes');
+		if (!workers.length) return undefined;
+
+		const box = this.canvas.getBoundingClientRect();
+
+		return openMenu({ x: box.left + point.x, y: box.top + point.y }, [
+			{ heading: `Chat with ${person.name} in` },
+			...workers.map(worker => ({
+				label: worker.session.title || worker.session.project || 'A session',
+				detail: worker.session.project,
+				onPress: () => this.dockOrReply(worker, 'notes'),
+			})),
+		]);
 	}
 
 	// A project's rack: the ports and processes of the session in it that runs some, or a pick of each that does

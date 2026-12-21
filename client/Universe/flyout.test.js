@@ -4,6 +4,7 @@ import {
 	checkPips,
 	doing,
 	flyoutOf,
+	latestSaid,
 	fuelGauges,
 	machineLight,
 	madeOf,
@@ -411,4 +412,43 @@ test("a card about a project's thing wears the project's color and icon, and say
 
 	expect(card).toMatchObject({ project: 'trail-notes', hue: 200, projectIcon: '/api/projects/trail-notes/icon' });
 	expect(flyoutOf({ kind: 'crew', crew: { busy: [], lately: {} } }, ship).project).toBeUndefined();
+});
+
+test("someone aboard's card has the sessions they're in as a crew, and the last thing they said, in whichever", () => {
+	const quiet = { key: 'a', project: 'shop', title: 'Cart total', status: 'working' };
+	const talked = {
+		key: 'b',
+		project: 'trail-notes',
+		title: 'Kilometres',
+		status: 'ready',
+		talk: {
+			lately: [
+				{ author: 'Sam', text: 'older', ago: 90_000 },
+				{ author: 'Claude', text: 'not theirs', ago: 10_000, fromClaude: true },
+				{ author: 'Sam', text: 'Can the summary drop the .0?', ago: 20_000, toClaude: true },
+			],
+		},
+	};
+	const ship = {
+		workers: new Map([
+			['a', { session: quiet }],
+			['b', { session: talked }],
+		]),
+		projectHues: new Map([['shop', 30]]),
+	};
+	const card = flyoutOf(
+		{ kind: 'person', person: { name: 'Sam', role: 'comment', sessions: ['a', 'b'], hue: 200 } },
+		ship,
+	);
+
+	expect(card.crew.map(({ session, hue }) => [session.key, hue])).toEqual([
+		['a', 30],
+		['b', null],
+	]);
+	expect(card.chat).toEqual([
+		{ who: 'Sam', text: 'Can the summary drop the .0?', hue: 200, toClaude: true, fromClaude: false },
+	]);
+	expect(card.hint).toBe('Press for the chat they spoke in last');
+	expect(latestSaid([quiet, talked], 'Sam').session).toBe(talked);
+	expect(latestSaid([quiet], 'Sam')).toBe(null);
 });
