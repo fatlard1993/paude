@@ -493,3 +493,11 @@ test("a kept-going session whose reply its keeper is reading says so, not that i
 	expect(doing({ status: 'waiting', reading: { kind: 'fabled', ago: 2000 } })).toBe('its monitor reading its reply');
 	expect(doing({ status: 'working', tool: null, reading: { kind: 'going', ago: 0 } })).toBe('thinking');
 });
+
+test("an unmeasured tank says what's been burned and how fast, and why it isn't known as a hover", () => {
+	const [gauge] = tankGauges({ level: null, burned: 1_200_000, rate: 4000, engines: [] });
+
+	expect(gauge.tone).toBe('unknown');
+	expect(gauge.words).toBe('1.2M burned in 5h · 4k a minute');
+	expect(gauge.about).toMatch(/measured the first time a usage limit is hit/);
+});

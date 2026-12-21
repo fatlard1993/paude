@@ -171,6 +171,7 @@ const instruments = parts => {
 
 		each.append(element('span', 'key', part.key), dial(part));
 		each.append(element('span', 'reading', part.words));
+		if (part.about) each.title = part.about;
 		panel.append(each);
 	}
 

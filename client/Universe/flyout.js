@@ -120,10 +120,11 @@ export const tankGauges = (tank, { named = false } = {}) => {
 			key: name('fuel'),
 			fill: tank.empty ? 0 : (tank.level ?? 0),
 			tone: (tank.empty && 'alarm') || (tank.level === null && 'unknown') || (tank.level < LOW_FUEL && 'warn') || '',
+			about: tank.level === null ? "The tank's size is measured the first time a usage limit is hit" : undefined,
 			words:
 				(tank.empty && 'none: a usage limit is in force') ||
 				(tank.level === null
-					? 'not known until a limit is first hit, which measures the tank'
+					? `${tokenCount(tank.burned ?? 0)} burned in 5h · ${tokenCount(tank.rate ?? 0)} a minute`
 					: `about ${Math.round(tank.level * 100)}% left, against the tank measured ${lasted(tank.capacityAgo)} ago`),
 		},
 	];
