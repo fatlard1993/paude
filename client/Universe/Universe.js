@@ -1036,6 +1036,8 @@ export default class Universe extends View {
 		// Anything else on one: gone over to, and pressed there
 		if (target?.over) return this.travel(target.over, { then: () => this.press(point, mouse, { adding }) });
 		if (adding && (target?.kind === 'worker' || target?.kind === 'monitor')) return this.pickAlso(target.worker);
+		// A terminal that's off: its last reply beside it, the view and the card about what's looked at left as they are
+		if (target?.kind === 'monitor' && !live(target.worker.session)) return this.openReply(target.worker);
 		this.select(selectionOf(target, this));
 		// Something pressed is asked about, so its card comes back beside a dock; the empty dark puts things away
 		this.focusBesideDock = Boolean(target);
