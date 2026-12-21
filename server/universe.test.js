@@ -17,6 +17,7 @@ import {
 	replyOf,
 	usageOf,
 } from './universe';
+import { nudgeWith } from './keepWarm';
 
 const OWNER = { owner: true };
 const GUEST = { inviteId: 'abc', role: 'comment', name: 'Sam' };
@@ -81,6 +82,21 @@ test("a session's latest prompt is kept with when it was given, so a reply can b
 	expect(promptOf('asked').text).toBe('Now document it');
 	expect(replyOf('asked').prompt).toBe('Add a --metric flag');
 	expect(promptOf('nobody')).toBe(null);
+});
+
+test("a background task's notice and paude's nudge aren't the person's prompt, and leave theirs as the latest", () => {
+	const session = { id: 'noticed' };
+
+	notePrompt(session, 'Run the whole suite');
+	notePrompt(
+		session,
+		'<task-notification>\n<task-id>b0ensa2pm</task-id>\n<status>completed</status>\n</task-notification>',
+	);
+	notePrompt(session, nudgeWith('Fix the failing test.'));
+	notePrompt(session, '<command-name>/compact</command-name>');
+	expect(promptOf('noticed').text).toBe('Run the whole suite');
+	notePrompt(session, '<div>pasted HTML is theirs</div>');
+	expect(promptOf('noticed').text).toBe('<div>pasted HTML is theirs</div>');
 });
 
 test('what the hooks say goes to the instruments: failures this turn, the todo list, subagents out, the mode', () => {

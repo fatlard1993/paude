@@ -5,6 +5,9 @@ const PROMPT_PREVIEW = 160;
 // The markup Claude Code records for slash commands and their output, which isn't a prompt; a prompt someone wrote
 // can start with < too (pasted HTML)
 const MARKUP = /^<(command-|local-command-|bash-|system-reminder|task-notification|user-memory-input)/;
+
+// Whether a prompt is Claude Code's own markup (a slash command, a background task's notice), not something typed
+export const isMarkup = text => MARKUP.test(text.trimStart());
 const INTERRUPTED = /^\[Request interrupted/;
 
 // What a person typed, as opposed to tool results (also user messages) and Claude Code's own markup
@@ -20,7 +23,7 @@ export const promptText = message => {
 					.map(block => block.text)
 					.join('\n');
 
-	return text.trim() && !MARKUP.test(text.trimStart()) ? text.trim() : null;
+	return text.trim() && !isMarkup(text) ? text.trim() : null;
 };
 
 // Each prompt with the last message of its turn, where a fork taken after that turn ends. A turn that was

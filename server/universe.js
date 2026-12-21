@@ -18,7 +18,7 @@ import { sessionArtifacts } from './artifacts';
 import { backgroundOf } from './backgroundWork';
 import { meterOf } from './cacheMeter';
 import { capOf, capsFor, modelFor, windowFor } from './contextWindow';
-import { boostOf, keptOf, readingOf, spentOf, toGoOf } from './keepWarm';
+import { boostOf, isNudge, keptOf, readingOf, spentOf, toGoOf } from './keepWarm';
 import { lifetimeOf } from './lifetime';
 import { crewOf } from './crew';
 import { fuelOf } from './fuel';
@@ -33,6 +33,7 @@ import { pinnedName } from './names';
 import { reposWithin } from './repos';
 import { brandFields } from './brand';
 import { listProjects, projectOf, projectPath } from './projects';
+import { isMarkup } from './sessions/history';
 import { bornOf } from './sessions/transcript';
 import { serverName } from './serverSettings';
 import { sessionRecord } from './sessions/record';
@@ -189,9 +190,12 @@ export const logOf = (now = Date.now()) => {
 	return log;
 };
 
+// Only the person's own count as its latest prompt: not Claude Code's markup (a background task's notice, a slash
+// command) nor paude's nudge to keep going
 export const notePrompt = (session, prompt) => {
 	lastTools.set(session, null);
-	if (typeof prompt === 'string') prompts.set(session.id, { text: prompt.slice(0, PROMPT_PREVIEW), at: Date.now() });
+	if (typeof prompt === 'string' && !isMarkup(prompt) && !isNudge(prompt))
+		prompts.set(session.id, { text: prompt.slice(0, PROMPT_PREVIEW), at: Date.now() });
 };
 
 // A session's latest prompt, and when it was given: { text, at }, or null when none has come since paude started
