@@ -752,6 +752,7 @@ const FLYOUTS = {
 			readouts: cargoReadouts([checkout]),
 			rows: [
 				['branch', whereWorking(checkout)],
+				checkout.since && ['waiting', `${lasted(Date.now() - checkout.since)}, its oldest work`],
 				['checkout', `${checkout.root} on ${checkout.engineName}`],
 			],
 			hint: 'Press for its changes, to commit and push',

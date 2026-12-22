@@ -4,6 +4,7 @@ import { huesApart } from '../../shared/hues';
 import Ship, {
 	addMinutes,
 	clashPairs,
+	podAge,
 	BEFORE_SCREEN,
 	BEHIND_CONSOLE,
 	FLOOR_LAYER,
@@ -4483,4 +4484,15 @@ test('greys glare at each other once a pair, while both are seated, over the fil
 	const d = grey('d', [{ with: 'c', files: ['y.js'] }], { lounging: true });
 
 	expect(clashPairs([a, b, c, d])).toEqual([[a, b, ['x.js']]]);
+});
+
+test('a pod gathers dust after a day of its work waiting to ship, cobwebs after three, rust after a week', () => {
+	const DAY = 86_400_000;
+	const now = 100 * DAY;
+
+	expect(podAge(null, now)).toBeNull();
+	expect(podAge(now - 0.5 * DAY, now)).toBeNull();
+	expect(podAge(now - DAY, now)).toBe('dust');
+	expect(podAge(now - 3 * DAY, now)).toBe('cobwebs');
+	expect(podAge(now - 8 * DAY, now)).toBe('rust');
 });

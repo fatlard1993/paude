@@ -629,3 +629,17 @@ test("a session's card says which others are changing the files it's changing, a
 	expect(card.rows.find(row => row && row[0] === 'clashing')[1]).toBe('Fix tests on src/a.js and 2 more');
 	expect(card.glance).toContain('clashing');
 });
+
+test("a pod's card says how long its oldest work has waited to ship", () => {
+	const checkout = {
+		project: 'p',
+		root: '/w/p',
+		engineName: 'here',
+		changed: 1,
+		unpushed: 0,
+		since: Date.now() - 3 * 86_400_000,
+	};
+	const card = flyoutOf({ kind: 'cargo', checkout }, { projectHues: new Map() });
+
+	expect(card.rows.find(row => row && row[0] === 'waiting')[1]).toBe('3 days, its oldest work');
+});

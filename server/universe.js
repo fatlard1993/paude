@@ -379,7 +379,8 @@ const cargoOf = root =>
 			ahead && (!status.upstream || status.ahead)
 				? await gitLog(root, {
 						ref: `${ahead}..HEAD`,
-						limit: status.upstream ? CARGO_SHOWN.commits : UNPUSHED_LIMIT,
+						// All of them, for when the oldest was made
+						limit: UNPUSHED_LIMIT,
 						// With no upstream, a commit any remote branch has is pushed all the same
 						leaveOutPushed: !status.upstream,
 					})
@@ -393,6 +394,7 @@ const cargoOf = root =>
 		const unpushed = status.upstream ? status.ahead : commits.length;
 
 		return {
+			since: await unshippedSince(root, [...changed], commits),
 			changed: changed.size,
 			unpushed,
 			files,
@@ -402,6 +404,24 @@ const cargoOf = root =>
 			worktree,
 		};
 	});
+
+// When the oldest work not yet shipped was done: the oldest unpushed commit, or the file changed longest ago and not
+// committed (one deleted has no time); null with nothing waiting
+export const unshippedSince = async (root, changed, commits) => {
+	const times = [
+		...commits.map(({ date }) => Date.parse(date)),
+		...(await Promise.all(
+			changed.slice(0, UNPUSHED_LIMIT).map(file =>
+				fs.stat(path.join(root, file)).then(
+					({ mtimeMs }) => mtimeMs,
+					() => NaN,
+				),
+			),
+		)),
+	].filter(Number.isFinite);
+
+	return times.length ? Math.min(...times) : null;
+};
 
 // How many repositories' cargo is asked of git at once while the manifest is looked over
 const CARGO_AT_ONCE = 6;
@@ -444,6 +464,7 @@ const unshippedFor = async identity => {
 						branch: cargo.branch,
 						changed: cargo.changed,
 						unpushed: cargo.unpushed,
+						since: cargo.since,
 					}
 				);
 			});

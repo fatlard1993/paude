@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'fs/promises';
+import { mkdtemp, readFile, rm, utimes } from 'fs/promises';
 import { homedir, tmpdir } from 'os';
 import { join } from 'path';
 
@@ -6,6 +6,7 @@ import { expect, test } from 'bun:test';
 
 import {
 	clashesOf,
+	unshippedSince,
 	initUniverse,
 	instrumentsOf,
 	logOf,
@@ -287,4 +288,18 @@ test("sessions editing the same still-changed file are told of each other, with 
 	expect(clashes.get('b')).toEqual([{ with: 'a', files: ['x.js'] }]);
 	expect(clashes.get('c')).toEqual([]);
 	expect(clashes.get('d')).toEqual([]);
+});
+
+test("a checkout's waiting work is as old as its oldest unpushed commit or file changed longest ago", async () => {
+	const root = await mkdtemp(join(tmpdir(), 'paude-cargo-'));
+
+	await Bun.write(join(root, 'a.js'), 'a');
+	await utimes(join(root, 'a.js'), 1_000, 1_000);
+
+	expect(await unshippedSince(root, ['a.js', 'gone.js'], [{ date: '2026-01-01T00:00:00Z' }])).toBe(1_000_000);
+	expect(await unshippedSince(root, ['gone.js'], [{ date: '2026-01-01T00:00:00Z' }])).toBe(
+		Date.parse('2026-01-01T00:00:00Z'),
+	);
+	expect(await unshippedSince(root, [], [])).toBeNull();
+	await rm(root, { recursive: true });
 });

@@ -633,6 +633,16 @@ const drawLimb = (ctx, from, to, color, thick = 1) => {
 	}
 };
 
+// How a pod shows the age of the oldest work in it waiting to ship (`since`, epoch ms) at `now`: dust settled on it
+// after a day, cobwebs in its corners after three, rust on its hull after a week; null while it's fresher
+const AGES = [
+	['rust', 7],
+	['cobwebs', 3],
+	['dust', 1],
+];
+
+export const podAge = (since, now) => (since && AGES.find(([, days]) => now - since >= days * 86_400_000)?.[0]) || null;
+
 // Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, files]
 export const clashPairs = workers => {
 	const seated = new Map(
@@ -7808,7 +7818,12 @@ export default class Ship {
 
 						at.y -= Math.round(lift * SLIDE_PIXELS);
 						if (launching.has(index)) return;
-						this.drawPod(ctx, at, { hue: bay?.hue, crates: checkout.unpushed, sheets: checkout.changed });
+						this.drawPod(ctx, at, {
+							hue: bay?.hue,
+							crates: checkout.unpushed,
+							sheets: checkout.changed,
+							age: podAge(checkout.since, Date.now()),
+						});
 						this.drawPacking(ctx, at, checkout);
 						for (let crate = 0; crate < Math.min(MOST.crates, checkout.unpushed); crate++) {
 							const commit = checkout.commits?.[crate];
@@ -8393,7 +8408,7 @@ export default class Ship {
 	// its hull and a window in its side showing its changes as sheets and its commits stacked as crates; a lamp on top
 	// blinking amber while changes are loading, steady green with commits to push, dark when empty. Docked, it stands on
 	// a cradle.
-	drawPod(ctx, at, { hue, crates, sheets, docked = true }) {
+	drawPod(ctx, at, { hue, crates, sheets, docked = true, age = null }) {
 		const tint = (s, l) => (hue === null || hue === undefined ? `hsl(220 10% ${l}%)` : hsl(hue, s, l));
 		const [color, light, dark] = [tint(45, 46), tint(55, 66), tint(40, 27)];
 		const { x, y } = at;
@@ -8432,6 +8447,42 @@ export default class Ship {
 
 		rect(ctx, x + 2, top - 2, 4, 2, PALETTE.k);
 		rect(ctx, x + 3, top - 2, 2, 1, lamp);
+		if (age) this.drawNeglect(ctx, { x, top, bottom }, age);
+	}
+
+	// What's settled on a pod left waiting, each age bringing what the ones before it did: dust along its top, then
+	// cobwebs across its window's corners, then rust eating at its hull
+	drawNeglect(ctx, { x, top, bottom }, age) {
+		const dust = 'rgba(190, 180, 160, 0.55)';
+
+		for (let speck = 0; speck < 26; speck += ((speck * 7) % 3) + 2) rect(ctx, x - 10 + speck, top, 1, 1, dust);
+		rect(ctx, x - 9, top + 1, 5, 1, dust);
+		rect(ctx, x + 9, top + 1, 4, 1, dust);
+		if (age === 'dust') return;
+
+		const web = 'rgba(225, 225, 235, 0.6)';
+
+		for (const [corner, toward] of [
+			[x - 7, 1],
+			[x + 15, -1],
+		]) {
+			for (let step = 0; step < 5; step++) {
+				rect(ctx, corner + toward * step, top + 5, 1, 1, web);
+				rect(ctx, corner, top + 5 + step, 1, 1, web);
+			}
+			for (let step = 0; step < 4; step++) rect(ctx, corner + toward * step, top + 8 - step, 1, 1, web);
+		}
+		if (age === 'cobwebs') return;
+
+		for (const [dx, dy, w, h] of [
+			[-9, bottom - top - 4, 4, 2],
+			[3, bottom - top - 3, 5, 2],
+			[12, 2, 3, 3],
+			[-3, 1, 2, 2],
+		]) {
+			rect(ctx, x + dx, top + dy, w, h, '#7a3e1c');
+			rect(ctx, x + dx + 1, top + dy, Math.max(1, w - 2), 1, '#a8582a');
+		}
 	}
 
 	// Whether `who` said something in a session's chat in the last minute and a half ('Claude' for its answers there)
