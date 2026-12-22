@@ -1231,13 +1231,13 @@ export const Stage = styled(
 			font-size: 0.85em;
 		}
 
-		.dock > .tabs {
+		:is(.dock, .reply-card) > .tabs {
 			display: flex;
 			flex-wrap: wrap;
 			gap: 2px;
 		}
 
-		.dock > .tabs button {
+		:is(.dock, .reply-card) > .tabs button {
 			padding: 2px ${space.sm};
 			font-size: 0.85em;
 		}

@@ -2366,6 +2366,7 @@ export default class Universe extends View {
 				onSent: () => this.wake(worker),
 				onClose: () => this.closeCard(),
 				onDelete: this.deleter(worker),
+				onPanel: key => this.openDock(worker, key),
 			}),
 			worker.screen,
 		);
@@ -2404,10 +2405,12 @@ export default class Universe extends View {
 
 		if (!point) return null;
 
+		const stage = this.stageSize ?? this.stage.elem.getBoundingClientRect();
+		// Kept to what the side panel leaves, so it isn't opened under it
 		const { left, top } = cardBeside({
 			point,
 			card: card.getBoundingClientRect(),
-			stage: this.stageSize ?? this.stage.elem.getBoundingClientRect(),
+			stage: { width: this.besideDock(), height: stage.height },
 		});
 
 		return { elem: card, left: `${left}px`, top: `${top}px` };

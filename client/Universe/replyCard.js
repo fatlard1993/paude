@@ -13,6 +13,7 @@ import { forget, recall, remember } from '../storage';
 import refusal from './reason';
 import { sessionKey } from './scene';
 import { afterReply } from './sidePanel';
+import { tabsFor, verbsFor } from './verbs';
 
 // Claude's markdown, sanitized as a file's is: nothing that could pass for a form of paude's own
 const rendered = text => {
@@ -97,7 +98,7 @@ const composer = ({ placeholder, send, actions, keep, session }) => {
 };
 
 // One session's reply, beside its worker. `session` is as the last answer had it.
-export const replyCard = ({ session, onOpen, onSent, onClose, onDelete, note }) => {
+export const replyCard = ({ session, onOpen, onSent, onClose, onDelete, onPanel, note }) => {
 	const { reply, engine } = session;
 	const card = element('div', 'reply-card');
 
@@ -109,6 +110,20 @@ export const replyCard = ({ session, onOpen, onSent, onClose, onDelete, note }) 
 			{ buttons: deleteButton(onDelete) },
 		),
 	);
+	// Its side panel's sections, each pressed opening the panel on it
+	if (onPanel) {
+		const tabs = element('div', 'tabs');
+
+		for (const { key, label, icon, title, hotkey } of tabsFor(verbsFor(session)))
+			tabs.append(
+				button(element('span', 'label', label), () => onPanel(key), {
+					icon,
+					className: 'variant-flat',
+					title: `${title} (${hotkey})`,
+				}),
+			);
+		card.append(tabs);
+	}
 	if (reply?.prompt) card.append(element('div', 'asked', reply.prompt));
 	if (reply?.text) {
 		card.append(rendered(reply.text));
