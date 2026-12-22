@@ -667,6 +667,38 @@ export const failingFor = (sessions, now) => {
 	return since.length ? now - Math.min(...since) : null;
 };
 
+// Whether a session's tool failed since `was`: its last failure newer than it was then
+const freshFault = (was, now) =>
+	now.faultAgo !== undefined && (was.faultAgo === undefined || now.faultAgo < was.faultAgo);
+
+// What moving things sound like this step, from what they were (`was`, a Map by key of { value, moving }) and are
+// (`sources`, each { key, sound, value, at }): a loop for each moving now, and a cue as each starts or comes to rest
+// (`<sound>-start`, `<sound>-stop`). Nothing sounds for a thing first seen. `now` is what to pass as `was` next step
+const STILL = 1e-4;
+
+export const hear = (was, sources) => {
+	const loops = new Map();
+	const cues = [];
+	const now = new Map();
+
+	for (const source of sources) {
+		const before = was.get(source.key);
+		const moving =
+			source.value !== null &&
+			before?.value !== null &&
+			before !== undefined &&
+			Math.abs(source.value - before.value) > STILL;
+
+		now.set(source.key, { value: source.value, moving });
+		if (!before) continue;
+		if (moving) loops.set(source.key, source);
+		if (moving && !before.moving) cues.push({ sound: `${source.sound}-start`, at: source.at });
+		if (!moving && before.moving) cues.push({ sound: `${source.sound}-stop`, at: source.at });
+	}
+
+	return { loops, cues, now };
+};
+
 // Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, files]
 export const clashPairs = workers => {
 	const seated = new Map(
@@ -1259,6 +1291,11 @@ export default class Ship {
 	hits = [];
 	// Thought bubbles over the greys and monitors thinking this frame, drawn last so none hides behind a screen
 	thoughts = [];
+	// Called each step with what's heard: { cues: [{ sound, where }], loops: Map of key to { sound, pan, level } }
+	onSound = null;
+	// The one-off sounds made this step, and what was moving last step
+	cues = [];
+	heardBefore = new Map();
 	time = 0;
 	width = 0;
 	height = 0;
@@ -1631,6 +1668,9 @@ export default class Ship {
 				worker.finishedAt = this.time;
 				this.outgoing.push({ kind: 'reply', key: session.key });
 			}
+			if (worker)
+				for (const sound of this.soundsOf(worker.session, session))
+					this.cueAt(sound, worker.seat ?? this.placeOf(worker));
 			const lounging = resting(session);
 
 			// Its empties don't go with it from the lounge, so a pile is only ever since its cache last went cold: woken,
@@ -2227,7 +2267,11 @@ export default class Ship {
 					manifest: !worked.has(checkout.root),
 				});
 				// Committed: its changes pressed into a crate of their own
-				if (before !== undefined && checkout.unpushed > before) this.packings.set(key, this.time);
+				if (before !== undefined && checkout.unpushed > before) {
+					this.packings.set(key, this.time);
+					if (this.layout?.hold)
+						this.cueAt('press', { x: this.layout.hold.x + this.layout.hold.w / 2, y: this.layout.hold.y });
+				}
 				// Pushed: its pod drops out through the doors under the dock
 				if (before > checkout.unpushed) pushes.push([key, before - checkout.unpushed, project]);
 			}
@@ -2969,6 +3013,7 @@ export default class Ship {
 		this.parcels = this.parcels.filter(({ path, tube }) => tube || path.length);
 		for (const hauler of this.haulers) hauler.time += seconds / HAUL_SECONDS;
 		this.tendBayDoors(calm ? Infinity : seconds);
+		this.listen();
 		this.ashCouches();
 		for (const refuel of this.refuels) refuel.time += seconds / REFUEL_SECONDS;
 		this.refuels = this.refuels.filter(({ time }) => time < 1);
@@ -5713,6 +5758,93 @@ export default class Ship {
 		rect(ctx, tip.x, tip.y, 1, 1, PALETTE.W);
 	}
 
+	// What happens at a session's seat as it changes from `was` to `now`, by sounds.js's cues: its terminal beeping as
+	// it starts asking for you, its skull squeezed as its context is compacted, sparks from a tool failing or a file it
+	// starts sharing with another
+	soundsOf(was, now) {
+		return [
+			now.status === 'waiting' && was.status !== 'waiting' && 'beep',
+			(was.context?.fill ?? 0) - (now.context?.fill ?? 1) >= COMPACTED && 'squeeze',
+			(freshFault(was, now) || (!was.clashes?.length && now.clashes?.length)) && 'sparks',
+		].filter(Boolean);
+	}
+
+	// A one-off sound made at `point` (in world units) this step
+	cueAt(sound, point) {
+		this.cues.push({ sound, at: this.art(point) });
+	}
+
+	// What's moving that makes a sound while it moves, each { key, sound, value, at }: `value` what changing means it's
+	// moving (null while it's at rest whatever it does), `at` where in art pixels. The bay doors' rams; the crane's
+	// motor while it carries a part or presses a commit (not as it idles along its rail); the tube while something's
+	// in it; the tug's thrusters; each shuttle's thrusters and its docking tube
+	soundSources() {
+		const { hold, hangar } = this.layout ?? {};
+		const middle = room => this.art({ x: room.x + room.w / 2, y: room.y + room.d });
+		const tubed = this.parcels.find(({ tube }) => tube);
+		const tug = this.haulers[0] && this.tugFlight(this.haulers[0]);
+		const sources = [];
+
+		if (hold && this.bayDoors)
+			sources.push({ key: 'door:hold', sound: 'door', value: this.bayDoors.hold, at: middle(hold) });
+		if (hangar && this.bayDoors)
+			sources.push({ key: 'door:hangar', sound: 'door', value: this.bayDoors.hangar, at: middle(hangar) });
+		if (hold && this.craneX !== undefined)
+			sources.push({
+				key: 'crane',
+				sound: 'crane',
+				value: this.craneBusy ? this.craneX : null,
+				at: { x: this.craneX, y: this.art({ x: 0, y: hold.y }).y },
+			});
+		sources.push({
+			key: 'tube',
+			sound: 'tube',
+			value: tubed ? this.time : null,
+			at: (tubed?.x !== undefined && this.art(tubed)) || (hold && middle(hold)) || { x: 0, y: 0 },
+		});
+		if (hangar)
+			sources.push({
+				key: 'tug',
+				sound: 'thrusters',
+				value: tug ? tug.x * 1000 + tug.y : null,
+				at: this.art(tug ?? padAt(hangar)),
+			});
+		for (const shuttle of this.shuttles) {
+			const state = this.shuttleAge(shuttle) === null ? null : this.shuttleState(shuttle);
+			const at = this.airlock ? this.art(this.airlock) : { x: 0, y: 0 };
+
+			sources.push(
+				{ key: `shuttle:${shuttle.key}`, sound: 'thrusters', value: state?.away ?? null, at },
+				{ key: `gangway:${shuttle.key}`, sound: 'gangway', value: state?.tube ?? null, at },
+			);
+		}
+
+		return sources;
+	}
+
+	// Where something at `at` (art pixels) is heard from: across the screen left to right, and quieter off it
+	whereHeard(at) {
+		const { x, y } = this.toScreen(at);
+		const inside = x >= 0 && x <= this.width && y >= 0 && y <= this.height;
+
+		return { pan: this.width ? (x / this.width) * 2 - 1 : 0, level: inside ? 1 : 0.25 };
+	}
+
+	// Tells onSound what's heard this step: the cues made, and the loops of what's moving
+	listen() {
+		const { loops, cues, now } = hear(this.heardBefore, this.soundSources());
+
+		if (this.airlock && this.hatchWas !== undefined && this.airlockOpen !== this.hatchWas)
+			cues.push({ sound: 'hatch', at: this.art(this.airlock) });
+		this.hatchWas = this.airlockOpen;
+		this.heardBefore = now;
+		this.onSound?.({
+			cues: [...this.cues, ...cues].map(({ sound, at }) => ({ sound, where: this.whereHeard(at) })),
+			loops: new Map([...loops].map(([key, { sound, at }]) => [key, { sound, ...this.whereHeard(at) }])),
+		});
+		this.cues = [];
+	}
+
 	// The verdict that matters most of several sessions' (whether what each changed was tested since), or null
 	static worstVerdict(sessions) {
 		return VERDICTS.find(state => sessions.some(({ tested }) => tested?.state === state)) ?? null;
@@ -5775,7 +5907,10 @@ export default class Ship {
 	cansOf(worker) {
 		const now = Math.min(MOST.cans, Math.floor(coldOf(worker.session) / CAN_MS));
 
-		if (worker.cans !== undefined && now > worker.cans) worker.tossedAt = this.time;
+		if (worker.cans !== undefined && now > worker.cans) {
+			worker.tossedAt = this.time;
+			this.cueAt('can', this.placeOf(worker));
+		}
 		worker.cans = now;
 
 		return this.time - (worker.tossedAt ?? -Infinity) < TOSS_SECONDS ? now - 1 : now;
@@ -7948,6 +8083,7 @@ export default class Ship {
 				this.art(holdSpotAt(hold, this.cradleOf('hold', this.cargo[pressing].key, pressing).index)).x + 3) ||
 			left + 8 + (right - left - 16) * (0.5 + 0.5 * Math.sin(this.time * CRANE_WANDER));
 
+		this.craneBusy = Boolean(carrying) || pressing >= 0;
 		this.craneX ??= goal;
 		// Carrying, right over its load; else easing there
 		this.craneX = carrying

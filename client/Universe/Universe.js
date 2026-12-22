@@ -21,7 +21,8 @@ import {
 } from '../api';
 import { Bar, ghostButton } from '../Bar';
 import { breadcrumbs } from '../Breadcrumbs';
-import { button, element } from '../dom';
+import { button, element, icon } from '../dom';
+import { cue, heard, setSounds, soundsOn } from './sounds';
 import { certificateSteps } from '../../shared/certificateSteps';
 import { certificateUrl, identity, serverName } from '../identity';
 import { hueOf, onServersChange, setServers } from '../servers';
@@ -326,11 +327,23 @@ export default class Universe extends View {
 			current: 'Universe',
 			addCleanup: (name, stop) => this.addCleanup(name, stop),
 		});
-		// A step in and out by button, in the bar as every page's actions are, for a hand without a wheel or a pinch;
-		// + and - do the same
 		// Finding a session from anywhere on the ship, whatever's looked at: the owner's, who has every session to find
 		if (identity()?.owner)
 			ghostButton(bar, { icon: 'magnifying-glass', title: 'Find a session (/)', onPress: () => this.findAnywhere() });
+		// The ship's sounds, off until turned on here
+		const sound = ghostButton(bar, {
+			icon: soundsOn() ? 'volume-high' : 'volume-xmark',
+			title: 'Sounds',
+			onPress: () => {
+				setSounds(!soundsOn());
+				sound.replaceChildren(icon(soundsOn() ? 'volume-high' : 'volume-xmark'));
+				sound.title = soundsOn() ? 'Sounds: on' : 'Sounds: off';
+			},
+		});
+
+		sound.title = soundsOn() ? 'Sounds: on' : 'Sounds: off';
+		// A step in and out by button, in the bar as every page's actions are, for a hand without a wheel or a pinch;
+		// + and - do the same
 		this.zoomButtons = {
 			in: ghostButton(bar, { icon: 'magnifying-glass-plus', title: 'Zoom in (+)', onPress: () => this.zoomBy(2) }),
 			out: ghostButton(bar, { icon: 'magnifying-glass-minus', title: 'Zoom out (-)', onPress: () => this.zoomBy(0.5) }),
@@ -443,6 +456,12 @@ export default class Universe extends View {
 
 		this.reserve(ship);
 		ship.ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+		// Only the ship aboard is heard
+		ship.onSound = ({ cues, loops }) => {
+			if (ship !== this.aboard) return;
+			for (const { sound, where } of cues) cue(sound, where);
+			heard(loops);
+		};
 		try {
 			ship.pressTaught = localStorage.getItem(PRESS_TAUGHT) === '1';
 		} catch {
@@ -632,6 +651,7 @@ export default class Universe extends View {
 			this.closeCard();
 			this.closeDock();
 			this.select(null);
+			heard(new Map());
 			this.aboard = ship;
 			// Beamed to from the one screen: the ship left stays in view beside, in place of the one beamed to
 			if (apart) {
@@ -786,7 +806,10 @@ export default class Universe extends View {
 		};
 
 		frame = requestAnimationFrame(tick);
-		this.addCleanup('frames', () => cancelAnimationFrame(frame));
+		this.addCleanup('frames', () => {
+			cancelAnimationFrame(frame);
+			heard(new Map());
+		});
 	}
 
 	frameMs() {
