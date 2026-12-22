@@ -137,8 +137,10 @@ const stateOf = item =>
 		.filter(Boolean)
 		.join(' · ');
 
+const askedBy = item => `by ${item.author}${item.reviewed === undefined ? '' : ', pushed since your review'}`;
+
 const pullRequest = item => {
-	const state = item.role === 'asked' ? `by ${item.author}` : stateOf(item);
+	const state = item.role === 'asked' ? askedBy(item) : stateOf(item);
 
 	return [
 		linkTo(item.url, pullRequestName(item)),

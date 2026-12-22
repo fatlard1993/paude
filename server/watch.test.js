@@ -81,6 +81,12 @@ test("what's typed in is marked paude's, a line a change", () => {
 	]);
 });
 
+test('one pushed to since the review names both commits, to read what changed between them', () => {
+	expect(lookPrompt([{ ...about, kind: 'returned', author: 'ana', reviewed: 'aaa', head: 'bbb' }])).toContain(
+		'ana pushed since your review of aaa, now at bbb',
+	);
+});
+
 test('the rules say it is read only; the brief lists what stands out as it starts', () => {
 	const brief = watchBrief(
 		read(item({ ci: 'failing', failing: ['test'] }), item({ key: 'me/app#2', number: 2 }), {

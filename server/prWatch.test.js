@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { compare, itemOf, layerOf } from './prWatch';
+import { SEARCHES, compare, itemOf, layerOf, readWatched } from './prWatch';
 
 const person = login => ({ __typename: 'User', login });
 const bot = login => ({ __typename: 'Bot', login });
@@ -148,9 +148,55 @@ test('a review asked of the person: when it is asked, and when its author pushes
 	expect(kinds(read(asked()), read())).toEqual([]);
 });
 
+const reviewedAt = (oid, state = 'CHANGES_REQUESTED') => ({
+	author: person('ana'),
+	viewerLatestReview: { commit: oid && { oid } },
+	latestOpinionatedReviews: { nodes: [{ author: { login: 'me' }, state }] },
+});
+
+const readAsked = (requested, reviewed) =>
+	readWatched({
+		role: 'asked',
+		run: async args => {
+			const nodes = args.includes(`q=${SEARCHES.asked[0]}`) ? requested : reviewed;
+
+			return { code: 0, out: JSON.stringify({ data: { viewer: { login: 'me' }, search: { issueCount: nodes.length, nodes } } }) };
+		},
+	});
+
+test('one the person reviewed waits on them again once its author pushes, asked again or not', async () => {
+	const answered = await readAsked([], [node(reviewedAt('aaa'))]);
+	const fixed = await readAsked([], [node({ ...reviewedAt('aaa'), headRefOid: 'bbb' })]);
+
+	expect(answered.items).toEqual([]);
+	expect(compare(answered, fixed).changes).toEqual([
+		expect.objectContaining({ kind: 'returned', author: 'ana', reviewed: 'aaa', head: 'bbb' }),
+	]);
+	expect(kinds(fixed, fixed)).toEqual([]);
+	expect((await readAsked([], [node(reviewedAt(null))])).items).toMatchObject([{ reviewed: null }]);
+});
+
+test('an approval stands through later pushes, until it is dismissed', async () => {
+	const pushed = state => readAsked([], [node({ ...reviewedAt('aaa', state), headRefOid: 'bbb' })]);
+
+	expect((await pushed('APPROVED')).items).toEqual([]);
+	expect((await pushed('DISMISSED')).items).toHaveLength(1);
+});
+
+test('a review and a push, or a push and a new request, between two reads is still a new turn', async () => {
+	const asked = await readAsked([node({ author: person('ana') })], []);
+	const back = await readAsked([], [node({ ...reviewedAt('aaa'), headRefOid: 'bbb' })]);
+	const again = await readAsked([], [node({ ...reviewedAt('bbb'), headRefOid: 'ccc' })]);
+	const askedAgain = await readAsked([node({ author: person('ana'), headRefOid: 'bbb' })], []);
+
+	expect(kinds(asked, back)).toEqual(['returned']);
+	expect(kinds(back, again)).toEqual(['returned']);
+	expect(kinds(back, askedAgain)).toEqual(['requested']);
+});
+
 test('what needs looking into goes to the watch, the rest paude says itself', () => {
-	expect(['failing', 'conflict', 'changes-requested', 'feedback', 'requested'].map(kind => layerOf({ kind }))).toEqual(
-		Array(5).fill('look'),
+	expect(['failing', 'conflict', 'changes-requested', 'feedback', 'requested', 'returned'].map(kind => layerOf({ kind }))).toEqual(
+		Array(6).fill('look'),
 	);
 	expect(['passing', 'mergeable', 'approved', 'ready', 'closed', 'pushed'].map(kind => layerOf({ kind }))).toEqual(
 		Array(6).fill('say'),

@@ -15,7 +15,7 @@ test('a watch that is off says what turning it on does, whichever watch it is', 
 	expect(summaryOf({ ...pulls, on: false })).toBe(
 		'Off. Turned on, it reads GitHub every 5 minutes for your pull requests and starts a Claude session.',
 	);
-	expect(summaryOf({ ...reviews, on: false })).toContain('every 5 minutes for reviews asked of you and starts');
+	expect(summaryOf({ ...reviews, on: false })).toContain('every 5 minutes for reviews waiting on you and starts');
 	expect(summaryOf({ ...oncall, on: false })).toBe(
 		'Off. Turned on, it runs sweep, brief on schedule and starts a Claude session.',
 	);

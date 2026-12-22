@@ -62,6 +62,8 @@ const foundOne = (number, title, author, state) =>
 		},
 	});
 
+const FOUND_NONE = JSON.stringify({ data: { viewer: { login: 'tester' }, search: { issueCount: 0, nodes: [] } } });
+
 // A throwaway paude: its own data, settings and a git project ("demo") with a file the fake names. `claude` is the
 // real one when given; the fake otherwise, `fake` choosing how it behaves.
 // `noPullRequest`: a gh that finds no pull request for any branch, so the Review tab offers to open one
@@ -98,7 +100,7 @@ export const startServer = async ({
 			.join(':');
 	if (noPullRequest || pullRequests) {
 		const answer = pullRequests
-			? `case "$*" in *author:@me*) echo '${foundOne(7, 'Lock per user', 'tester', 'FAILURE')}';; *) echo '${foundOne(9, 'Read the config once', 'ana', 'SUCCESS')}';; esac`
+			? `case "$*" in *reviewed-by:@me*) echo '${FOUND_NONE}';; *author:@me*) echo '${foundOne(7, 'Lock per user', 'tester', 'FAILURE')}';; *) echo '${foundOne(9, 'Read the config once', 'ana', 'SUCCESS')}';; esac`
 			: 'echo "no pull requests found for branch" >&2\nexit 1';
 
 		await mkdir(path.join(dir, 'bin'));

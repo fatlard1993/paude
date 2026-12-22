@@ -4363,7 +4363,7 @@ test(
 				1,
 				'Off. Turned on, it reads GitHub every 5 minutes for your pull requests and starts a Claude session.',
 			);
-			await row(2, 'for reviews asked of you and starts a Claude session.');
+			await row(2, 'for reviews waiting on you and starts a Claude session.');
 			await row(3, 'Off. Turned on, it runs sweep on schedule and starts a Claude session.');
 			await row(3, 'Needs a value for CHANNEL.');
 			await wait(1000);

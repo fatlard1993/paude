@@ -15,7 +15,7 @@ const wouldDo = watch => {
 	const checks = Object.keys(watch.checks ?? {});
 
 	return watch.builtIn
-		? `reads GitHub every 5 minutes for ${watch.name === PULL_REQUESTS ? 'your pull requests' : 'reviews asked of you'}`
+		? `reads GitHub every 5 minutes for ${watch.name === PULL_REQUESTS ? 'your pull requests' : 'reviews waiting on you'}`
 		: `runs ${checks.join(', ') || 'no checks yet'}${checks.length ? ' on schedule' : ''}`;
 };
 
@@ -51,6 +51,7 @@ const CHANGES = {
 	closed: () => 'merged or closed',
 	feedback: change => `new from ${change.from}`,
 	requested: change => `${change.author} asks for your review`,
+	returned: change => `${change.author} pushed since your review`,
 	pushed: change => `${change.author} pushed`,
 };
 

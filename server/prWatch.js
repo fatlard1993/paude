@@ -3,13 +3,17 @@ import os from 'os';
 import { gh } from './gh';
 import { GitError } from './git';
 
-// The pull requests a watch follows, each read in one GitHub search: the open ones the person wrote, and the open ones
-// waiting on their review. Each comes back as the few states worth hearing a change in, and two reads compared give
-// the changes, each for paude to say on its own or for the watch's Claude to look into.
+// The pull requests a watch follows: the open ones the person wrote, and the open ones waiting on their review, asked
+// for or pushed to since they reviewed. Each comes back as the few states worth hearing a change in, and two reads
+// compared give the changes, each for paude to say on its own or for the watch's Claude to look into.
 
 export const SEARCHES = {
-	mine: 'is:pr is:open author:@me archived:false',
-	asked: 'is:pr is:open review-requested:@me archived:false',
+	mine: ['is:pr is:open author:@me archived:false'],
+	// GitHub drops a review request once it's answered, and an author who pushes fixes needn't ask again
+	asked: [
+		'is:pr is:open review-requested:@me archived:false',
+		'is:pr is:open draft:false reviewed-by:@me -author:@me -review-requested:@me archived:false sort:updated-desc',
+	],
 };
 const MOST = 50;
 
@@ -27,6 +31,8 @@ const QUERY = `query($q: String!, $most: Int!) {
 				... on StatusContext { context state }
 			} } } } } }
 			reviewThreads(first: 100) { nodes { isResolved comments(last: 1) { nodes { ${AUTHOR} createdAt url } } } }
+			viewerLatestReview { commit { oid } }
+			latestOpinionatedReviews(first: 100) { nodes { state author { login } } }
 			latestReviews(first: 20) { nodes { ${AUTHOR} submittedAt url } }
 			comments(last: 20) { nodes { ${AUTHOR} createdAt url } }
 		} }
@@ -61,6 +67,12 @@ const heardOf = (node, me, ignore) =>
 		.filter(({ author }) => author && author.__typename !== 'Bot' && author.login !== me && !ignore.some(login => sameLogin(login, author.login)))
 		.reduce((latest, said) => (!latest || said.createdAt > latest.at ? { at: said.createdAt, from: said.author.login, link: said.url } : latest), null);
 
+// One the person reviewed waits on them again once its author pushes, unless they approved it: an approval stands until
+// GitHub dismisses it
+export const isBack = (node, me) =>
+	node.viewerLatestReview?.commit?.oid !== node.headRefOid &&
+	!node.latestOpinionatedReviews.nodes.some(({ author, state }) => author?.login === me && state === 'APPROVED');
+
 export const itemOf = (node, role, me, ignore = []) => {
 	const repo = node.repository.nameWithOwner;
 	const item = {
@@ -88,22 +100,35 @@ export const itemOf = (node, role, me, ignore = []) => {
 	};
 };
 
-// The pull requests of one role, or a GitError saying what gh said. `truncated` names the role when its search found
-// more than it read, whose unread ones a comparison mustn't take for closed.
-export const readWatched = async ({ role, cwd = os.homedir(), ignore = [] }) => {
-	const { code, out, err } = await gh(
-		['api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=${SEARCHES[role]}`, '-F', `most=${MOST}`],
+const search = async (query, { role, cwd, run }) => {
+	const { code, out, err } = await run(
+		['api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=${query}`, '-F', `most=${MOST}`],
 		cwd,
 	);
 
 	if (code !== 0) throw new GitError(err || `gh could not search for ${role === 'mine' ? 'your' : 'requested'} pull requests`);
 
-	const { viewer, search } = JSON.parse(out).data;
-	const nodes = search.nodes.filter(node => node.repository);
+	const { viewer, search: found } = JSON.parse(out).data;
+	const nodes = found.nodes.filter(node => node.repository);
+
+	return { me: viewer.login, nodes, truncated: found.issueCount > nodes.length };
+};
+
+// The pull requests of one role, or a GitError saying what gh said. `truncated` names the role when its search found
+// more than it read, whose unread ones a comparison mustn't take for closed.
+export const readWatched = async ({ role, cwd = os.homedir(), ignore = [], run = gh }) => {
+	const [first, reviewed] = await Promise.all(SEARCHES[role].map(query => search(query, { role, cwd, run })));
+	const back = (reviewed?.nodes ?? []).filter(node => isBack(node, reviewed.me));
 
 	return {
-		items: nodes.map(node => itemOf(node, role, viewer.login, ignore)),
-		truncated: search.issueCount > nodes.length ? [role] : [],
+		items: [
+			...first.nodes.map(node => itemOf(node, role, first.me, ignore)),
+			...back.map(node => ({
+				...itemOf(node, role, reviewed.me, ignore),
+				reviewed: node.viewerLatestReview?.commit?.oid ?? null,
+			})),
+		],
+		truncated: first.truncated ? [role] : [],
 	};
 };
 
@@ -156,7 +181,13 @@ export const compare = (before, after) => {
 		if (item.role === 'asked') {
 			const prior = earlier?.role === 'asked' ? earlier : null;
 
-			if (!prior) return [{ ...about(item), kind: 'requested', author: item.author }];
+			// Reviewed since the last read, or asked for again: a new turn of the person's, whatever was said of the last
+			if (!prior || prior.reviewed !== item.reviewed)
+				return [
+					item.reviewed === undefined
+						? { ...about(item), kind: 'requested', author: item.author }
+						: { ...about(item), kind: 'returned', author: item.author, reviewed: item.reviewed, head: item.head },
+				];
 
 			return prior.head === item.head ? [] : [{ ...about(item), kind: 'pushed', author: item.author }];
 		}
@@ -174,6 +205,6 @@ export const compare = (before, after) => {
 // Who answers a change: paude says it as it is, or the watch's Claude looks into it first (reads the failed check's log,
 // the conflict, what the reviewer said, what a review asked of the person changes) and says what it found and what it
 // would do
-const LOOK_INTO = new Set(['failing', 'conflict', 'changes-requested', 'feedback', 'requested']);
+const LOOK_INTO = new Set(['failing', 'conflict', 'changes-requested', 'feedback', 'requested', 'returned']);
 
 export const layerOf = change => (LOOK_INTO.has(change.kind) ? 'look' : 'say');

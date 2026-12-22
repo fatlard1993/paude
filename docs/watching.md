@@ -332,11 +332,12 @@ Its power button turns the watch on and off, and it reads itself again every hal
 
 ## Watching for reviews asked of you
 
-The **Reviews** watch reads the open pull requests waiting on your review. Turn it on from the [list of watches](#the-list-of-watches), with its panel's power button, or with `paude watch reviews on`; `paude watch reviews off` stops it, and `paude watch reviews` says how it stands.
+The **Reviews** watch reads the open pull requests waiting on your review: those asking for it, and those you've reviewed whose author has pushed since, whether or not they asked again. Turn it on from the [list of watches](#the-list-of-watches), with its panel's power button, or with `paude watch reviews on`; `paude watch reviews off` stops it, and `paude watch reviews` says how it stands.
 
 It works as the pull request watch does: the same reads every five minutes, the same [limits on its session](#what-it-isnt-allowed-to-do), and what's already waiting listed once in its opening brief.
 
 - A review newly asked of you is typed into its session, with the project here that is its repository. Claude says what it is, how big, and where to look first, and may propose a session in a worktree on it (`paude start --worktree ... --from <pull request>`), which paude asks you about first.
+- One you reviewed comes back when its author pushes: Claude reads what you asked for and what changed since, and says what's settled and what isn't. One you approved doesn't come back unless GitHub dismisses the approval, nor does a draft. A rebase counts as a push, and Claude says when that's all it was.
 - New commits on one that waits are said by paude in the session's chat.
 
 ## Watches of your own

@@ -12,9 +12,9 @@ import { watchSettings } from './watchSettings';
 import { PULL_REQUESTS, REVIEWS, setWatchSession } from './watchSessions';
 
 // The watches paude has built in, each a session of the machine's own that paude tells what changed on GitHub: one on
-// the owner's own pull requests, one on the reviews asked of them. paude reads GitHub itself and says what needs no looking into in the session's chat;
-// what does (a failing check, a conflict, what a reviewer said) is typed into the session once Claude is idle, for it
-// to look into and say what it found. A read that finds nothing new costs no Claude at all.
+// the owner's own pull requests, one on the reviews that wait on them. paude reads GitHub itself and says what needs no
+// looking into in the session's chat; what does (a failing check, a conflict, what a reviewer said) is typed into the
+// session once Claude is idle, for it to look into and say what it found. A read that finds nothing new costs no Claude at all.
 export const READ_EVERY_MS = 5 * 60 * 1000;
 const DELIVER_EVERY_MS = 30 * 1000;
 const PAUDE = { author: 'paude', authorId: 'paude' };
@@ -33,6 +33,7 @@ export const sayLine = change =>
 		ready: `${pr(change)}: approved, checks passing, no conflicts: ready to merge.`,
 		closed: `${pr(change)}: merged or closed.`,
 		requested: `${change.author} asks for your review of ${pr(change)}.`,
+		returned: `${change.author} pushed to ${pr(change)} since your review.`,
 		pushed: `${change.author} pushed to ${pr(change)}, which waits on your review.`,
 	})[change.kind] + ` ${change.url}`;
 
@@ -43,6 +44,7 @@ const lookLine = change =>
 		'changes-requested': `- ${pr(change)} ${change.url}: changes requested`,
 		feedback: `- ${pr(change)} ${change.url}: new from ${change.from} at ${change.at}: ${change.link}`,
 		requested: `- ${pr(change)} ${change.url}: ${change.author} asks for your review`,
+		returned: `- ${pr(change)} ${change.url}: ${change.author} pushed since your review${change.reviewed ? ` of ${change.reviewed}` : ''}, now at ${change.head}`,
 	})[change.kind];
 
 const sessionWords = ({ id, title, project, worktree, live, status }) =>
@@ -77,7 +79,7 @@ export const lookPrompt = (changes, owners = {}) =>
 
 const lineOf = item =>
 	item.role === 'asked'
-		? `- ${item.repo}#${item.number} "${item.title}" by ${item.author}, waiting on your review: ${item.url}`
+		? `- ${item.repo}#${item.number} "${item.title}" by ${item.author}, ${item.reviewed === undefined ? 'waiting on your review' : 'pushed to since your review'}: ${item.url}`
 		: `- ${item.repo}#${item.number} "${item.title}"${item.draft ? ' (draft)' : ''}: ${[
 				item.ci === 'failing' && `checks failing (${item.failing.join(', ')})`,
 				item.merge === 'conflict' && 'conflicts with its base',
@@ -125,9 +127,11 @@ const KINDS = {
 		reads: "the open pull requests waiting on the person's review",
 		what: 'the reviews asked of you',
 		turnOn: 'paude watch reviews on',
-		typed: 'a review newly asked of the person. New commits on one that waits are said in the chat',
+		typed:
+			'a review newly asked of the person, or one they reviewed that its author has pushed to since, asked again or not. New commits on one that waits are said in the chat',
 		looks: [
 			'- A review asked of the person: read what it changes (`gh pr view <url>`, `gh pr diff <url> --name-only`) and say in a few lines what it is, how big, and where to look first.',
+			"- One pushed to since the person's review: read what their review asked (`gh pr view <url> --comments`, and the review comments through `gh api`), what the author answered, and what changed between the two commits paude names (`gh api repos/<owner>/<repo>/compare/<reviewed>...<head>`), and say which points are settled, which aren't, and what else changed. Say so when it was only rebased.",
 		],
 		handOn:
 			'The review itself goes elsewhere, and paude says under each which project is its repository. Propose it by doing it: `paude start --project <project> --worktree <short-name> --from <pull request link> -- "<what to review, and where to look first>"` starts a session in a new worktree on the pull request.',
