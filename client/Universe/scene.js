@@ -15,7 +15,7 @@ import {
 	standingSpot,
 } from './floor';
 import { drawLighting, lightOf } from './lighting';
-import { FORMS, drawCore, drawHousing } from './machine';
+import { FORMS, drawCore, drawFailing, drawHousing } from './machine';
 import { pixelText, textWidth } from './retro';
 import {
 	TANK_COLORS,
@@ -642,6 +642,30 @@ const AGES = [
 ];
 
 export const podAge = (since, now) => (since && AGES.find(([, days]) => now - since >= days * 86_400_000)?.[0]) || null;
+
+// How what's failing its tests smokes, by how long it has (`failing`, ms; null while nothing fails): a wisp at first,
+// thicker and taller over half an hour, and past an hour on fire
+export const smokeOf = failing => {
+	if (failing === null) return null;
+
+	const grown = Math.min(1, failing / 1_800_000);
+
+	return {
+		puffs: 2 + Math.round(grown * 4),
+		size: 1 + Math.round(grown * 3),
+		height: 8 + Math.round(grown * 14),
+		fire: failing >= 3_600_000,
+	};
+};
+
+// How long the longest failing of `sessions` has failed its tests, in ms; null when none is failing
+export const failingFor = (sessions, now) => {
+	const since = sessions
+		.filter(({ tested }) => tested?.state === 'failing')
+		.map(({ tested }) => tested.failingSince ?? now);
+
+	return since.length ? now - Math.min(...since) : null;
+};
 
 // Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, files]
 export const clashPairs = workers => {
@@ -3979,6 +4003,7 @@ export default class Ship {
 						sockets,
 						verdict,
 						tested,
+						smoke: smokeOf(failingFor(sessions, Date.now())),
 						pressure,
 						fed: this.fed?.get(bay.name) ?? [],
 					});
@@ -5723,6 +5748,16 @@ export default class Ship {
 						}
 						rect(ctx, at.x - 9, at.y - 1, 19, 2, PALETTE.m);
 						if (verdict === 'current') rect(ctx, at.x - 1, at.y - 8, 3, 3, color);
+						if (verdict === 'failing')
+							drawFailing(
+								ctx,
+								{ x: at.x, y: at.y - 18 },
+								{
+									smoke: smokeOf(failingFor(sessions, Date.now())),
+									time: this.time,
+									seed: seeded(bay.name),
+								},
+							);
 						this.hits.push({
 							...this.toScreen({ x: at.x, y: at.y - 9 }),
 							r: 8 * this.camera.zoom,

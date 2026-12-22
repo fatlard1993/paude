@@ -505,6 +505,7 @@ const testedOf = session =>
 			verdict && {
 				state: verdict.state,
 				said: verdict.said,
+				failingSince: verdict.failingSince,
 				touching: verdict.touching.map(file => path.join(session.cwd, file)),
 			}
 		);
@@ -800,7 +801,7 @@ export const universe = async identity => {
 				context: context ?? undefined,
 				untilCompact: session.untilCompact?.() ?? undefined,
 				assets: assets ?? 0,
-				tested: tested ? { state: tested.state, said: tested.said } : undefined,
+				tested: tested ? { state: tested.state, said: tested.said, failingSince: tested.failingSince } : undefined,
 				touching: tested?.touching ?? [],
 				...busy,
 				talk,

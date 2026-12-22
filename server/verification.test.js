@@ -103,6 +103,11 @@ test('the verdict: tested since the last change, changed since, failing, or neve
 		edited: ['a.js'],
 	});
 	expect(verdictOf({ runs: [], edited: [file('a.js', 5)] })).toEqual({ state: 'untested', edited: ['a.js'] });
+	// Failing since the first run to fail after the last to pass
+	expect(
+		verdictOf({ runs: [run(5, false), run(10, true), run(20, false), run(30, false)], edited: [] }).failingSince,
+	).toBe(20);
+	expect(verdictOf({ runs: [run(5, false), run(8, false)], edited: [] }).failingSince).toBe(5);
 
 	expect(sayVerdict({ state: 'stale', run: run(Date.now(), true), edited: ['c.js', 'b.js'] })).toBe(
 		'2 files changed since the last passing test run (bun test, just now): c.js, b.js.',

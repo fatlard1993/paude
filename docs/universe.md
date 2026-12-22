@@ -87,7 +87,7 @@ Stopped sessions walk to the lounge to watch TV with a beer, the empties piling 
 
 ## What the work makes
 
-What the work makes leaves its module. A reply flies forward to the bridge, a changed file rides to the hold, and each deck's QA bench lights by whether what changed was tested since. Space streams past faster the faster the ship burns its fuel.
+What the work makes leaves its module. A reply flies forward to the bridge, a changed file rides to the hold, and each deck's QA bench lights by whether what changed was tested since. Where the latest test run failed, the bench (or the machine's test light) smokes: a wisp at first, thicker and taller over half an hour, and on fire once it has failed for an hour, counted from the first run to fail after the last to pass. Space streams past faster the faster the ship burns its fuel.
 
 The ship itself is its health at a glance: each terminal shows on its screen whether its session is at work, waiting for you or has news, the tanks show the fuel, and the hold carries a pod for every repository with work not yet pushed. The bridge's card counts the same in big numbers. **Projects** lists every project, the untouched ones too, to start a session in; another paude's is started there from here. What needs you is listed at the top and marked at any zoom, and a reply opens right there to read and answer.
 

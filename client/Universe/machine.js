@@ -523,6 +523,7 @@ export const drawHousing = (
 		sockets = { left: [], right: [] },
 		verdict,
 		tested,
+		smoke,
 		pressure,
 		fed = [],
 	},
@@ -593,7 +594,7 @@ export const drawHousing = (
 		ctx.globalAlpha = 1;
 	}
 	if (asking) rect(ctx, body.x, top, body.w, 2, PALETTE.Y);
-	health(ctx, { x: body.x + body.w - 5, y: top }, { verdict, tested, time, seed, working: state === 'working' });
+	health(ctx, { x: body.x + body.w - 5, y: top }, { verdict, tested, time, seed, working: state === 'working', smoke });
 	pending(ctx, { from, to, top, floor, body }, { changed, pressure, pullRequest, time, working: state === 'working' });
 
 	const socketAt = (side, index) => ({ x: side < 0 ? from - 1 : to, y: Math.round(pylonTop + first + index * pitch) });
@@ -654,16 +655,47 @@ const weather = (ctx, { x, y, w, h }, { history = {}, state, time, seed }) => {
 	}
 };
 
-// Its tests' light; a stale one blinking and a failing one sparking and smoking only while it's at work
-const health = (ctx, { x, y }, { verdict, tested, time, seed, working }) => {
+// Smoke going up from `at` over what's failing its tests, `smoke` from smokeOf: thicker and taller the longer it has
+// failed, and past an hour a small fire flickering at its foot
+export const drawFailing = (ctx, at, { smoke, time, seed }) => {
+	const { x, y } = at;
+
+	for (let puff = 0; puff < smoke.puffs; puff++) {
+		const rise = (time * 0.45 + puff / smoke.puffs + seed) % 1;
+		const size = 2 + Math.round(rise * smoke.size);
+
+		ctx.globalAlpha = 0.5 * (1 - rise);
+		rect(
+			ctx,
+			Math.round(x - size / 2 + Math.sin(time * 1.3 + puff * 2) * 2 * rise),
+			Math.round(y - 4 - rise * smoke.height),
+			size,
+			Math.max(2, size - 1),
+			rise < 0.2 && smoke.fire ? '#3a3036' : '#6a6f78',
+		);
+		ctx.globalAlpha = 1;
+	}
+	if (!smoke.fire) return;
+	for (let tongue = 0; tongue < 3; tongue++) {
+		const tall = 2 + ((Math.floor(time * 9) + tongue * 2) % 3);
+
+		rect(ctx, Math.round(x) - 2 + tongue * 2, y - tall, 1, tall, tongue === 1 ? PALETTE.y : '#e8603a');
+		rect(ctx, Math.round(x) - 2 + tongue * 2, y - tall, 1, 1, PALETTE.W);
+	}
+};
+
+// Its tests' light: a stale one blinking, a failing one sparking while it's at work, and smoking by how long it has
+// failed (`smoke`, from smokeOf)
+const health = (ctx, { x, y }, { verdict, tested, time, seed, working, smoke }) => {
 	if (!verdict) return;
 
-	const failing = tested === 'failing' && working;
 	const blink = working && tested === 'stale' && Math.floor(time * 2) % 2;
 
 	rect(ctx, Math.round(x) - 2, y - 3, 5, 3, PALETTE.k);
 	rect(ctx, Math.round(x) - 1, y - 2, 3, 1, blink ? '#3a3020' : verdict);
-	if (!failing) return;
+	if (tested !== 'failing') return;
+	if (smoke) drawFailing(ctx, { x, y: y - 3 }, { smoke, time, seed });
+	if (!working) return;
 	for (let spark = 0; spark < 4; spark++) {
 		const along = (time * 2.2 + spark / 4 + seed) % 1;
 		const angle = Math.PI * (1.15 + ((spark * 37) % 70) / 100);
@@ -676,13 +708,6 @@ const health = (ctx, { x, y }, { verdict, tested, time, seed, working }) => {
 			1,
 			along < 0.5 ? PALETTE.W : PALETTE.y,
 		);
-	}
-	for (let puff = 0; puff < 3; puff++) {
-		const rise = (time * 0.5 + puff / 3) % 1;
-
-		ctx.globalAlpha = 0.45 * (1 - rise);
-		rect(ctx, Math.round(x) - 2 + puff, y - 6 - Math.round(rise * 10), 3, 2, '#6a6f78');
-		ctx.globalAlpha = 1;
 	}
 };
 

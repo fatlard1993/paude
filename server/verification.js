@@ -61,9 +61,10 @@ export const testRunsOf = (turns, taskRuns = []) =>
 		.filter(run => Number.isFinite(run.at))
 		.sort((a, b) => a.at - b.at);
 
-// Where things stand, from the runs and when each changed file last changed: { state, run, edited }, where state is
-// 'current' (a passing run since the last change), 'stale' (changed since the last passing run), 'failing' (the
-// latest run failed) or 'untested' (changes, and no run); null with neither changes nor runs
+// Where things stand, from the runs and when each changed file last changed: { state, run, edited, failingSince },
+// where state is 'current' (a passing run since the last change), 'stale' (changed since the last passing run),
+// 'failing' (the latest run failed, since `failingSince`) or 'untested' (changes, and no run); null with neither
+// changes nor runs
 export const verdictOf = ({ runs, edited }) => {
 	if (!runs.length && !edited.length) return null;
 
@@ -75,7 +76,14 @@ export const verdictOf = ({ runs, edited }) => {
 		.map(file => file.path);
 
 	if (!runs.length) return { state: 'untested', edited: since };
-	if (!latest.ok) return { state: 'failing', run: latest, edited: since };
+	// Failing since the first run to fail after the last to pass
+	if (!latest.ok)
+		return {
+			state: 'failing',
+			run: latest,
+			edited: since,
+			failingSince: runs.find(run => !run.ok && run.at > (passed?.at ?? -Infinity)).at,
+		};
 	if (since.length) return { state: 'stale', run: passed, edited: since };
 
 	return { state: 'current', run: passed, edited: [] };

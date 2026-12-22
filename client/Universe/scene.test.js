@@ -4,6 +4,8 @@ import { huesApart } from '../../shared/hues';
 import Ship, {
 	addMinutes,
 	clashPairs,
+	failingFor,
+	smokeOf,
 	podAge,
 	BEFORE_SCREEN,
 	BEHIND_CONSOLE,
@@ -4495,4 +4497,18 @@ test('a pod gathers dust after a day of its work waiting to ship, cobwebs after 
 	expect(podAge(now - DAY, now)).toBe('dust');
 	expect(podAge(now - 3 * DAY, now)).toBe('cobwebs');
 	expect(podAge(now - 8 * DAY, now)).toBe('rust');
+});
+
+test('what fails its tests smokes, thicker the longer the longest of them has failed, and burns past an hour', () => {
+	const MINUTE = 60_000;
+	const now = 1000 * MINUTE;
+	const failing = since => ({ tested: { state: 'failing', failingSince: since } });
+
+	expect(failingFor([{ tested: { state: 'current' } }], now)).toBeNull();
+	expect(failingFor([failing(now - 5 * MINUTE), failing(now - 40 * MINUTE), {}], now)).toBe(40 * MINUTE);
+	expect(smokeOf(null)).toBeNull();
+	expect(smokeOf(0)).toMatchObject({ puffs: 2, fire: false });
+	expect(smokeOf(30 * MINUTE).puffs).toBeGreaterThan(smokeOf(5 * MINUTE).puffs);
+	expect(smokeOf(59 * MINUTE).fire).toBe(false);
+	expect(smokeOf(60 * MINUTE).fire).toBe(true);
 });
