@@ -83,6 +83,13 @@ export default class GitPanel extends Panel {
 		this.options.openDiff({ ...source, ...(this.repo && { repo: this.repo }) });
 	}
 
+	// Shown on the repository at `root` (one the session worked in, its own folder's or another's)
+	showRepo(root) {
+		this.repo = root;
+
+		return this.refresh();
+	}
+
 	// Each repository the session worked in, its folder's first: one gone from the list falls back to the first there
 	async loadRepos() {
 		const { body, response } = await getGit(this.options.place, 'repos');

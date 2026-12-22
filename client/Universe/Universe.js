@@ -41,6 +41,7 @@ import { ink, isHue } from '../../shared/hues';
 import { openSessionOn } from '../openSession';
 import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf } from './shown';
 import olderPaude from './olderPaude';
+import { checkoutDock, checkoutPlace } from './checkoutDock';
 import { dockCard } from './dock';
 import { tabsFor, verbsFor } from './verbs';
 import { machineDock } from './machineDock';
@@ -58,7 +59,6 @@ import {
 	plural,
 	shipWords,
 	titled,
-	whereWorking,
 } from './flyout';
 import {
 	cabinetAddress,
@@ -78,7 +78,7 @@ import {
 import refusal from './reason';
 import { airlockCard } from './airlockCard';
 import { paintedParts, plate, readings } from './cardParts';
-import { logCard, manifestCard, promptCard, replyCard } from './replyCard';
+import { logCard, promptCard, replyCard } from './replyCard';
 import { arrivalOf } from './sidePanel';
 import Ship, { BEAM_SECONDS, BRIDGE, LOUNGE, ZOOMS, remoteOfBay, sessionKey, triage, GROUP_SEPARATOR } from './scene';
 import { DRAWER_BESIDE, DRAWER_OPENS, FOCUS_WIDTH, Stage } from './universeStyle';
@@ -1119,11 +1119,7 @@ export default class Universe extends View {
 		// The work itself opens where it's worked on: a checkout's cargo or pull request in its git, a chat in the chat, a
 		// small grey in the tasks, what runs behind a seat in its ports
 		if (target?.kind === 'delivery') {
-			const worker = this.workerIn(target.checkout);
-
-			if (!worker) return this.openManifest(target.checkout, point);
-			this.select(selectionOf({ kind: 'worker', worker }, this));
-			this.openDock(worker, 'git').showTab('review');
+			this.openChanges(target.checkout, 'review');
 
 			return undefined;
 		}
@@ -1626,14 +1622,7 @@ export default class Universe extends View {
 			.filter(session => session.checkout && `${session.engine.key}:${session.checkout}` === checkout.key);
 		const launch = launchOf(checkout, sessions);
 		const busy = this.launching.get(checkout.key);
-		const changes = worker
-			? { label: 'Changes', hotkey: 'g', group: 'ship', run: () => this.openDock(worker, 'git') }
-			: {
-					label: 'Changes',
-					hotkey: 'g',
-					group: 'ship',
-					run: () => this.openManifest(checkout, this.aboard.screen(this.aboard.layout.hold)),
-				};
+		const changes = { label: 'Changes', hotkey: 'g', group: 'ship', run: () => this.openChanges(checkout, 'changes') };
 		const session = worker && {
 			label: worker.session.title || 'Its session',
 			hotkey: 's',
@@ -1673,7 +1662,7 @@ export default class Universe extends View {
 	// session working there asked to run its tests or fix them; its commits pushed; its pull request opened in its git
 	async launchStep(checkout, step, sessions = []) {
 		const worker = this.workerIn(checkout);
-		const place = worker ? worker.session.id : { project: checkout.project, checkout: checkout.root };
+		const place = worker ? worker.session.id : checkoutPlace(checkout);
 		const repo = worker ? { repo: checkout.root } : undefined;
 		const git = (action, body) => runGit(place, action, body, repo);
 		const busy = async (words, doing) => {
@@ -1691,11 +1680,7 @@ export default class Universe extends View {
 		const refused = (what, body) =>
 			new Notify({ intent: 'danger', content: `Could not ${what}${body?.output ? `: ${body.output}` : '.'}` });
 
-		if (step === 'review') {
-			if (!worker) return this.openManifest(checkout, this.aboard.screen(this.aboard.layout.hold));
-
-			return this.openDock(worker, 'git').showTab('review');
-		}
+		if (step === 'review') return this.openChanges(checkout, 'review');
 		if (step === 'test') {
 			const asked = sessions.find(({ status }) => status !== 'working') ?? null;
 
@@ -2172,6 +2157,36 @@ export default class Universe extends View {
 
 	// A machine's own Files and Shell docked at the side, in its home folder, opened on `key`; the same machine's dock
 	// switches to it
+	// The changes of a pod, and its git: in its session's side panel, on the pod's repository, with one working in it;
+	// else its checkout's own git and files. The pod's launch control stays beside it
+	openChanges(checkout, key = 'git') {
+		const worker = this.workerIn(checkout);
+		const git = worker ? this.openDock(worker, 'git') : this.openCheckoutDock(checkout);
+
+		this.focusBesideDock = true;
+		git.showTab(key);
+		git.showRepo(checkout.root);
+
+		return git;
+	}
+
+	openCheckoutDock(checkout) {
+		if (this.dock?.key !== `checkout:${checkout.key}`) {
+			this.closeDock();
+			this.closeCard();
+
+			const card = checkoutDock({ checkout, onClose: () => this.closeDock() });
+
+			resizable(card);
+			this.dock = { card, key: `checkout:${checkout.key}` };
+			this.house(card);
+
+			return card.opened();
+		}
+
+		return this.dock.card.show('git');
+	}
+
 	openMachineDock(engine, key) {
 		if (this.dock?.key !== `machine:${engine.key}`) {
 			this.closeDock();
@@ -2412,19 +2427,6 @@ export default class Universe extends View {
 
 	workerOf(session) {
 		return session && this.aboard.workers.get(session.key);
-	}
-
-	// A checkout's manifest beside its cargo
-	openManifest(checkout, point) {
-		this.openCard(
-			manifestCard({
-				title: `${checkout.project}: changes`,
-				about: whereWorking(checkout),
-				checkout,
-				onClose: () => this.closeCard(),
-			}),
-			point,
-		);
 	}
 
 	// The airlock: who's come aboard by invite, by the session of this machine each came in to, each session's People
@@ -2718,12 +2720,7 @@ export default class Universe extends View {
 							.filter(Boolean)
 							.join(' · '),
 						tone: checkout.pullRequest?.checks?.failing ? 'warn' : '',
-						run: () => {
-							const worker = this.workerIn(checkout);
-
-							if (worker) this.dockOrReply(worker, 'git');
-							else this.openManifest(checkout, this.aboard.screen(bay));
-						},
+						run: () => this.openChanges(checkout, 'changes'),
 					})),
 				],
 				commands: this.bayCommands(bay),
