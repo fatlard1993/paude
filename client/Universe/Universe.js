@@ -39,7 +39,7 @@ import { PANELS } from '../Terminal/panels';
 import { recall, remember } from '../storage';
 import { ink, isHue } from '../../shared/hues';
 import { openSessionOn } from '../openSession';
-import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf } from './shown';
+import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf, tipBeside } from './shown';
 import olderPaude from './olderPaude';
 import { checkoutDock, checkoutPlace } from './checkoutDock';
 import { dockCard } from './dock';
@@ -1073,8 +1073,10 @@ export default class Universe extends View {
 		// The stage ends where the side panel begins
 		const width = this.besideDock();
 
-		this.tip.style.left = `${Math.max(16, Math.min(width - tip.width - 16, x + 14))}px`;
-		this.tip.style.top = `${Math.max(8, Math.min(height - tip.height - 8, y + 14))}px`;
+		const { left, top } = tipBeside({ point: { x, y }, tip, stage: { width, height } });
+
+		this.tip.style.left = `${left}px`;
+		this.tip.style.top = `${top}px`;
 	}
 
 	// A worker shows its card, its monitor opens its terminal; the materializer opens a new prompt; a room, a deck or an engine

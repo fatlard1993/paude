@@ -84,6 +84,23 @@ const PANEL_GAP = 12;
 export const panelLeft = ({ bridge, room, nose, stage, panel }) =>
 	Math.min(stage - panel - PANEL_GAP, Math.max(PANEL_GAP, (bridge ? Math.max(room, nose ?? 0) : room) + PANEL_GAP));
 
+const TIP_GAP = 14;
+
+const besidePointer = (at, size, room, margin) => {
+	const after = at + TIP_GAP;
+	const start = after + size <= room - margin ? after : at - TIP_GAP - size;
+
+	return Math.max(margin, Math.min(room - size - margin, start));
+};
+
+// Where a hover card goes beside the pointer ({ left, top } on the stage): below and right of it, or across to its
+// other side on whichever axis the stage runs out, then kept inside the stage
+// `point` the pointer on the stage, `tip` and `stage` their { width, height }
+export const tipBeside = ({ point, tip, stage }) => ({
+	left: besidePointer(point.x, tip.width, stage.width, 16),
+	top: besidePointer(point.y, tip.height, stage.height, 8),
+});
+
 // Where a card goes beside the point it came from ({ left, top } on the stage): above it, else below, centered across
 // it; kept inside the stage either way, even when the point is off it
 // `point` on the stage, `card` and `stage` their { width, height }

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { FLEET_GAP, cardBeside, fleetBox, placeShips, panelLeft } from './shown';
+import { FLEET_GAP, cardBeside, fleetBox, placeShips, panelLeft, tipBeside } from './shown';
 
 test('the view takes in every ship shown: the stretch of the stage they cover together, and none for one alone', () => {
 	const aboard = { extent: { left: -300, right: 320, top: -150, height: 300 }, at: { x: 0, y: 0 } };
@@ -77,4 +77,22 @@ test("a card stands above the point it came from, else below it, and inside the 
 	expect(cardBeside({ point: { x: 230, y: 461 }, card, stage })).toEqual({ left: 20, top: 99 });
 	// Past its right edge
 	expect(cardBeside({ point: { x: 900, y: 300 }, card, stage })).toEqual({ left: 364, top: 39 });
+});
+
+test('a hover card stands below and right of the pointer, and crosses to its other side where the stage runs out, so it never covers what is pointed at', () => {
+	const tip = { width: 300, height: 200 };
+	const stage = { width: 800, height: 600 };
+
+	expect(tipBeside({ point: { x: 100, y: 100 }, tip, stage })).toEqual({ left: 114, top: 114 });
+	// Near the right edge: to the pointer's left
+	expect(tipBeside({ point: { x: 700, y: 100 }, tip, stage })).toEqual({ left: 386, top: 114 });
+	// Near the bottom: above it
+	expect(tipBeside({ point: { x: 100, y: 550 }, tip, stage })).toEqual({ left: 114, top: 336 });
+	// In the corner: above and to the left, clear of the pointer both ways
+	expect(tipBeside({ point: { x: 700, y: 550 }, tip, stage })).toEqual({ left: 386, top: 336 });
+	// No room on either side: kept inside the stage
+	expect(tipBeside({ point: { x: 200, y: 100 }, tip: { width: 700, height: 200 }, stage })).toEqual({
+		left: 16,
+		top: 114,
+	});
 });
