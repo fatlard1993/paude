@@ -134,14 +134,6 @@ const selectionOf = (target, view) => {
 				.join(' · '),
 		};
 
-	// A pod: its own card, of the work on its way out
-	if (target?.kind === 'cargo')
-		return {
-			cargo: target.checkout,
-			title: target.checkout.project,
-			about: [target.checkout.branch, cargoWords(target.checkout)].filter(Boolean).join(' · '),
-		};
-
 	const bay = target?.kind === 'bay' && target.bay;
 
 	if (bay)
@@ -276,7 +268,6 @@ const drawerHandle = (card, stage) => {
 const selectionKey = selected =>
 	(selected?.group && `group:${selected.group.map(({ session }) => session.key).join(GROUP_SEPARATOR)}`) ||
 	(selected?.worker && `worker:${selected.worker.session.key}`) ||
-	(selected?.cargo && `cargo:${selected.cargo.key}`) ||
 	(selected?.bay && `bay:${selected.bay.name}`) ||
 	(selected?.engine && `engine:${selected.engine.key}`) ||
 	(selected?.cabinet && `cabinet:${selected.cabinet.id}`) ||
@@ -1082,9 +1073,10 @@ export default class Universe extends View {
 		if (adding && (target?.kind === 'worker' || target?.kind === 'monitor')) return this.pickAlso(target.worker);
 		// A terminal that's off: its last reply beside it, the view and the card about what's looked at left as they are
 		if (target?.kind === 'monitor' && !live(target.worker.session)) return this.openReply(target.worker);
-		this.select(selectionOf(target, this));
+		// A pod opens only its changes: its card is its glance
+		this.select(target?.kind === 'cargo' ? null : selectionOf(target, this));
 		// Something pressed is asked about, so its card comes back beside a dock; the empty dark puts things away
-		this.focusBesideDock = Boolean(target);
+		this.focusBesideDock = Boolean(target) && target.kind !== 'cargo';
 		// Its terminal opens it; the grey itself only says what it is
 		if (target?.kind === 'monitor') return this.openWorker(target.worker);
 		if (target?.kind === 'worker') return this.paintFocus();
@@ -1105,8 +1097,7 @@ export default class Universe extends View {
 			const worker = this.workerIn(target.checkout);
 
 			if (!worker) return this.openManifest(target.checkout, point);
-			// A pod keeps its own card beside its changes; a pull request is its session's
-			if (target.kind !== 'cargo') this.select(selectionOf({ kind: 'worker', worker }, this));
+			if (target.kind === 'delivery') this.select(selectionOf({ kind: 'worker', worker }, this));
 			const git = this.openDock(worker, 'git');
 
 			if (target.kind === 'delivery') git.showTab('review');
@@ -1601,36 +1592,6 @@ export default class Universe extends View {
 
 		steps.append(...certificateSteps().map(step => element('li', undefined, step)));
 		new Notify({ intent: 'info', timeout: 0, content: steps });
-	}
-
-	// A pod's verbs: its changes, to commit and push, in the git of a session working in it; its pull request's review;
-	// that session; each where a session there can do it, else the repository's own list
-	cargoCommands(checkout) {
-		const worker = this.workerIn(checkout);
-
-		if (!worker)
-			return [
-				{
-					label: 'Open',
-					hotkey: 'o',
-					run: () => this.openManifest(checkout, this.aboard.screen(this.aboard.layout.hold)),
-				},
-			];
-
-		return [
-			{ label: checkout.changed ? 'Commit' : 'Push', hotkey: 'g', run: () => this.openDock(worker, 'git') },
-			...(checkout.pullRequest
-				? [{ label: 'Pull request', hotkey: 'r', run: () => this.openDock(worker, 'git').showTab('review') }]
-				: []),
-			{
-				label: worker.session.title || 'Its session',
-				hotkey: 's',
-				run: () => {
-					this.select(selectionOf({ kind: 'worker', worker }, this));
-					this.paintFocus();
-				},
-			},
-		];
 	}
 
 	engineCommands(engine) {
@@ -2437,12 +2398,6 @@ export default class Universe extends View {
 
 			return { key: `cabinet:${cabinet.id}`, kind: 'cabinet', cabinet, room: aboard.lounge ?? aboard.bridge };
 		}
-		// A pod, as it is now: gone once it's shipped
-		if (selected?.cargo) {
-			const checkout = aboard.cargo.find(({ key }) => key === selected.cargo.key);
-
-			if (checkout) return { key: `cargo:${checkout.key}`, kind: 'cargo', checkout, room: aboard.layout.hold };
-		}
 		if (selected?.engine)
 			return {
 				key: `engine:${selected.engine.key}`,
@@ -2520,11 +2475,6 @@ export default class Universe extends View {
 			return { ...flyoutOf({ kind: 'worker', worker }, aboard), commands: this.workerCommands(worker) };
 		if (kind === 'engine')
 			return { ...flyoutOf({ kind: 'engine', engine }, aboard), commands: this.engineCommands(engine) };
-		if (kind === 'cargo') {
-			const card = flyoutOf({ kind: 'cargo', checkout: focus.checkout }, aboard);
-
-			return { ...card, crew: this.pressableCrew(card.crew), commands: this.cargoCommands(focus.checkout) };
-		}
 		if (kind === 'cabinet') {
 			const { cabinet } = focus;
 
