@@ -177,6 +177,9 @@ const ARRIVING_MS = 60_000;
 
 const onPhone = () => window.matchMedia?.(theme.media.phone).matches ?? false;
 
+// Set once something has been pressed for its card, so the cards stop saying that a press does that
+const PRESS_TAUGHT = 'paude-universe-press-taught';
+
 const savedDockSize = key => {
 	try {
 		return Number(localStorage.getItem(key)) || null;
@@ -440,6 +443,11 @@ export default class Universe extends View {
 
 		this.reserve(ship);
 		ship.ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+		try {
+			ship.pressTaught = localStorage.getItem(PRESS_TAUGHT) === '1';
+		} catch {
+			ship.pressTaught = false;
+		}
 		// The first sealed until what's aboard has all come in; those that come later, open
 		ship.sealed = !this.loaded;
 
@@ -1098,24 +1106,22 @@ export default class Universe extends View {
 				this.bridgeFolded = false;
 			}
 
-			return this.aboard.look(looking === at ? 'all' : at, { fly: false });
+			return this.pressFor(looking === at ? 'all' : at);
 		}
 		// A press says what the panel is about; the view stays where the hand put it (Look closer flies it)
-		if (target?.kind === 'bay')
-			return this.aboard.look(looking === target.bay.name ? 'all' : target.bay.name, { fly: false });
+		if (target?.kind === 'bay') return this.pressFor(looking === target.bay.name ? 'all' : target.bay.name);
 		if (target?.room && (target.kind === 'system' || ROOMS[target.kind]))
-			return this.aboard.look(looking === target.room.name ? 'all' : target.room.name, { fly: false });
+			return this.pressFor(looking === target.room.name ? 'all' : target.room.name);
 		// An MCP server's rack, or its antenna on the hull: the bank it's in
 		const bank = target?.kind === 'system' && target.system?.key?.startsWith('mcp:') && this.aboard.layout.uplinks;
 
-		if (bank) return this.aboard.look(looking === bank.name ? 'all' : bank.name, { fly: false });
-		if (target?.kind === 'engine')
-			return this.aboard.look(looking === target.engine.key ? 'all' : target.engine.key, { fly: false });
+		if (bank) return this.pressFor(looking === bank.name ? 'all' : bank.name);
+		if (target?.kind === 'engine') return this.pressFor(looking === target.engine.key ? 'all' : target.engine.key);
 		// A tank: engineering, whose panel has every tank's gauges and the engines they feed
 		if (target?.kind === 'fuel') {
 			const engine = target.tank.engines[0]?.key;
 
-			return this.aboard.look(this.aboard.engines.some(({ key }) => key === looking) ? 'all' : engine, { fly: false });
+			return this.pressFor(this.aboard.engines.some(({ key }) => key === looking) ? 'all' : engine);
 		}
 		// No hover on a touch screen: a touch says what it landed on
 		if (target && !mouse) return this.showTip(target, point);
@@ -1123,6 +1129,19 @@ export default class Universe extends View {
 
 		this.select(null);
 		this.aboard.look('all', { fly: false });
+	}
+
+	// A room, a deck or an engine pressed: the panel about it, the view left where it is; and the cards needn't say
+	// that a press does that again
+	pressFor(at) {
+		this.aboard.look(at, { fly: false });
+		if (this.aboard.pressTaught) return;
+		this.aboard.pressTaught = true;
+		try {
+			localStorage.setItem(PRESS_TAUGHT, '1');
+		} catch {
+			// Kept for this page alone
+		}
 	}
 
 	// Someone aboard: the chat they spoke in last, or of the one session they're in, or a pick of theirs

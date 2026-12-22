@@ -458,7 +458,10 @@ const personNamed = (ship, name) => [...(ship?.people?.values() ?? [])].find(per
 const whereSession = (session, ship) =>
 	[session.project, (ship.engines?.length ?? 0) > 1 && session.engine?.name].filter(Boolean).join(' on ');
 
-const lookHint = (ship, at) => (ship.looking === at ? 'Press to see everything' : 'Press to look closer');
+// What pressing a room, a deck or an engine does: its card in the panel, or the ship's again once it's what the panel
+// is about. Not said again once a press has shown it
+const lookHint = (ship, at) =>
+	(!ship.pressTaught && (ship.looking === at ? "Press again for the ship's card" : 'Press for its card')) || undefined;
 
 const ROOM_FLYOUT = (target, ship) => {
 	const { about, rows = [], readouts } = ROOMS[target.kind](ship);
@@ -825,12 +828,21 @@ const FLYOUTS = {
 
 		if (!system) return { title: titled(room.name), rows: [['now', 'not used on any machine yet']], hint };
 
+		const title = system.key.startsWith('mcp:') ? `${system.word} (MCP)` : titled(room?.name ?? system.label);
+
+		// Quiet: said once, rather than as a count of nothing each way
+		if (!system.active && !system.uses)
+			return { title, subtitle: system.about, rows: [['now', 'not used in the last ten minutes']], hint };
+
 		return {
-			title: system.key.startsWith('mcp:') ? `${system.word} (MCP)` : titled(room?.name ?? system.label),
+			title,
 			subtitle: system.about,
 			instruments: [system.minutes && useSpark(system)],
 			rows: [
-				['now', system.active ? system.users.map(({ title, project }) => title || project).join(', ') : 'not in use'],
+				[
+					'now',
+					system.active ? system.users.map(({ title: named, project }) => named || project).join(', ') : 'not in use',
+				],
 				!system.minutes && ['lately', `${plural(system.uses, 'use')} in the last ten minutes`],
 				system.engines.length > 1 && [
 					'by machine',
@@ -893,7 +905,9 @@ const FLYOUTS = {
 						.join(', '),
 				],
 			],
-			hint: `${lookHint(ship, bay.name)} · right-click or hold for orders`,
+			hint: lookHint(ship, bay.name)
+				? `${lookHint(ship, bay.name)} · right-click or hold for orders`
+				: 'Right-click or hold for orders',
 		};
 	},
 };

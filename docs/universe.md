@@ -68,6 +68,8 @@ The rest of the ship's cards carry instruments of their own:
 - paude's own jobs, the other ships and the airlock count what they hold.
 - A room says what's in it now, with what it's for in a line under its name: the hold counts its repositories, what's changed and what's to push; shipping, the pushes leaving and the pull requests waiting for review; the materializer, whether a session is on its way; engineering, each machine; the uplinks, each MCP server reached; the transporter, the other ships.
 - A count at nothing is dimmed, so the ones that hold something stand out.
+- A system nobody has used in the last ten minutes says that once, rather than counting nothing each way.
+- A room's, a deck's or an engine's glance says that pressing it brings its card, until you've pressed one for its card once; after that it's left unsaid.
 - The hold's cargo counts what's changed and what's to push.
 - A pull request's pod has a pip for each check: red failing, amber running, teal passing.
 - A shared system's card draws its uses minute by minute over the last ten, amber when some failed.

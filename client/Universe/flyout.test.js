@@ -232,6 +232,33 @@ test("a system's card draws its uses minute by minute when its paude counts them
 	expect(keys(older)).toEqual(['now', 'lately', 'failed']);
 });
 
+test('a system nobody has used lately says so once, not as a count of nothing each way', () => {
+	const system = { key: 'reactor', about: 'shell commands', users: [], uses: 0, failures: 0, minutes: [0, 0, 0] };
+	const engines = [
+		{ name: 'here', uses: 0 },
+		{ name: 'there', uses: 0 },
+	];
+	const card = flyoutOf(
+		{ kind: 'system', room: { name: 'reactor' }, system: { ...system, engines } },
+		{ looking: 'all' },
+	);
+
+	expect(card.rows).toEqual([['now', 'not used in the last ten minutes']]);
+	expect(card.instruments).toBeUndefined();
+});
+
+test("a room's card says what pressing it does until something has been pressed for its card, then leaves it unsaid", () => {
+	const hintOf = ship => flyoutOf({ kind: 'system', room: { name: 'reactor' } }, ship).hint;
+
+	expect(hintOf({ looking: 'all' })).toBe('Press for its card');
+	expect(hintOf({ looking: 'reactor' })).toBe("Press again for the ship's card");
+	expect(hintOf({ looking: 'all', pressTaught: true })).toBeUndefined();
+	expect(
+		flyoutOf({ kind: 'bay', bay: { name: 'p', sessions: [], engines: [] } }, { looking: 'all', pressTaught: true })
+			.hint,
+	).toBe('Right-click or hold for orders');
+});
+
 test("a project's card counts its sessions, files changed and commits to push across its checkouts", () => {
 	const bay = {
 		name: 'shop',
