@@ -1110,6 +1110,12 @@ export default class Universe extends View {
 		if (bank) return this.aboard.look(looking === bank.name ? 'all' : bank.name, { fly: false });
 		if (target?.kind === 'engine')
 			return this.aboard.look(looking === target.engine.key ? 'all' : target.engine.key, { fly: false });
+		// A tank: engineering, whose panel has every tank's gauges and the engines they feed
+		if (target?.kind === 'fuel') {
+			const engine = target.tank.engines[0]?.key;
+
+			return this.aboard.look(this.aboard.engines.some(({ key }) => key === looking) ? 'all' : engine, { fly: false });
+		}
 		// No hover on a touch screen: a touch says what it landed on
 		if (target && !mouse) return this.showTip(target, point);
 		if (this.card) return this.closeCard();
