@@ -1068,8 +1068,10 @@ export default class Universe extends View {
 		);
 		this.tip.style.display = '';
 
-		const { width, height } = this.stage.elem.getBoundingClientRect();
+		const { height } = this.stage.elem.getBoundingClientRect();
 		const tip = this.tip.getBoundingClientRect();
+		// The stage ends where the side panel begins
+		const width = this.besideDock();
 
 		this.tip.style.left = `${Math.max(16, Math.min(width - tip.width - 16, x + 14))}px`;
 		this.tip.style.top = `${Math.max(8, Math.min(height - tip.height - 8, y + 14))}px`;
