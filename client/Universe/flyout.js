@@ -442,6 +442,38 @@ export const launchOf = (checkout, sessions) => {
 	};
 };
 
+// What a pod no session works in can be handed to a new session to do, each with the prompt that starts it: its work
+// reviewed and pushed, finished (only with files left loose), or reverted, which lists what it would lose first
+export const handoffsOf = ({ branch, changed = 0, unpushed = 0 }) => {
+	const waiting = [
+		changed && `${plural(changed, 'changed file')} not committed`,
+		unpushed && `${plural(unpushed, 'commit')} not pushed`,
+	]
+		.filter(Boolean)
+		.join(' and ');
+	const left = `This checkout has ${waiting}${branch ? ` on ${branch}` : ''}, left with no session working on it.`;
+	const undone = [changed && 'the uncommitted changes', unpushed && 'the unpushed commits'].filter(Boolean).join(' and ');
+
+	return [
+		{
+			key: 'review',
+			label: 'Review and push',
+			prompt: `${left} Review it: read the changes, fix what the review turns up, run the tests, commit what's loose and push.`,
+		},
+		changed > 0 && {
+			key: 'finish',
+			label: 'Finish it',
+			prompt: `${left} Read the changes, work out what they were for, finish that work, run the tests and commit it.`,
+		},
+		{
+			key: 'revert',
+			label: 'Revert it',
+			danger: true,
+			prompt: `${left} Revert it: undo ${undone}, leaving the branch as it was last pushed. First list what that would lose, and wait for my yes.`,
+		},
+	].filter(Boolean);
+};
+
 // The pod itself, as it stands in the hold: its crates and sheets, its dust. `paint` draws it on a card's canvas, in art
 // pixels; `key` is what it shows, to paint it again only when that changes
 const POD_PICTURE = { width: 32, height: 26, at: { x: 13, y: 25 } };
@@ -846,7 +878,9 @@ const FLYOUTS = {
 			],
 			manifest: manifestOf(checkout),
 			rows: [checkout.worktree && ['worktree', checkout.root], ship.engines?.length > 1 && ['on', checkout.engineName]],
-			hint: 'Press for its launch control',
+			hint: crew.length
+				? 'Press for its launch control'
+				: 'No session works here: press to launch it, or hand it to a new one',
 		};
 	},
 	person: (target, ship) => {

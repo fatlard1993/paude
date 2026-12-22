@@ -39,6 +39,7 @@ import { PANELS } from '../Terminal/panels';
 import { recall, remember } from '../storage';
 import { ink, isHue } from '../../shared/hues';
 import { openSessionOn } from '../openSession';
+import { startSessionIn } from '../PromptHome';
 import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf, tipBeside } from './shown';
 import olderPaude from './olderPaude';
 import { checkoutDock, checkoutPlace } from './checkoutDock';
@@ -53,6 +54,7 @@ import {
 	flyoutOf,
 	fuelGauges,
 	latestSaid,
+	handoffsOf,
 	launchOf,
 	limitWords,
 	live,
@@ -273,6 +275,7 @@ const drawerHandle = (card, stage) => {
 
 // What a selection is, to tell one from another
 // What Launch says it does, by the step it's on
+const HANDOFF_KEYS = { review: 'r', finish: 'f', revert: 'v' };
 const LAUNCH_WORDS = {
 	commit: 'Launch: commit',
 	test: 'Launch: test',
@@ -1657,7 +1660,38 @@ export default class Universe extends View {
 				run: () => this.launchStep(checkout, 'push'),
 			};
 
-		return [launching, pushAnyway, changes, session].filter(Boolean);
+		// With no session working there, one started to see to it
+		const handoffs = worker
+			? []
+			: handoffsOf(checkout).map(({ key, label, prompt, danger }) => ({
+					label,
+					hotkey: HANDOFF_KEYS[key],
+					group: 'handoff',
+					danger,
+					about: `Starts a new session in this checkout, asked: "${prompt}"`,
+					run: () => this.handOff(checkout, label, prompt),
+				}));
+
+		return [launching, pushAnyway, ...handoffs, changes, session].filter(Boolean);
+	}
+
+	// A new session in the pod's own checkout, started on `prompt`, and its terminal opened once it's aboard
+	async handOff(checkout, label, prompt) {
+		this.launching.set(checkout.key, `Starting a session: ${label.toLowerCase()}`);
+		this.focusPainted = null;
+		this.paintFocus();
+		try {
+			await startSessionIn({
+				prompt,
+				project: checkout.project,
+				...(checkout.worktree && { checkout: { join: checkout.root } }),
+				onArrive: place => this.dockWhenAboard(place),
+			});
+		} finally {
+			this.launching.delete(checkout.key);
+			this.focusPainted = null;
+			this.poll();
+		}
 	}
 
 	// One step of a pod's launch, done here: its loose files committed under the message Claude writes for them; the

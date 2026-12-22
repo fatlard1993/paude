@@ -516,7 +516,7 @@ const placesFor = (
 // the ordinary); in the arcade with `arcade`. `model: 'suggest'` asks what the prompt wants first, which is the one
 // wait there can be. Goes to `onArrive({ id, remote })` when given, else to the session's page. Resolves true once
 // it's on its way.
-export const startSessionIn = async ({ prompt, project, remote, model, lifetime, arcade, onArrive }) => {
+export const startSessionIn = async ({ prompt, project, checkout, remote, model, lifetime, arcade, onArrive }) => {
 	let suggested;
 
 	if (promptPlan({ project, remote, arcade, model }).suggest) {
@@ -539,7 +539,7 @@ export const startSessionIn = async ({ prompt, project, remote, model, lifetime,
 	const { body, response } = await createSession(
 		project,
 		prompt,
-		undefined,
+		checkout,
 		mode,
 		tier,
 		arcade ? { reading: arcade } : undefined,

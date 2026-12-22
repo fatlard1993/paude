@@ -12,6 +12,7 @@ import {
 	shipReadouts,
 	signalOf,
 	warmthGauge,
+	handoffsOf,
 	launchOf,
 	statusLight,
 	tankGauges,
@@ -705,4 +706,23 @@ test("a pod's card weighs what it would ship in lines, and lists its crates and 
 		{ kind: 'sheet', text: 'src/b.js', detail: 'new', tone: '' },
 		{ kind: 'sheet', text: 'and 1 more', detail: '' },
 	]);
+});
+
+test('a pod no session works in can be handed to a new one: to review and push it, finish it, or revert it, the job written out for it', () => {
+	const jobs = checkout => handoffsOf({ branch: 'fix-login', changed: 0, unpushed: 0, ...checkout });
+	const keys = checkout => jobs(checkout).map(({ key }) => key);
+
+	// Loose files: all three
+	expect(keys({ changed: 3 })).toEqual(['review', 'finish', 'revert']);
+	// Only commits waiting: nothing loose to finish
+	expect(keys({ unpushed: 2 })).toEqual(['review', 'revert']);
+
+	const [review, finish, revert] = jobs({ changed: 3, unpushed: 1 });
+
+	expect(review.prompt).toContain('3 changed files not committed and 1 commit not pushed on fix-login');
+	expect(review.prompt).toContain('push');
+	expect(finish.prompt).toContain('finish');
+	// Undoing work is the one that waits for a yes
+	expect(revert.danger).toBe(true);
+	expect(revert.prompt).toContain('wait for my yes');
 });
