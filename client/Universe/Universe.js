@@ -1473,11 +1473,18 @@ export default class Universe extends View {
 	}
 
 	// Deleted once that's confirmed, and gone from the ship at the next answer
+	// Deleting a session, for its cards: only the owner's to do
+	deleter(worker) {
+		return identity()?.owner ? () => this.remove(worker) : undefined;
+	}
+
 	async remove(worker) {
 		const remote = worker.session.engine.remote?.url;
 
 		if (!(await confirmDeleteSession(worker.session, id => deleteSession(id, remote)))) return;
 		if (this.selected?.worker === worker) this.select(null);
+		if (this.dock?.key === `session:${worker.session.key}`) this.closeDock();
+		if (this.card?.anchor === worker.screen) this.closeCard();
 		this.aboard.vaporize(worker.session.key);
 		this.poll();
 	}
@@ -2027,6 +2034,7 @@ export default class Universe extends View {
 				open: key,
 				onOpen: () => this.open(session),
 				onClose: () => this.closeDock(),
+				onDelete: this.deleter(worker),
 				// Started from one of its past turns: opened here once it's aboard, as a new session is
 				onForked: id => this.dockWhenAboard({ id }),
 			});
@@ -2357,6 +2365,7 @@ export default class Universe extends View {
 				// Answered stopped, it wakes: its side panel opens on it
 				onSent: () => this.wake(worker),
 				onClose: () => this.closeCard(),
+				onDelete: this.deleter(worker),
 			}),
 			worker.screen,
 		);

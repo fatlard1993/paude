@@ -30,12 +30,12 @@ import SideShell from '../Terminal/SideShell';
 import TasksPanel from '../Terminal/TasksPanel';
 import WatchPanel from '../Terminal/WatchPanel';
 import TerminalPanel from './console';
-import { heading } from './replyCard';
+import { deleteButton, heading } from './replyCard';
 import { tabsFor, verbsFor } from './verbs';
 
 // A session's panels docked beside the universe, one showing at a time, each built when first wanted and wired to the
 // others as on the session page; the chat on a connection of its own
-export const dockCard = ({ session, live = false, open = 'git', onOpen, onClose, onForked }) => {
+export const dockCard = ({ session, live = false, open = 'git', onOpen, onClose, onDelete, onForked }) => {
 	const card = element('div', 'dock');
 	const tabs = element('div', 'tabs');
 	const body = element('div', 'body');
@@ -61,6 +61,7 @@ export const dockCard = ({ session, live = false, open = 'git', onOpen, onClose,
 					title: 'Open the session',
 					className: 'icon-only variant-flat',
 				}),
+				...deleteButton(onDelete),
 			],
 		},
 	);

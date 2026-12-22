@@ -26,6 +26,12 @@ const rendered = text => {
 	return body;
 };
 
+// A session's delete button, for a card's heading: there when `onDelete` is
+export const deleteButton = onDelete =>
+	onDelete
+		? [button('', onDelete, { icon: 'trash-can', title: 'Delete the session', className: 'icon-only variant-flat' })]
+		: [];
+
 export const heading = (title, about, onClose, { close = 'Close (Esc)', buttons = [] } = {}) => {
 	const head = element('div', 'head');
 	const titles = element('div', 'titles');
@@ -91,7 +97,7 @@ const composer = ({ placeholder, send, actions, keep, session }) => {
 };
 
 // One session's reply, beside its worker. `session` is as the last answer had it.
-export const replyCard = ({ session, onOpen, onSent, onClose, note }) => {
+export const replyCard = ({ session, onOpen, onSent, onClose, onDelete, note }) => {
 	const { reply, engine } = session;
 	const card = element('div', 'reply-card');
 
@@ -100,6 +106,7 @@ export const replyCard = ({ session, onOpen, onSent, onClose, note }) => {
 			session.title || session.project || 'A new session',
 			[session.project, engine.name, reply?.at && relativeTime(reply.at)].filter(Boolean).join(' · '),
 			onClose,
+			{ buttons: deleteButton(onDelete) },
 		),
 	);
 	if (reply?.prompt) card.append(element('div', 'asked', reply.prompt));
