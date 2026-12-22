@@ -661,7 +661,8 @@ test("a pod's launch is a lamp for each step between it and leaving, and the wor
 
 	// Loose files on the trunk, never tested
 	expect(lamps(launch({ changed: 3, trunk: true }))).toEqual(['commit:todo', 'test:wait', 'push:wait']);
-	expect(launch({ changed: 3, trunk: true }).words).toBe('3 steps to go: commit 3 files');
+	expect(launch({ changed: 3, trunk: true })).toMatchObject({ words: '3 steps to go: commit 3 files', next: 'commit' });
+	expect(launch({ trunk: true }, tested('current'))).toMatchObject({ words: 'clear to launch', next: null });
 	// Committed, tests failing
 	expect(launch({ unpushed: 2, trunk: true }, tested('failing'))).toMatchObject({
 		words: '2 steps to go: fix the failing tests',

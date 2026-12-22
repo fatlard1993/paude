@@ -1458,6 +1458,34 @@ export const Stage = styled(
 			height: 0;
 		}
 
+		/* A pod's Launch: the one big button, amber, blinking while its step is under way */
+		.focus-card .verbs button.launch {
+			flex: 1;
+			justify-content: center;
+			padding: ${space.xs} ${space.sm};
+			border: 2px solid ${colors.light(colors.warning)};
+			background: ${colors.alpha(colors.warning, 0.2)};
+			color: ${colors.light(colors.warning)};
+			font-weight: bold;
+			text-transform: uppercase;
+			letter-spacing: 0.08em;
+		}
+
+		.focus-card .verbs button.launch:hover {
+			background: ${colors.alpha(colors.warning, 0.35)};
+		}
+
+		.focus-card .verbs button.launch.busy {
+			cursor: progress;
+			animation: step-blink 1s steps(2) infinite;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.focus-card .verbs button.launch.busy {
+				animation: none;
+			}
+		}
+
 		.focus-card .verbs button.danger {
 			margin-left: auto;
 			border-color: ${colors.alpha(colors.light(colors.red), 0.45)};

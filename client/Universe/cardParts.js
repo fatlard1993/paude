@@ -61,6 +61,19 @@ export const spritePortrait = ({ name, colors }, scale = PORTRAIT_SCALE) => {
 	return canvas;
 };
 
+// A picture drawn for a card, scaled as a portrait is: `paint(ctx)` draws it at its own size
+const picturePortrait = ({ width, height, paint }, scale = PORTRAIT_SCALE) => {
+	const canvas = element('canvas', 'portrait');
+
+	canvas.width = width;
+	canvas.height = height;
+	canvas.style.width = `${width * scale}px`;
+	canvas.style.height = `${height * scale}px`;
+	paint(canvas.getContext('2d'));
+
+	return canvas;
+};
+
 export const statusLight = state => {
 	const light = element('span', `light ${state}`);
 
@@ -71,7 +84,7 @@ export const statusLight = state => {
 
 // A card's head: its portrait or icon, its title with its light, and what it is under that. `title` is the element
 // the caller colors and may add a close button to
-export const plate = ({ title, subtitle, light, portrait: session, sprite, icon }) => {
+export const plate = ({ title, subtitle, light, portrait: session, sprite, picture, icon }) => {
 	const head = element('div', 'plate');
 	const words = element('div', 'words');
 	const line = element('div', 'name');
@@ -80,8 +93,9 @@ export const plate = ({ title, subtitle, light, portrait: session, sprite, icon 
 
 	if (session) head.append(portrait(session, light));
 	else if (sprite) head.append(spritePortrait(sprite));
+	else if (picture) head.append(picturePortrait(picture));
 	// A face is the card's own; the project it works in goes with the line that names it
-	if (icon) (under && (session || sprite) ? under : title).prepend(icon);
+	if (icon) (under && (session || sprite || picture) ? under : title).prepend(icon);
 	if (light) line.append(statusLight(light));
 	line.append(title);
 	words.append(line);
@@ -369,8 +383,10 @@ export const paintedParts = ({
 	fleet: ships = [],
 	instruments: parts = [],
 	manifest: cargo = [],
+	picture,
 	projectIcon,
 }) => [
+	picture?.key,
 	cargo,
 	subtitle,
 	projectIcon,

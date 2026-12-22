@@ -7,7 +7,7 @@ import tokenCount from '../../shared/tokenCount';
 import { isHue } from '../../shared/hues';
 import { identity } from '../identity';
 import { LANGUAGE_COLORS } from './machine';
-import Ship, { BRIDGE, LOUNGE, smallGreyColors, suitColors, triage, watcherColors } from './scene';
+import Ship, { BRIDGE, LOUNGE, podAge, smallGreyColors, suitColors, triage, watcherColors } from './scene';
 
 // A guest plays a cabinet's game through paude, never knowing where it's reached
 const cabinetHint = cabinet => {
@@ -401,7 +401,8 @@ const sessionsIn = (checkout, ship) =>
 
 // What's between a pod and its launch, as lamps in order: its loose files committed, its tests run and passing, its
 // commits pushed, and off the trunk its pull request open and its checks passing. Each step 'done', 'todo', 'fail',
-// 'now' (under way) or 'wait' (not yet: an earlier step comes first); `words` the next thing to do
+// 'now' (under way) or 'wait' (not yet: an earlier step comes first); `words` the next thing to do, `next` its step's
+// label (null once it's clear to launch)
 export const launchOf = (checkout, sessions) => {
 	const { changed = 0, unpushed = 0, trunk, pullRequest } = checkout;
 	const verdict = Ship.worstVerdict(sessions);
@@ -436,9 +437,28 @@ export const launchOf = (checkout, sessions) => {
 	return {
 		steps: steps.map(({ label, state }) => ({ label, state })),
 		words: next ? `${plural(ahead.length, 'step')} to go: ${next.next}` : 'clear to launch',
+		next: next?.label ?? null,
 		tone: (steps.some(({ state }) => state === 'fail') && 'alarm') || '',
 	};
 };
+
+// The pod itself, as it stands in the hold: its crates and sheets, its dust. `paint` draws it on a card's canvas, in art
+// pixels; `key` is what it shows, to paint it again only when that changes
+const POD_PICTURE = { width: 32, height: 26, at: { x: 13, y: 25 } };
+
+const podPicture = (checkout, hue, ship) =>
+	ship.drawPod && {
+		width: POD_PICTURE.width,
+		height: POD_PICTURE.height,
+		key: [hue, checkout.unpushed, checkout.changed, podAge(checkout.since, Date.now())].join(),
+		paint: ctx =>
+			ship.drawPod(ctx, POD_PICTURE.at, {
+				hue,
+				crates: checkout.unpushed ?? 0,
+				sheets: checkout.changed ?? 0,
+				age: podAge(checkout.since, Date.now()),
+			}),
+	};
 
 // How heavy a pod is: the lines all it would ship adds and takes away, as a bar of the two
 const weightGauge = weight =>
@@ -810,8 +830,10 @@ const FLYOUTS = {
 	cargo: ({ checkout }, ship) => {
 		const crew = sessionsIn(checkout, ship);
 		const launch = launchOf(checkout, crew);
+		const hue = ship.projectHues?.get(checkout.project);
 
 		return {
+			picture: podPicture(checkout, hue, ship),
 			title: checkout.project,
 			subtitle: [checkout.branch, checkout.since && `waiting ${lasted(Date.now() - checkout.since)}`]
 				.filter(Boolean)
@@ -824,7 +846,7 @@ const FLYOUTS = {
 			],
 			manifest: manifestOf(checkout),
 			rows: [checkout.worktree && ['worktree', checkout.root], ship.engines?.length > 1 && ['on', checkout.engineName]],
-			hint: 'Press for its changes, to commit and push',
+			hint: 'Press for its launch control',
 		};
 	},
 	person: (target, ship) => {

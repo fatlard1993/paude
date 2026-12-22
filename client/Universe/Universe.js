@@ -4,6 +4,9 @@ import { relativeTime } from '@vanilla-bean/components/utils/date';
 import {
 	deleteSession,
 	getRemotes,
+	runGit,
+	sendPrompt,
+	sendRemotePrompt,
 	getRemoteUniverse,
 	getUniverse,
 	markRemoteSeen,
@@ -49,6 +52,7 @@ import {
 	flyoutOf,
 	fuelGauges,
 	latestSaid,
+	launchOf,
 	limitWords,
 	live,
 	plural,
@@ -133,6 +137,9 @@ const selectionOf = (target, view) => {
 				.filter(Boolean)
 				.join(' · '),
 		};
+
+	// A pod: its launch control
+	if (target?.kind === 'cargo') return { cargo: target.checkout };
 
 	const bay = target?.kind === 'bay' && target.bay;
 
@@ -265,9 +272,18 @@ const drawerHandle = (card, stage) => {
 };
 
 // What a selection is, to tell one from another
+// What Launch says it does, by the step it's on
+const LAUNCH_WORDS = {
+	commit: 'Launch: commit',
+	test: 'Launch: test',
+	push: 'Launch: push',
+	review: 'Launch: open its pull request',
+};
+
 const selectionKey = selected =>
 	(selected?.group && `group:${selected.group.map(({ session }) => session.key).join(GROUP_SEPARATOR)}`) ||
 	(selected?.worker && `worker:${selected.worker.session.key}`) ||
+	(selected?.cargo && `cargo:${selected.cargo.key}`) ||
 	(selected?.bay && `bay:${selected.bay.name}`) ||
 	(selected?.engine && `engine:${selected.engine.key}`) ||
 	(selected?.cabinet && `cabinet:${selected.cabinet.id}`) ||
@@ -407,6 +423,8 @@ export default class Universe extends View {
 		this.remotes = [];
 		// Each engine's last known Claude account, so a poll that leaves it out doesn't move the engine to another ship
 		this.accounts = new Map();
+		// A pod's launch step under way, by its checkout's key: what Launch says meanwhile
+		this.launching = new Map();
 		// The other ships shown on the stage beside the one aboard, by their key
 		// How far in each is, 0 (away) to 1 (shown), by key: those between are sliding in or out
 		this.fleetIn = new Map();
@@ -1073,10 +1091,15 @@ export default class Universe extends View {
 		if (adding && (target?.kind === 'worker' || target?.kind === 'monitor')) return this.pickAlso(target.worker);
 		// A terminal that's off: its last reply beside it, the view and the card about what's looked at left as they are
 		if (target?.kind === 'monitor' && !live(target.worker.session)) return this.openReply(target.worker);
-		// A pod opens only its changes: its card is its glance
-		this.select(target?.kind === 'cargo' ? null : selectionOf(target, this));
+		this.select(selectionOf(target, this));
 		// Something pressed is asked about, so its card comes back beside a dock; the empty dark puts things away
-		this.focusBesideDock = Boolean(target) && target.kind !== 'cargo';
+		this.focusBesideDock = Boolean(target);
+		// A pod: its launch control, and nothing else opened
+		if (target?.kind === 'cargo') {
+			this.closeDock();
+
+			return this.paintFocus();
+		}
 		// Its terminal opens it; the grey itself only says what it is
 		if (target?.kind === 'monitor') return this.openWorker(target.worker);
 		if (target?.kind === 'worker') return this.paintFocus();
@@ -1093,14 +1116,12 @@ export default class Universe extends View {
 		if (target?.kind === 'airlock') return this.openAirlock(point);
 		// The work itself opens where it's worked on: a checkout's cargo or pull request in its git, a chat in the chat, a
 		// small grey in the tasks, what runs behind a seat in its ports
-		if (target?.kind === 'delivery' || target?.kind === 'cargo') {
+		if (target?.kind === 'delivery') {
 			const worker = this.workerIn(target.checkout);
 
 			if (!worker) return this.openManifest(target.checkout, point);
-			if (target.kind === 'delivery') this.select(selectionOf({ kind: 'worker', worker }, this));
-			const git = this.openDock(worker, 'git');
-
-			if (target.kind === 'delivery') git.showTab('review');
+			this.select(selectionOf({ kind: 'worker', worker }, this));
+			this.openDock(worker, 'git').showTab('review');
 
 			return undefined;
 		}
@@ -1592,6 +1613,142 @@ export default class Universe extends View {
 
 		steps.append(...certificateSteps().map(step => element('li', undefined, step)));
 		new Notify({ intent: 'info', timeout: 0, content: steps });
+	}
+
+	// A pod's launch control: Launch does the next step between it and leaving, from here; pushing goes ahead of the
+	// tests when asked; its changes open in its session's git, or the repository's list with none working in it
+	launchCommands(checkout) {
+		const worker = this.workerIn(checkout);
+		const sessions = [...this.aboard.workers.values()]
+			.map(({ session }) => session)
+			.filter(session => session.checkout && `${session.engine.key}:${session.checkout}` === checkout.key);
+		const launch = launchOf(checkout, sessions);
+		const busy = this.launching.get(checkout.key);
+		const changes = worker
+			? { label: 'Changes', hotkey: 'g', group: 'ship', run: () => this.openDock(worker, 'git') }
+			: {
+					label: 'Changes',
+					hotkey: 'g',
+					group: 'ship',
+					run: () => this.openManifest(checkout, this.aboard.screen(this.aboard.layout.hold)),
+				};
+		const session = worker && {
+			label: worker.session.title || 'Its session',
+			hotkey: 's',
+			group: 'ship',
+			run: () => {
+				this.select(selectionOf({ kind: 'worker', worker }, this));
+				this.paintFocus();
+			},
+		};
+
+		// Another paude's checkout is launched there
+		if (checkout.remote) return [changes, session].filter(Boolean);
+
+		const launching = busy
+			? { label: `${busy}…`, hotkey: 'l', group: 'launch', launch: 'busy', run: () => {} }
+			: launch.next && {
+					label: LAUNCH_WORDS[launch.next],
+					hotkey: 'l',
+					group: 'launch',
+					launch: 'ready',
+					run: () => this.launchStep(checkout, launch.next, sessions),
+				};
+		const pushAnyway = !busy &&
+			checkout.unpushed > 0 &&
+			!checkout.changed &&
+			launch.next !== 'push' && {
+				label: 'Push anyway',
+				hotkey: 'p',
+				group: 'launch',
+				run: () => this.launchStep(checkout, 'push'),
+			};
+
+		return [launching, pushAnyway, changes, session].filter(Boolean);
+	}
+
+	// One step of a pod's launch, done here: its loose files committed under the message Claude writes for them; the
+	// session working there asked to run its tests or fix them; its commits pushed; its pull request opened in its git
+	async launchStep(checkout, step, sessions = []) {
+		const worker = this.workerIn(checkout);
+		const place = worker ? worker.session.id : { project: checkout.project, checkout: checkout.root };
+		const repo = worker ? { repo: checkout.root } : undefined;
+		const git = (action, body) => runGit(place, action, body, repo);
+		const busy = async (words, doing) => {
+			this.launching.set(checkout.key, words);
+			this.focusPainted = null;
+			this.paintFocus();
+			try {
+				return await doing();
+			} finally {
+				this.launching.delete(checkout.key);
+				this.focusPainted = null;
+				this.poll();
+			}
+		};
+		const refused = (what, body) =>
+			new Notify({ intent: 'danger', content: `Could not ${what}${body?.output ? `: ${body.output}` : '.'}` });
+
+		if (step === 'review') {
+			if (!worker) return this.openManifest(checkout, this.aboard.screen(this.aboard.layout.hold));
+
+			return this.openDock(worker, 'git').showTab('review');
+		}
+		if (step === 'test') {
+			const asked = sessions.find(({ status }) => status !== 'working') ?? null;
+
+			if (!asked)
+				return new Notify({
+					intent: 'warning',
+					content: sessions.length
+						? 'Its session is at work: ask once it has stopped.'
+						: 'No session works here to run them.',
+				});
+
+			const failing = asked.tested?.state === 'failing' || sessions.some(({ tested }) => tested?.state === 'failing');
+			const prompt = failing ? 'Fix the failing tests.' : 'Run the tests.';
+			const { response } = asked.engine.remote
+				? await sendRemotePrompt(asked.engine.remote.url, asked.id, prompt)
+				: await sendPrompt(asked.id, prompt);
+
+			if (!response?.ok) return refused(`ask ${asked.title || 'its session'}`);
+
+			return new Notify({
+				intent: 'success',
+				content: `Asked ${asked.title || 'its session'}: ${prompt}`,
+				timeout: 3000,
+			});
+		}
+		if (step === 'commit')
+			return busy('Claude is writing the commit', async () => {
+				const { body: staged } = await git('stage', { all: true });
+
+				if (!staged?.ok) return refused('stage its changes', staged);
+
+				const { body: written } = await git('message');
+
+				if (!written?.ok || !written.message) return refused('write the message', written);
+
+				const { body: made } = await git('commit', { message: written.message });
+
+				if (!made?.ok) return refused('commit', made);
+
+				return new Notify({
+					intent: 'success',
+					content: `Committed: ${written.message.split('\n')[0]}`,
+					timeout: 4000,
+				});
+			});
+		if (step === 'push')
+			return busy('Pushing', async () => {
+				const { body: pushed } = await git('push');
+
+				if (!pushed?.ok) return refused('push', pushed);
+
+				return undefined;
+			});
+
+		return undefined;
 	}
 
 	engineCommands(engine) {
@@ -2398,6 +2555,12 @@ export default class Universe extends View {
 
 			return { key: `cabinet:${cabinet.id}`, kind: 'cabinet', cabinet, room: aboard.lounge ?? aboard.bridge };
 		}
+		// A pod, as it is now: gone once it's shipped
+		if (selected?.cargo) {
+			const checkout = aboard.cargo.find(({ key }) => key === selected.cargo.key);
+
+			if (checkout) return { key: `cargo:${checkout.key}`, kind: 'cargo', checkout, room: aboard.layout.hold };
+		}
 		if (selected?.engine)
 			return {
 				key: `engine:${selected.engine.key}`,
@@ -2475,6 +2638,16 @@ export default class Universe extends View {
 			return { ...flyoutOf({ kind: 'worker', worker }, aboard), commands: this.workerCommands(worker) };
 		if (kind === 'engine')
 			return { ...flyoutOf({ kind: 'engine', engine }, aboard), commands: this.engineCommands(engine) };
+		if (kind === 'cargo') {
+			const card = flyoutOf({ kind: 'cargo', checkout: focus.checkout }, aboard);
+
+			return {
+				...card,
+				hint: undefined,
+				crew: this.pressableCrew(card.crew),
+				commands: this.launchCommands(focus.checkout),
+			};
+		}
 		if (kind === 'cabinet') {
 			const { cabinet } = focus;
 
@@ -2784,8 +2957,8 @@ export default class Universe extends View {
 		const ordered = [...commands.filter(({ danger }) => !danger), ...commands.filter(({ danger }) => danger)];
 		let group;
 
-		for (const { label, hotkey, run, about, danger, group: each } of ordered) {
-			const press = element('button', danger ? 'danger' : '');
+		for (const { label, hotkey, run, about, danger, launch, group: each } of ordered) {
+			const press = element('button', (danger && 'danger') || (launch && `launch ${launch}`) || '');
 
 			if (group && each && each !== group) verbs.append(element('span', 'break'));
 			group = each ?? group;
