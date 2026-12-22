@@ -44,7 +44,7 @@ Papers pile up on it too.
 
 Pointing at a grey gives a glance at its session. The glance shows the grey's portrait, drawn as it stands, its skull as full as its context, with a light for what it's doing: pulsing at work, blinking when it needs you, red when a usage limit holds it, and dark once stopped. Under that are its gauges:
 
-- **context**, with a mark at three quarters full, where the skull swells. It's measured against the window Claude Code holds the session to, which can be less than its model's whole window (Claude Code keeps each model's cap in its `.claude.json`)
+- **context**, lit for what is left as the fuel and cache gauges are, with a mark where a quarter is left and the skull swells. It's measured against the window Claude Code holds the session to, which can be less than its model's whole window (Claude Code keeps each model's cap in its `.claude.json`)
 - **cache**, which drains on its own as the cache's time runs out
 - **kept warm** (or keeps going, or fabled), what's left of the hours it's kept for, which drain on their own and fill again with each prompt of yours, amber under a fifth
 - **todos**, a pip each, the one under way lit amber

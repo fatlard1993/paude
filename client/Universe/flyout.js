@@ -153,9 +153,6 @@ const short = ms => {
 	return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
 };
 
-// How long its context stays cached, as a gauge draining while its grey dozes off, or empty once it's gone cold, with
-// what its next turn costs for it; null when it isn't known. `drain` is how far through its life it is, so the card
-// drains it on its own between paints
 // How much is left of the hours it's kept warm (or kept going), running down between answers as its cache's does;
 // they count from the person's last prompt, so a prompt fills it again
 export const warmthGauge = (worker, ship) => {
@@ -174,6 +171,9 @@ export const warmthGauge = (worker, ship) => {
 	};
 };
 
+// How long its context stays cached, as a gauge draining while its grey dozes off, or empty once it's gone cold, with
+// what its next turn costs for it; null when it isn't known. `drain` is how far through its life it is, so the card
+// drains it on its own between paints
 const cacheGauge = (worker, ship) => {
 	const { context } = worker.session;
 	const { cache } = context;
@@ -203,7 +203,8 @@ const cacheGauge = (worker, ship) => {
 	};
 };
 
-// How full its context is, with the line past which its grey's skull swells and veins stand out
+// How much of its context is left, filling as what's left as the fuel and cache gauges do, with a mark at the line
+// past which its grey's skull swells and veins stand out
 const CONTEXT_LINE = 0.75;
 
 const contextGauge = context => {
@@ -211,8 +212,8 @@ const contextGauge = context => {
 
 	return {
 		key: 'context',
-		fill: context.fill,
-		line: CONTEXT_LINE,
+		fill: 1 - context.fill,
+		line: 1 - CONTEXT_LINE,
 		tone: context.fill >= CONTEXT_LINE ? 'warn' : '',
 		// What's left, as Claude's own status line counts it
 		words: `${100 - used}% left of ${tokenCount(context.window)}${context.fill >= CONTEXT_LINE ? ', getting full' : ''}`,

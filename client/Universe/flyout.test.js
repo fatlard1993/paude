@@ -30,7 +30,7 @@ test("a session's card says how much of its context is left, as Claude's status 
 	const gauge = instruments.find(part => part && part.key === 'context');
 
 	expect(gauge.words).toBe('61% left of 1M');
-	expect(gauge.fill).toBe(0.385176);
+	expect(gauge.fill).toBe(1 - 0.385176);
 	expect(gauge.tone).toBe('');
 });
 
@@ -49,7 +49,7 @@ test("a session's context gauge turns to a warning at the line where its grey's 
 
 	expect(gaugeAt(0.74).tone).toBe('');
 	expect(gaugeAt(0.8).tone).toBe('warn');
-	expect(gaugeAt(0.8).line).toBe(0.75);
+	expect(gaugeAt(0.8).line).toBe(0.25);
 	expect(gaugeAt(0.8).words).toEndWith(', getting full');
 });
 
