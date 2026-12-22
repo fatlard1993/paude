@@ -103,7 +103,7 @@ Beaming out, the beam is the color of the ship you're going to; beaming in, the 
 
 You fly from the bridge, with the sessions you watch on its screens and a camera lit over each. A guest stays by the one session they were invited to: seated beside its grey if they pair, looking in from the front of its deck otherwise.
 
-Pressing a worker, a deck, the bridge or an engine selects it, and its card gives what can be done to it, each on a key. A session's verbs come in rows: talking to it (reply, its terminal, chat, people), its work (git, files, tasks and the rest of its panels, each saying what it holds when pointed at), then how the ship keeps it (watching, its lifetime, opening it), with Delete last and apart in red. **Tab** goes to the next thing needing you.
+Pressing a worker, a deck, the bridge or an engine selects it, and its card gives what can be done to it, each on a key. A session's verbs come in rows: talking to it (reply, its terminal, chat, people), its work (git, files, tasks and the rest of its panels, each saying what it holds when pointed at), then how the ship keeps it (watching, its lifetime, opening it), with Delete last and apart in red. A key means the same on every card it's on: **w** watches a session or a whole project, **h** lists the sessions of what's pressed, **n** starts a prompt. **Tab** goes to the next thing needing you.
 
 The view stays where you dragged or zoomed it, and flies only when asked: **Look closer** (on every panel, and on **z**), Escape, the transporter, or arriving on a ship. The bar's zoom buttons, and the **+** and **-** keys, zoom a step in or out about the middle of the view.
 

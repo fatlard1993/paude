@@ -37,7 +37,8 @@ import { ink, isHue } from '../../shared/hues';
 import { openSessionOn } from '../openSession';
 import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf } from './shown';
 import olderPaude from './olderPaude';
-import { dockCard, tabsFor, verbsFor } from './dock';
+import { dockCard } from './dock';
+import { tabsFor, verbsFor } from './verbs';
 import { machineDock } from './machineDock';
 import {
 	ROOMS,
@@ -1375,7 +1376,7 @@ export default class Universe extends View {
 			...panels.filter(({ group }) => group === 'work'),
 			{
 				label: session.watching ? 'Stop watching' : 'Watch',
-				hotkey: 'u',
+				hotkey: 'w',
 				group: 'ship',
 				run: () => this.watch(worker, !session.watching),
 			},
