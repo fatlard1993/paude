@@ -70,7 +70,7 @@ The rest of the ship's cards carry instruments of their own:
 - A count at nothing is dimmed, so the ones that hold something stand out.
 - A system nobody has used in the last ten minutes says that once, rather than counting nothing each way.
 - A room's, a deck's or an engine's glance says that pressing it brings its card, until you've pressed one for its card once; after that it's left unsaid.
-- The hold's cargo counts what's changed and what's to push, shows the faces of the sessions working in its checkout, and says how long its oldest work has waited. A pod left waiting shows it: dust settles on it after a day, cobwebs after three, rust after a week, by its oldest unpushed commit or the file changed longest ago.
+- A pod's card is its launch: a lamp for each step between it and leaving (commit, test, push, and off the trunk, review), lit done, to do, failing or under way, with the next step in words; its weight, the lines all it would ship adds and removes; and its manifest, a crate for each commit to push and a sheet for each file changed, with its lines. Under its name, its branch and how long its oldest work has waited, and the faces of the sessions working in its checkout. Pressed, it keeps a card of its own beside its changes, with its verbs: commit or push, its pull request, and its session. A pod left waiting shows it: dust settles on it after a day, cobwebs after three, rust after a week, by its oldest unpushed commit or the file changed longest ago.
 - A pull request's pod has a pip for each check: red failing, amber running, teal passing.
 - A shared system's card draws its uses minute by minute over the last ten, amber when some failed.
 - The connection to another paude shows bars of signal by how fast it answers.

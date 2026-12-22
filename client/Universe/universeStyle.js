@@ -454,6 +454,111 @@ export const Stage = styled(
 			font-size: 0.85em;
 		}
 
+		/* A pod's launch: a lamp for each step, named */
+		:is(.tip, .focus-card) {
+			--added: ${colors.light(colors.teal)};
+			--removed: ${colors.light(colors.danger)};
+		}
+
+		:is(.tip, .focus-card) .instrument .steps {
+			grid-column: 2;
+		}
+
+		:is(.tip, .focus-card) .steps {
+			display: flex;
+			gap: 3px;
+		}
+
+		:is(.tip, .focus-card) .step {
+			flex: 1;
+			padding: 1px 3px;
+			border: 1px solid ${colors.alpha(colors.white, 0.15)};
+			color: ${colors.muted};
+			font-size: 0.75em;
+			text-align: center;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+		}
+
+		:is(.tip, .focus-card) .step.done {
+			border-color: ${colors.alpha(colors.teal, 0.6)};
+			background: ${colors.alpha(colors.teal, 0.25)};
+			color: ${colors.light(colors.teal)};
+		}
+
+		:is(.tip, .focus-card) .step.todo {
+			border-color: ${colors.light(colors.warning)};
+			color: ${colors.light(colors.warning)};
+		}
+
+		:is(.tip, .focus-card) .step.now {
+			border-color: ${colors.light(colors.warning)};
+			color: ${colors.light(colors.warning)};
+			animation: step-blink 1s steps(2) infinite;
+		}
+
+		:is(.tip, .focus-card) .step.fail {
+			border-color: ${colors.light(colors.danger)};
+			background: ${colors.alpha(colors.danger, 0.25)};
+			color: ${colors.light(colors.danger)};
+		}
+
+		@keyframes step-blink {
+			50% {
+				opacity: 0.45;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			:is(.tip, .focus-card) .step.now {
+				animation: none;
+			}
+		}
+
+		/* What a pod carries: a crate for each commit, a sheet for each file */
+		:is(.tip, .focus-card) .manifest {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			gap: 1px ${space.sm};
+			align-items: center;
+			margin: 2px 0 ${space.xs};
+			font-size: 0.85em;
+		}
+
+		:is(.tip, .focus-card) .manifest .line {
+			display: contents;
+		}
+
+		:is(.tip, .focus-card) .manifest .mark {
+			width: 7px;
+			height: 7px;
+		}
+
+		:is(.tip, .focus-card) .manifest .crate .mark {
+			background: #a8702e;
+			border-top: 2px solid #f2c66d;
+		}
+
+		:is(.tip, .focus-card) .manifest .sheet .mark {
+			height: 8px;
+			width: 6px;
+			background: ${colors.alpha(colors.white, 0.8)};
+		}
+
+		:is(.tip, .focus-card) .manifest .text {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		:is(.tip, .focus-card) .manifest .detail {
+			color: ${colors.muted};
+		}
+
+		:is(.tip, .focus-card) .manifest .alarm .text {
+			color: ${colors.light(colors.danger)};
+		}
+
 		:is(.tip, .focus-card) .stack {
 			display: flex;
 			gap: 1px;

@@ -12,6 +12,7 @@ import {
 	shipReadouts,
 	signalOf,
 	warmthGauge,
+	launchOf,
 	statusLight,
 	tankGauges,
 } from './flyout';
@@ -630,18 +631,18 @@ test("a session's card says which others are changing the files it's changing, a
 	expect(card.glance).toContain('clashing');
 });
 
-test("a pod's card says how long its oldest work has waited to ship", () => {
+test("a pod's card says its branch and how long its oldest work has waited to ship", () => {
 	const checkout = {
 		project: 'p',
+		branch: 'main',
 		root: '/w/p',
-		engineName: 'here',
 		changed: 1,
 		unpushed: 0,
 		since: Date.now() - 3 * 86_400_000,
 	};
 	const card = flyoutOf({ kind: 'cargo', checkout }, { projectHues: new Map() });
 
-	expect(card.rows.find(row => row && row[0] === 'waiting')[1]).toBe('3 days, its oldest work');
+	expect(card.subtitle).toBe('main · waiting 3 days');
 });
 
 test("a pod's card shows the sessions working in its checkout, whose work it carries", () => {
@@ -651,4 +652,56 @@ test("a pod's card shows the sessions working in its checkout, whose work it car
 	const card = flyoutOf({ kind: 'cargo', checkout }, { projectHues: new Map(), workers });
 
 	expect(card.crew.map(({ session: { key } }) => key)).toEqual(['here/a']);
+});
+
+test("a pod's launch is a lamp for each step between it and leaving, and the words say the next one", () => {
+	const launch = (checkout, sessions = []) => launchOf({ changed: 0, unpushed: 0, ...checkout }, sessions);
+	const tested = state => [{ tested: { state } }];
+	const lamps = ({ steps }) => steps.map(({ label, state }) => `${label}:${state}`);
+
+	// Loose files on the trunk, never tested
+	expect(lamps(launch({ changed: 3, trunk: true }))).toEqual(['commit:todo', 'test:wait', 'push:wait']);
+	expect(launch({ changed: 3, trunk: true }).words).toBe('3 steps to go: commit 3 files');
+	// Committed, tests failing
+	expect(launch({ unpushed: 2, trunk: true }, tested('failing'))).toMatchObject({
+		words: '2 steps to go: fix the failing tests',
+		tone: 'alarm',
+	});
+	// Committed and tested, off the trunk with no pull request yet
+	expect(lamps(launch({ unpushed: 2 }, tested('current')))).toEqual([
+		'commit:done',
+		'test:done',
+		'push:todo',
+		'review:wait',
+	]);
+	expect(launch({ unpushed: 2 }, tested('current')).words).toBe('2 steps to go: push 2 commits');
+	// Its pull request's checks running
+	const open = { pullRequest: { checks: { passing: 1, failing: 0, pending: 2 } } };
+
+	expect(launch({ unpushed: 1, ...open }, tested('current')).steps.at(-1).state).toBe('now');
+});
+
+test("a pod's card weighs what it would ship in lines, and lists its crates and sheets", () => {
+	const checkout = {
+		key: 'here:/w/p',
+		project: 'p',
+		root: '/w/p',
+		changed: 3,
+		unpushed: 1,
+		weight: { added: 120, removed: 40 },
+		commits: [{ short: 'abc1234', subject: 'Add the thing' }],
+		files: [
+			{ path: 'src/a.js', status: 'modified', added: 10, removed: 2 },
+			{ path: 'src/b.js', status: 'untracked' },
+		],
+	};
+	const card = flyoutOf({ kind: 'cargo', checkout }, { projectHues: new Map() });
+
+	expect(card.instruments.find(part => part?.key === 'weight').words).toBe('+120 −40 lines');
+	expect(card.manifest).toEqual([
+		{ kind: 'crate', text: 'Add the thing', detail: 'abc1234' },
+		{ kind: 'sheet', text: 'src/a.js', detail: '+10 −2', tone: '' },
+		{ kind: 'sheet', text: 'src/b.js', detail: 'new', tone: '' },
+		{ kind: 'sheet', text: 'and 1 more', detail: '' },
+	]);
 });

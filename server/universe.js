@@ -28,7 +28,17 @@ import { pullRequest } from './pullRequests';
 import { sharesOf } from './shares';
 import { processesOf } from './tasks';
 import { combinedHistory, foldersOf, languageOf } from './character';
-import { defaultBase, gitLog, gitStatus, linkedWorktree, openBase, repoHistory, repoRoot, trackedFiles } from './git';
+import {
+	defaultBase,
+	gitLog,
+	gitStatus,
+	lineCounts,
+	linkedWorktree,
+	openBase,
+	repoHistory,
+	repoRoot,
+	trackedFiles,
+} from './git';
 import { pinnedName } from './names';
 import { reposWithin } from './repos';
 import { brandFields } from './brand';
@@ -386,9 +396,13 @@ const cargoOf = root =>
 					})
 				: [];
 		const { base, worktree } = (await placeOf(root)) ?? {};
+		// Its loose changes a file at a time, and all it would ship (pushed and committed or not) in lines
+		const loose = changed.size ? await lineCounts(root) : null;
+		const weight = ahead && commits.length ? await lineCounts(root, ahead) : loose;
 		const files = [...changed].slice(0, CARGO_SHOWN.files).map(file => ({
 			path: file,
 			status: entries.find(entry => entry.path === file).status ?? 'conflicted',
+			...loose?.files[file],
 		}));
 
 		const unpushed = status.upstream ? status.ahead : commits.length;
@@ -399,6 +413,7 @@ const cargoOf = root =>
 			unpushed,
 			files,
 			commits: commits.slice(0, CARGO_SHOWN.commits).map(({ short, subject }) => ({ short, subject })),
+			weight: weight ? { added: weight.added, removed: weight.removed } : undefined,
 			branch: status.branch,
 			trunk: Boolean(base) && status.branch === base.replace(/^[^/]+\//, ''),
 			worktree,

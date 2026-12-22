@@ -155,7 +155,31 @@ const signal = lit => {
 	return row;
 };
 
+// A lamp for each step, named, lit by how it stands: done, to do, failing, under way, or waiting on one before it
+const steps = list => {
+	const row = element('div', 'steps');
+
+	for (const { label, state } of list) row.append(element('span', `step ${state}`, label));
+
+	return row;
+};
+
+// What a pod carries, a line each: a crate for each commit, a sheet for each file, with what each is
+const manifest = lines => {
+	const list = element('div', 'manifest');
+
+	for (const { kind, text, detail, tone } of lines) {
+		const line = element('div', `line ${kind}${tone ? ` ${tone}` : ''}`);
+
+		line.append(element('span', 'mark'), element('span', 'text', text), element('span', 'detail', detail));
+		list.append(line);
+	}
+
+	return list;
+};
+
 const dial = part =>
+	(part.steps && steps(part.steps)) ||
 	(part.pips && pips(part.pips)) ||
 	(part.stack && stack(part.stack)) ||
 	(part.spark && spark(part.spark, part.tone)) ||
@@ -321,6 +345,7 @@ export const readings = ({
 	chat: lines = [],
 	fleet: ships = [],
 	instruments: parts = [],
+	manifest: cargo = [],
 }) => [
 	...(lines.length ? [chat(lines)] : []),
 	...(ships.length ? [fleet(ships)] : []),
@@ -328,6 +353,7 @@ export const readings = ({
 	...(members.length ? [crew(members)] : []),
 	...(shown ? [screen(shown)] : []),
 	...(parts.some(Boolean) ? [instruments(parts.filter(Boolean))] : []),
+	...(cargo.length ? [manifest(cargo)] : []),
 ];
 
 // What of a card's parts goes into the key it's painted again by: what it shows, not how far a drain has run
@@ -342,8 +368,10 @@ export const paintedParts = ({
 	chat: lines,
 	fleet: ships = [],
 	instruments: parts = [],
+	manifest: cargo = [],
 	projectIcon,
 }) => [
+	cargo,
 	subtitle,
 	projectIcon,
 	sprite,
@@ -356,8 +384,9 @@ export const paintedParts = ({
 	session && [greyLook(session), session.status],
 	parts
 		.filter(Boolean)
-		.map(({ key, fill, words, pips: states, spark: counts, signal: lit, stack: segments, drain }) => [
+		.map(({ key, fill, words, pips: states, spark: counts, signal: lit, stack: segments, drain, steps: lamps }) => [
 			key,
+			lamps,
 			segments,
 			drain ? 'drain' : fill,
 			words,

@@ -27,6 +27,7 @@ import {
 	parseStack,
 	parseStatus,
 	pathsFromFolder,
+	lineCounts,
 	repoRoot,
 	splitPatch,
 } from './git';
@@ -809,4 +810,17 @@ test("leaving out what's pushed, a detached checkout's log names only the commit
 
 	expect(await subjects()).toEqual(['only here', 'pushed on a feature']);
 	expect(await subjects({ leaveOutPushed: true })).toEqual(['only here']);
+});
+
+test("what's changed in the working tree is counted in lines added and removed, a file at a time and in all, against a commit", async () => {
+	await firstCommit();
+	const first = git('rev-parse', 'HEAD');
+
+	await write('a.txt', 'one\nTWO\nthree\nfour\n');
+	git('commit', '-qam', 'second');
+	await write('a.txt', 'one\nTWO\n');
+
+	expect(await lineCounts(repo)).toEqual({ files: { 'a.txt': { added: 0, removed: 2 } }, added: 0, removed: 2 });
+	expect(await lineCounts(repo, first)).toEqual({ files: { 'a.txt': { added: 1, removed: 0 } }, added: 1, removed: 0 });
+	expect(await lineCounts(repo, 'nowhere')).toBeNull();
 });

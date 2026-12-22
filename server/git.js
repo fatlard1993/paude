@@ -268,6 +268,30 @@ export const gitStatus = async root => {
 
 // Newest first, a page at a time: [{ hash, short, parents, author, date, refs, subject }], and each one's body with
 // `bodies`. `path` narrows it to the commits that touched one file, following it through renames.
+// Lines added and removed in the working tree against `ref`, each tracked file's and in all: { files: { path: { added,
+// removed } }, added, removed }; a binary file counts no lines. Untracked files aren't diffed; null where git can't say
+export const lineCounts = async (root, ref = 'HEAD') => {
+	const { code, out } = await run(['diff', '--numstat', '--no-renames', ref], root);
+
+	if (code !== 0) return null;
+
+	const files = {};
+
+	for (const line of out.split('\n').filter(Boolean)) {
+		const [added, removed, ...name] = line.split('\t');
+
+		files[name.join('\t')] = { added: Number(added) || 0, removed: Number(removed) || 0 };
+	}
+
+	const all = Object.values(files);
+
+	return {
+		files,
+		added: all.reduce((sum, { added }) => sum + added, 0),
+		removed: all.reduce((sum, { removed }) => sum + removed, 0),
+	};
+};
+
 export const gitLog = async (
 	root,
 	{ ref, path, skip = 0, limit = LOG_PAGE, bodies = false, leaveOutPushed = false } = {},

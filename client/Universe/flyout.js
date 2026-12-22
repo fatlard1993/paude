@@ -7,7 +7,7 @@ import tokenCount from '../../shared/tokenCount';
 import { isHue } from '../../shared/hues';
 import { identity } from '../identity';
 import { LANGUAGE_COLORS } from './machine';
-import { BRIDGE, LOUNGE, smallGreyColors, suitColors, triage, watcherColors } from './scene';
+import Ship, { BRIDGE, LOUNGE, smallGreyColors, suitColors, triage, watcherColors } from './scene';
 
 // A guest plays a cabinet's game through paude, never knowing where it's reached
 const cabinetHint = cabinet => {
@@ -393,6 +393,80 @@ const clashWords = (session, ship) =>
 		})
 		.join('; ');
 
+// The sessions working in a checkout, whose work its pod carries
+const sessionsIn = (checkout, ship) =>
+	[...(ship.workers?.values() ?? [])]
+		.map(({ session }) => session)
+		.filter(session => session.checkout && `${session.engine.key}:${session.checkout}` === checkout.key);
+
+// What's between a pod and its launch, as lamps in order: its loose files committed, its tests run and passing, its
+// commits pushed, and off the trunk its pull request open and its checks passing. Each step 'done', 'todo', 'fail',
+// 'now' (under way) or 'wait' (not yet: an earlier step comes first); `words` the next thing to do
+export const launchOf = (checkout, sessions) => {
+	const { changed = 0, unpushed = 0, trunk, pullRequest } = checkout;
+	const verdict = Ship.worstVerdict(sessions);
+	const checks = pullRequest?.checks;
+	const steps = [
+		{ label: 'commit', state: changed ? 'todo' : 'done', next: `commit ${plural(changed, 'file')}` },
+		{
+			label: 'test',
+			state: { current: 'done', failing: 'fail', stale: 'todo', untested: 'todo' }[verdict] ?? 'wait',
+			next: verdict === 'failing' ? 'fix the failing tests' : 'run the tests',
+		},
+		{
+			label: 'push',
+			state: (changed && 'wait') || (unpushed ? 'todo' : 'done'),
+			next: unpushed ? `push ${plural(unpushed, 'commit')}` : 'commit, then push',
+		},
+		!trunk && {
+			label: 'review',
+			state:
+				// Only once it's pushed can one be opened
+				(!pullRequest && 'wait') || (checks?.failing && 'fail') || (checks?.pending && 'now') || 'done',
+			next:
+				(!pullRequest && 'open a pull request') ||
+				(checks?.failing && 'fix its failing checks') ||
+				(checks?.pending && 'wait for its checks') ||
+				'get it signed off',
+		},
+	].filter(Boolean);
+	const ahead = steps.filter(({ state }) => state !== 'done');
+	const next = ahead.find(({ state }) => state !== 'wait') ?? ahead[0];
+
+	return {
+		steps: steps.map(({ label, state }) => ({ label, state })),
+		words: next ? `${plural(ahead.length, 'step')} to go: ${next.next}` : 'clear to launch',
+		tone: (steps.some(({ state }) => state === 'fail') && 'alarm') || '',
+	};
+};
+
+// How heavy a pod is: the lines all it would ship adds and takes away, as a bar of the two
+const weightGauge = weight =>
+	weight && {
+		key: 'weight',
+		stack: [
+			{ label: `${weight.added} added`, share: weight.added, color: 'var(--added)' },
+			{ label: `${weight.removed} removed`, share: weight.removed, color: 'var(--removed)' },
+		].filter(({ share }) => share),
+		words: `+${weight.added} −${weight.removed} lines`,
+	};
+
+// A pod's hold, as a manifest: each commit to push a crate, by its subject; each file changed a sheet, with what was
+// done to it and its lines
+const FILE_MARKS = { added: 'new', untracked: 'new', deleted: 'gone', renamed: 'moved', conflicted: 'conflict' };
+
+const manifestOf = ({ commits = [], unpushed = 0, files = [], changed = 0 }) => [
+	...commits.map(({ short, subject }) => ({ kind: 'crate', text: subject, detail: short })),
+	...(unpushed > commits.length ? [{ kind: 'crate', text: `and ${unpushed - commits.length} more`, detail: '' }] : []),
+	...files.map(file => ({
+		kind: 'sheet',
+		text: file.path,
+		detail: FILE_MARKS[file.status] ?? (file.added !== undefined ? `+${file.added} −${file.removed}` : ''),
+		tone: file.status === 'conflicted' ? 'alarm' : '',
+	})),
+	...(changed > files.length ? [{ kind: 'sheet', text: `and ${changed - files.length} more`, detail: '' }] : []),
+];
+
 // The most lines of a reply its terminal's card shows, its last
 const SCREEN_LINES = 5;
 
@@ -746,21 +820,22 @@ const FLYOUTS = {
 		};
 	},
 	cargo: ({ checkout }, ship) => {
-		// The sessions working in it, whose work it carries
-		const crew = [...(ship.workers?.values() ?? [])]
-			.map(({ session }) => session)
-			.filter(session => session.checkout && `${session.engine.key}:${session.checkout}` === checkout.key);
+		const crew = sessionsIn(checkout, ship);
+		const launch = launchOf(checkout, crew);
 
 		return {
-			title: `${checkout.project}: changes`,
+			title: checkout.project,
+			subtitle: [checkout.branch, checkout.since && `waiting ${lasted(Date.now() - checkout.since)}`]
+				.filter(Boolean)
+				.join(' · '),
 			hue: ship.projectHues?.get(checkout.project),
-			readouts: cargoReadouts([checkout]),
 			crew: crew.map(session => ({ session, light: statusLight(session) })),
-			rows: [
-				['branch', whereWorking(checkout)],
-				checkout.since && ['waiting', `${lasted(Date.now() - checkout.since)}, its oldest work`],
-				['checkout', `${checkout.root} on ${checkout.engineName}`],
+			instruments: [
+				{ key: 'launch', steps: launch.steps, words: launch.words, tone: launch.tone },
+				weightGauge(checkout.weight),
 			],
+			manifest: manifestOf(checkout),
+			rows: [checkout.worktree && ['worktree', checkout.root], ship.engines?.length > 1 && ['on', checkout.engineName]],
 			hint: 'Press for its changes, to commit and push',
 		};
 	},
