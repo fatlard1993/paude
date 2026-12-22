@@ -746,10 +746,16 @@ const FLYOUTS = {
 		};
 	},
 	cargo: ({ checkout }, ship) => {
+		// The sessions working in it, whose work it carries
+		const crew = [...(ship.workers?.values() ?? [])]
+			.map(({ session }) => session)
+			.filter(session => session.checkout && `${session.engine.key}:${session.checkout}` === checkout.key);
+
 		return {
 			title: `${checkout.project}: changes`,
 			hue: ship.projectHues?.get(checkout.project),
 			readouts: cargoReadouts([checkout]),
+			crew: crew.map(session => ({ session, light: statusLight(session) })),
 			rows: [
 				['branch', whereWorking(checkout)],
 				checkout.since && ['waiting', `${lasted(Date.now() - checkout.since)}, its oldest work`],

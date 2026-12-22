@@ -643,3 +643,12 @@ test("a pod's card says how long its oldest work has waited to ship", () => {
 
 	expect(card.rows.find(row => row && row[0] === 'waiting')[1]).toBe('3 days, its oldest work');
 });
+
+test("a pod's card shows the sessions working in its checkout, whose work it carries", () => {
+	const session = (id, checkout) => ({ key: `here/${id}`, status: 'ready', checkout, engine: { key: 'here' } });
+	const workers = new Map([session('a', '/w/p'), session('b', '/w/q')].map(each => [each.key, { session: each }]));
+	const checkout = { key: 'here:/w/p', project: 'p', root: '/w/p', engineName: 'here', changed: 1, unpushed: 0 };
+	const card = flyoutOf({ kind: 'cargo', checkout }, { projectHues: new Map(), workers });
+
+	expect(card.crew.map(({ session: { key } }) => key)).toEqual(['here/a']);
+});
