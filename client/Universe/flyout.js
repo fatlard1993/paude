@@ -807,18 +807,6 @@ const FLYOUTS = {
 		light: 'working',
 		hint: 'Press for its tasks',
 	}),
-	commit: ({ commit, checkout }, ship) => {
-		return {
-			title: commit.subject,
-			hue: ship.projectHues?.get(checkout.project),
-			rows: [
-				['project', whereCheckout(checkout, ship)],
-				['commit', commit.short],
-				['branch', whereWorking(checkout)],
-			],
-			hint: 'Not pushed yet · press for its changes',
-		};
-	},
 	cargo: ({ checkout }, ship) => {
 		const crew = sessionsIn(checkout, ship);
 		const launch = launchOf(checkout, crew);

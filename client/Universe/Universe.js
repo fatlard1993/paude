@@ -1029,7 +1029,6 @@ export default class Universe extends View {
 				'log',
 				'use',
 				'cargo',
-				'commit',
 				'subagent',
 				'background',
 				'watcher',
@@ -1102,11 +1101,11 @@ export default class Universe extends View {
 		if (target?.kind === 'airlock') return this.openAirlock(point);
 		// The work itself opens where it's worked on: a checkout's cargo or pull request in its git, a chat in the chat, a
 		// small grey in the tasks, what runs behind a seat in its ports
-		if (target?.kind === 'delivery' || target?.kind === 'cargo' || target?.kind === 'commit') {
+		if (target?.kind === 'delivery' || target?.kind === 'cargo') {
 			const worker = this.workerIn(target.checkout);
 
 			if (!worker) return this.openManifest(target.checkout, point);
-			// A pod keeps its own card beside its changes; a commit or a pull request is its session's
+			// A pod keeps its own card beside its changes; a pull request is its session's
 			if (target.kind !== 'cargo') this.select(selectionOf({ kind: 'worker', worker }, this));
 			const git = this.openDock(worker, 'git');
 

@@ -7995,18 +7995,6 @@ export default class Ship {
 							age: podAge(checkout.since, Date.now()),
 						});
 						this.drawPacking(ctx, at, checkout);
-						for (let crate = 0; crate < Math.min(MOST.crates, checkout.unpushed); crate++) {
-							const commit = checkout.commits?.[crate];
-
-							if (commit)
-								this.hits.push({
-									...this.toScreen({ x: this.crateAt(at, crate).x + 1, y: this.crateAt(at, crate).y + 1 }),
-									r: 4 * this.camera.zoom,
-									kind: 'commit',
-									commit,
-									checkout,
-								});
-						}
 						const stamp =
 							VERDICT_COLORS[
 								Ship.worstVerdict(
