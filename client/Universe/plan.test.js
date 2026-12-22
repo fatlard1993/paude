@@ -2,7 +2,7 @@ import { join } from 'path';
 
 import { expect, test } from 'bun:test';
 
-import { BRIEF_W, holdSpotAt, layOut, rowPitch } from './plan';
+import { BRIEF_W, SUIT_HALF, clearOf, holdSpotAt, layOut, rowPitch } from './plan';
 
 test('a ship laid again and again from where its islands stood keeps one shape: it never turns between two', async () => {
 	// What a live ship gave the planner when it turned between two hulls at every answer, cut down to what still did
@@ -255,4 +255,24 @@ test("the machine's own sessions take room on their row as wide as they sit, so 
 				if (one !== other && one.y === other.y)
 					expect(one.x + one.w <= other.x + 1e-6 || other.x + other.w <= one.x + 1e-6).toBe(true);
 	}
+});
+
+test('someone standing goes to the nearest place along a row that hides nothing taken, and stays on the bridge', () => {
+	const taken = [
+		{ left: 0, right: 4 },
+		{ left: 4.8, right: 6 },
+	];
+	const hides = x => taken.some(({ left, right }) => x + SUIT_HALF > left && x - SUIT_HALF < right);
+
+	// Clear already: where they meant to
+	expect(clearOf(-2, taken)).toBe(-2);
+	// Over the first island, nearer its left end: past that end
+	expect(clearOf(1, taken)).toBe(-SUIT_HALF);
+	// Nearer its right: in the gap after it, which fits a suit
+	expect(clearOf(3.5, taken)).toBe(4 + SUIT_HALF);
+	// Past the second island's end, where the bridge's wall would be: back the other way
+	expect(clearOf(5.8, taken, { right: 6.1 })).toBe(4.8 - SUIT_HALF);
+	for (const x of [0.5, 2, 3.9, 5, 5.9]) expect(hides(clearOf(x, taken, { left: -1, right: 7 }))).toBe(false);
+	// Nowhere: none
+	expect(clearOf(1, [{ left: -5, right: 5 }], { left: -4, right: 4 })).toBeNull();
 });

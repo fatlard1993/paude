@@ -33,6 +33,9 @@ import {
 	shortest,
 	splitSeats,
 	standingOf,
+	clearStanding,
+	rowTaken,
+	SUIT_HALF,
 } from './plan';
 import {
 	CABINET_LAYER,
@@ -237,7 +240,12 @@ test('the owner stands among the greys by one they watch and moves on to the nex
 	];
 	const made = shipWith(answers(['a']));
 	const walker = walkerNamed(made, 'Sam');
-	const near = key => Math.abs(walker.spot.x - made.workers.get(key).seat.x) < 1.5;
+	// Before its terminal, or the nearest place along its row hiding nothing
+	const near = key => {
+		const { seat } = made.workers.get(key);
+
+		return walker.spot.x === clearStanding(made.bridge, seat.x - BEFORE_SCREEN, seat.y).x;
+	};
 
 	expect([...made.walkers.values()].map(({ name }) => name)).toEqual(['Sam']);
 	expect(walker.person.sessions).toEqual(['here/a', 'vps/x']);
@@ -280,6 +288,8 @@ test('a guest comes aboard by the airlock to where their role puts them by their
 
 	const seat = made.workers.get('here/a').seat;
 	const watched = made.workers.get('here/b').seat;
+	// Beside its grey, or the nearest place along its row hiding nothing
+	const by = ({ x, y }) => clearStanding(made.bridge, x + 0.55, y);
 
 	// Both on the bridge with the greys, just before their island's console, never behind a seat and clear of the next
 	// row's screens: someone who may only comment looks in from before its terminal; someone who may drive sits by the grey
@@ -288,7 +298,7 @@ test('a guest comes aboard by the airlock to where their role puts them by their
 	expect(Math.abs(sam.y - (watched.y + 0.4))).toBeLessThan(0.01);
 	expect(sam.y).toBeGreaterThan(watched.y + 0.2);
 	expect(ada.pose).toBe('copilot');
-	expect(Math.hypot(ada.x - (seat.x + 0.55), ada.y - (seat.y + 0.4))).toBeLessThan(0.01);
+	expect(Math.hypot(ada.x - by(seat).x, ada.y - by(seat).y)).toBeLessThan(0.01);
 	expect(made.screens).toEqual([]);
 
 	made.update(answers([]));
@@ -305,9 +315,10 @@ test('whoever is aboard when the view opens is found at their place rather than 
 
 	const ada = walkerNamed(made, 'Ada');
 	const seat = made.workers.get('here/a').seat;
+	const by = ({ x, y }) => clearStanding(made.bridge, x + 0.55, y);
 
 	expect(ada.path).toEqual([]);
-	expect(Math.hypot(ada.x - (seat.x + 0.55), ada.y - (seat.y + 0.4))).toBeLessThan(0.01);
+	expect(Math.hypot(ada.x - by(seat).x, ada.y - by(seat).y)).toBeLessThan(0.01);
 });
 
 test('a stopped session waits in the lounge, its seat at its island kept, and goes back to its desk once woken', () => {
@@ -3225,7 +3236,9 @@ test("an island's rack stands at its left end, behind its desk's line, where nob
 			for (const seat of island.seats) expect(seat.x).toBeGreaterThan(rack.x + 0.3);
 			// And nobody aboard stands on it or behind it: whoever is near it across is before the island's line
 			for (const walker of made.walkers.values()) {
-				if (walker.x === undefined || Math.abs(walker.x - rack.x) > 0.6) continue;
+				// Those in its row: islands line up at their left ends from row to row
+				if (walker.x === undefined || Math.abs(walker.x - rack.x) > 0.6 || Math.abs(walker.y - island.y) > 1.2)
+					continue;
 				expect(walker.y).toBeGreaterThan(island.y);
 			}
 			for (const worker of made.workers.values()) {
@@ -3382,6 +3395,30 @@ test("a room's fittings, what's drawn over everything, and what's drawn at a pla
 	expect(Math.min(...Object.values(OVER_LAYER))).toBeGreaterThan(1e5);
 });
 
+test("nobody aboard stands over a terminal, a grey or an island's rack, however packed the islands: on a full row, beside each other instead", () => {
+	const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+	const sessions = ids.map(id => session({ id, processes: [{ pid: 1, command: 'bun dev', cpu: 0.2 }] }));
+	const people = [
+		{ key: 'me', name: 'chase', role: 'owner', sessions: ['here/b'] },
+		{ name: 'Ada', role: 'drive', sessions: ['a'] },
+		{ name: 'Bo', role: 'drive', sessions: ['b'] },
+		{ name: 'Sam', role: 'comment', sessions: ['a'] },
+	];
+	const made = shipWith([answer('here', sessions, { projects: ['paude'], people })]);
+
+	made.viewer = 'me';
+	made.selected = 'worker:here/c';
+	run(made, 60);
+
+	const standing = [...made.walkers.values()].filter(walker => walker.room === made.bridge && !walker.path?.length);
+
+	expect(standing.length).toBe(4);
+	for (const walker of standing) {
+		for (const { left, right } of rowTaken(made.bridge, walker.y))
+			expect(walker.x + SUIT_HALF <= left || walker.x - SUIT_HALF >= right).toBe(true);
+	}
+});
+
 test('picking a grey sends the one looking over to stand before its terminal, at once, on their own ship or one they are visiting', () => {
 	const me = { key: 'me', name: 'chase', role: 'owner', sessions: [] };
 	const sessions = ['a', 'b', 'c'].map(id => session({ id, project: id === 'c' ? 'site' : 'paude' }));
@@ -3391,7 +3428,8 @@ test('picking a grey sends the one looking over to stand before its terminal, at
 	run(made, 30);
 
 	const walker = made.walkers.get('me');
-	const before = worker => ({ x: worker.seat.x - BEFORE_SCREEN, y: standingOf(made.bridge, worker.seat.y) });
+	// Before its terminal, or the nearest place along its row hiding nothing
+	const before = worker => clearStanding(made.bridge, worker.seat.x - BEFORE_SCREEN, worker.seat.y);
 	const [b, c] = ['here/b', 'here/c'].map(key => made.workers.get(key));
 
 	// Picked: off to it on foot, with no answer from its paude in between
@@ -3418,7 +3456,7 @@ test('picking a grey sends the one looking over to stand before its terminal, at
 	run(made, 60);
 	expect(c.lounging).toBe(true);
 	made.selected = 'worker:here/c';
-	expect(walker.spot).toEqual({ x: c.homeSeat.x - BEFORE_SCREEN, y: standingOf(made.bridge, c.homeSeat.y) });
+	expect(walker.spot).toEqual(clearStanding(made.bridge, c.homeSeat.x - BEFORE_SCREEN, c.homeSeat.y));
 	expect(walker.room).toBe(made.bridge);
 
 	// Visiting another ship, whose paude doesn't list them or their terminals: the same
@@ -3432,15 +3470,15 @@ test('picking a grey sends the one looking over to stand before its terminal, at
 	const visiting = other.walkers.get('me');
 	const there = other.workers.get('there/c');
 
-	expect(visiting.spot).toEqual({ x: there.seat.x - BEFORE_SCREEN, y: standingOf(other.bridge, there.seat.y) });
+	expect(visiting.spot).toEqual(clearStanding(other.bridge, there.seat.x - BEFORE_SCREEN, there.seat.y));
 	// Arrived on its transporter's pad, which is what's looked at there: the grey picked still comes first
 	other.selected = null;
 	other.look('transporter');
 	other.selected = 'worker:there/c';
-	expect(visiting.spot).toEqual({ x: there.seat.x - BEFORE_SCREEN, y: standingOf(other.bridge, there.seat.y) });
+	expect(visiting.spot).toEqual(clearStanding(other.bridge, there.seat.x - BEFORE_SCREEN, there.seat.y));
 	run(other, 60);
 	expect(visiting.path).toEqual([]);
-	expect(visiting.x).toBe(there.seat.x - BEFORE_SCREEN);
+	expect(visiting.x).toBe(clearStanding(other.bridge, there.seat.x - BEFORE_SCREEN, there.seat.y).x);
 });
 
 test("another paude's owner with no terminal open there is this paude asking it, not someone aboard: the one looking stands once", () => {

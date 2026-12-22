@@ -101,7 +101,7 @@ Beaming out, the beam is the color of the ship you're going to; beaming in, the 
 
 ## Flying it
 
-You fly from the bridge, with the sessions you watch on its screens and a camera lit over each. A guest stays by the one session they were invited to: seated beside its grey if they pair, looking in from the front of its deck otherwise.
+You fly from the bridge, with the sessions you watch on its screens and a camera lit over each. A guest stays by the one session they were invited to: seated beside its grey if they pair, looking in from the front of its deck otherwise. Nobody stands over a screen, a grey or a rack: where an island's seats are packed, they stand at the nearest place along its row with room, and on a row with no room left, beside each other.
 
 Pressing a worker, a deck, the bridge or an engine selects it, and its card gives what can be done to it, each on a key. A session's verbs come in rows: talking to it (reply, its terminal, chat, people), its work (git, files, tasks and the rest of its panels, each saying what it holds when pointed at), then how the ship keeps it (watching, its lifetime, opening it), with Delete last and apart in red. A key means the same on every card it's on: **w** watches a session or a whole project, **h** lists the sessions of what's pressed, **n** starts a prompt. **Tab** goes to the next thing needing you.
 

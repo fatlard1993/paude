@@ -45,6 +45,9 @@ import {
 	BRIEF_W,
 	busAt,
 	standingOf,
+	RACK_ASIDE,
+	SUIT_HALF,
+	clearStanding,
 	walkwayOf,
 	airlockAt,
 	clonerAt,
@@ -328,8 +331,8 @@ const WATCHER_ASIDE = 1.0;
 // How far right of its grey's seat the first of its small greys sits, in room units; a monitor stands behind the desk,
 // so they sit where they would without one
 const SMALL_GREY_ASIDE = 1.8;
-// How far left of a seat someone stands before its terminal, in room units: their suit in the gap between its screen
-// and the seat before's, overlapping no more than the bezels
+// How far left of a seat someone means to stand before its terminal, in room units: in the gap before its screen where
+// seats are spread out; where they're packed, the nearest place along the row with room
 export const BEFORE_SCREEN = 1.1;
 const WATCHER_BEHIND = 0.4;
 const WATCHER_REACH = 9;
@@ -632,7 +635,7 @@ const drawLimb = (ctx, from, to, color, thick = 1) => {
 
 // Where a rack stands: at its island's left end behind the desk's line, or beside the machine or seat it's for
 const rackSpotOf = ({ island, seat }) =>
-	(island && { x: island.x - 0.3, y: island.y - 0.15 }) ||
+	(island && { x: island.x - RACK_ASIDE, y: island.y - 0.15 }) ||
 	(seat.housing && { x: seat.x - 0.65, y: seat.y + 0.05 }) || { x: seat.x - 1.1, y: seat.y - 0.15 };
 
 // One of a lounger's empties as it lies: crushed flat on the floor, or on the backrest stood up, on its side or dented
@@ -2374,15 +2377,26 @@ export default class Ship {
 	}
 
 	// Where each person aboard stands, by what their invite lets them do, all of them in the bridge's aisles where
-	// nothing hides them: the owner, the pilot, before one of the sessions whose terminal they have open (or any aboard),
-	// moving on to the next every little while; someone who may drive a session on a stool before its grey, as its co-pilot; someone who may only watch or
-	// comment past that, looking on. None of them stands before a terminal's screen. Invites are for one session, so a guest is only ever there. One with no
-	// terminal aboard to watch waits by the nav table.
+	// nothing hides them: the owner, the pilot, by one of the sessions whose terminal they have open (or any aboard),
+	// moving on to the next every little while; someone who may drive a session by its grey, as its co-pilot; someone
+	// who may only watch or comment past that, looking on. Each stands at the nearest place along the row where they
+	// hide no screen or grey, nor anyone already standing. Invites are for one session, so a guest is only ever there.
+	// One with no terminal aboard to watch waits by the nav table.
 	spotsOfPeople() {
 		const names = [...this.people.keys()].sort();
 		const seatedHostOf = person => this.guestOf(person)?.seat && this.guestOf(person);
 		const pilots = names.filter(name => !seatedHostOf(this.people.get(name)));
 		const crowd = new Map();
+		// Each row's people so far, so the next stands beside them rather than in them
+		const stood = new Map();
+		const aside = (x, y) => {
+			const placed = stood.get(standingOf(this.bridge, y)) ?? [];
+			const spot = clearStanding(this.bridge, x, y, placed);
+
+			stood.set(spot.y, [...placed, { left: spot.x - SUIT_HALF, right: spot.x + SUIT_HALF }]);
+
+			return spot;
+		};
 
 		return new Map(
 			names.map(name => {
@@ -2418,7 +2432,7 @@ export default class Ship {
 						{
 							pose: 'overseer',
 							room: picked.lounging ? this.bridge : picked.room,
-							spot: { x: terminal.x - BEFORE_SCREEN, y: standingOf(this.bridge, terminal.y) },
+							spot: aside(terminal.x - BEFORE_SCREEN, terminal.y),
 							facing: 1,
 						},
 					];
@@ -2471,7 +2485,7 @@ export default class Ship {
 						{
 							pose: 'overseer',
 							room: by.room,
-							spot: { x: by.seat.x - BEFORE_SCREEN - index * 0.4, y: standingOf(this.bridge, by.seat.y) },
+							spot: aside(by.seat.x - BEFORE_SCREEN - index * 0.4, by.seat.y),
 							facing: 1,
 						},
 					];
@@ -2488,10 +2502,7 @@ export default class Ship {
 					{
 						pose,
 						room: worker.room,
-						spot:
-							pose === 'copilot'
-								? { x: worker.seat.x + 0.55 + index * 0.4, y: standingOf(this.bridge, worker.seat.y) }
-								: { x: worker.seat.x + 0.95 + index * 0.45, y: standingOf(this.bridge, worker.seat.y) },
+						spot: aside(worker.seat.x + (pose === 'copilot' ? 0.55 + index * 0.4 : 0.95 + index * 0.45), worker.seat.y),
 					},
 				];
 			}),

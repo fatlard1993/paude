@@ -508,7 +508,45 @@ export const navAt = bridge => ({ x: bridge.x + bridge.w - BRIDGE_NAV_W / 2 - 0.
 // A session's seat on the bridge
 export const seatOf = (bridge, key) => bridge.seats?.[key];
 
-// The aisle in front of the row of islands at `y` on the bridge, where whoever walks it goes
+// How far left of its seat a terminal's screen reaches; how far left of its island the rack of what runs there stands,
+// and half its width; and half a standing suit's width less the bezel it may stand over; in room units
+const SCREEN_REACH = 0.85;
+export const RACK_ASIDE = 0.3;
+const RACK_HALF = 0.25;
+export const SUIT_HALF = 0.25;
+
+// The stretches of the row at `y` that someone standing in would hide a screen, a grey or a rack: each island, from
+// its rack to its desk's end, past which its monitors and small greys sit
+export const rowTaken = (bridge, y) =>
+	(bridge.islands ?? [])
+		.filter(island => aisleOf(bridge, island.y) === aisleOf(bridge, y))
+		.map(island => ({
+			left: Math.min(island.x - RACK_ASIDE - RACK_HALF, (island.seats[0]?.x ?? island.x) - SCREEN_REACH),
+			right: island.x + island.w,
+		}));
+
+// The nearest place to `x` along a row where a suit hides none of `taken`, between `left` and `right`; null if none
+export const clearOf = (x, taken, { left = -Infinity, right = Infinity } = {}) => {
+	const hides = at => taken.some(band => at + SUIT_HALF > band.left && at - SUIT_HALF < band.right);
+	const clear = [x, ...taken.flatMap(band => [band.left - SUIT_HALF, band.right + SUIT_HALF])].filter(
+		at => at >= left && at <= right && !hides(at),
+	);
+
+	return clear.reduce((best, at) => (Math.abs(at - x) < Math.abs(best - x) ? at : best), clear[0] ?? null);
+};
+
+// Where someone standing by the row at `y` goes for `x`: the nearest place there hiding nothing, nor anyone in `placed`;
+// on a row too full for that, beside them rather than before a screen
+export const clearStanding = (bridge, x, y, placed = []) => {
+	const within = { left: bridge.x + 0.3, right: bridge.x + bridge.w - 0.3 };
+	const taken = rowTaken(bridge, y);
+
+	return {
+		x: clearOf(x, [...taken, ...placed], within) ?? clearOf(x, taken, within) ?? x,
+		y: standingOf(bridge, y),
+	};
+};
+
 // Where someone stands before an island, nearest `y`: just in front of its console, their head below its screens and
 // their feet above the next row's, which rise into the aisle
 export const standingOf = (bridge, y) => aisleOf(bridge, y) - 0.45;
@@ -517,6 +555,7 @@ export const standingOf = (bridge, y) => aisleOf(bridge, y) - 0.45;
 // console before them and above the next row's screens
 export const walkwayOf = (bridge, y) => aisleOf(bridge, y) - 0.1;
 
+// The aisle in front of the row of islands at `y` on the bridge, where whoever walks it goes
 export const aisleOf = (bridge, y) => {
 	const first = bridge.y + BRIDGE_ROW_TOP;
 	const pitch = bridge.pitch ?? BRIDGE_ROW;
