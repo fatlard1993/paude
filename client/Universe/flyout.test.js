@@ -608,3 +608,24 @@ test("a project's age is told in days once it's past two of them", () => {
 	expect(bay(Date.now() - 10 * 86_400_000).subtitle).toBe('3 commits in 10 days');
 	expect(bay(Date.now() - 3 * 3_600_000).subtitle).toBe('3 commits in 3h 0m');
 });
+
+test("a session's card says which others are changing the files it's changing, as a glance does", () => {
+	const other = { key: 'here/b', title: 'Fix tests', engine: { key: 'here' } };
+	const session = {
+		key: 'here/a',
+		status: 'working',
+		project: 'paude',
+		engine: { key: 'here', name: 'dellbook' },
+		clashes: [{ with: 'b', files: ['src/a.js', 'src/b.js', 'src/c.js'] }],
+	};
+	const ship = {
+		checkoutOf: () => null,
+		walkers: new Map(),
+		projectHues: new Map(),
+		workers: new Map([['here/b', { session: other }]]),
+	};
+	const card = flyoutOf({ kind: 'worker', worker: { session } }, ship);
+
+	expect(card.rows.find(row => row && row[0] === 'clashing')[1]).toBe('Fix tests on src/a.js and 2 more');
+	expect(card.glance).toContain('clashing');
+});

@@ -5,6 +5,7 @@ import { join } from 'path';
 import { expect, test } from 'bun:test';
 
 import {
+	clashesOf,
 	initUniverse,
 	instrumentsOf,
 	logOf,
@@ -272,4 +273,18 @@ test("the project this paude runs from is told apart as the ship's own, by its f
 	expect(isOwnProject(path.resolve(import.meta.dir, '..', 'client'))).toBe(false);
 	expect(isOwnProject('/no/such/folder')).toBe(false);
 	expect(isOwnProject(null)).toBe(false);
+});
+
+test("sessions editing the same still-changed file are told of each other, with the files, named from each one's folder", () => {
+	const clashes = clashesOf([
+		{ id: 'a', cwd: '/w/app', touching: ['/w/app/src/x.js', '/w/app/src/y.js'] },
+		{ id: 'b', cwd: '/w/app/src', touching: ['/w/app/src/x.js'] },
+		{ id: 'c', cwd: '/w/app', touching: ['/w/app/src/z.js'] },
+		{ id: 'd', cwd: '/w/app' },
+	]);
+
+	expect(clashes.get('a')).toEqual([{ with: 'b', files: ['src/x.js'] }]);
+	expect(clashes.get('b')).toEqual([{ with: 'a', files: ['x.js'] }]);
+	expect(clashes.get('c')).toEqual([]);
+	expect(clashes.get('d')).toEqual([]);
 });

@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { huesApart } from '../../shared/hues';
 import Ship, {
 	addMinutes,
+	clashPairs,
 	BEFORE_SCREEN,
 	BEHIND_CONSOLE,
 	FLOOR_LAYER,
@@ -4468,4 +4469,18 @@ test('a pod is pointed at anywhere on it, up to its lamp, not only near its foot
 	} finally {
 		globalThis.document = had;
 	}
+});
+
+test('greys glare at each other once a pair, while both are seated, over the files their sessions both change', () => {
+	const grey = (id, clashes, more = {}) => ({
+		seat: { x: 0, y: 0 },
+		session: { key: `here/${id}`, engine: { key: 'here' }, clashes },
+		...more,
+	});
+	const a = grey('a', [{ with: 'b', files: ['x.js'] }]);
+	const b = grey('b', [{ with: 'a', files: ['x.js'] }]);
+	const c = grey('c', [{ with: 'd', files: ['y.js'] }]);
+	const d = grey('d', [{ with: 'c', files: ['y.js'] }], { lounging: true });
+
+	expect(clashPairs([a, b, c, d])).toEqual([[a, b, ['x.js']]]);
 });

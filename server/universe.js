@@ -480,8 +480,35 @@ const testedOf = session =>
 	cached(`tested:${session.id}`, TESTED_MS, async () => {
 		const verdict = await verification(session.id, session.cwd);
 
-		return verdict && { state: verdict.state, said: verdict.said };
+		return (
+			verdict && {
+				state: verdict.state,
+				said: verdict.said,
+				touching: verdict.touching.map(file => path.join(session.cwd, file)),
+			}
+		);
 	});
+
+// For each session, the others editing a file it has edited that's still changed, each with those files: where two
+// sessions' work would collide. `sessions`: [{ id, cwd, touching }], `touching` absolute paths
+export const clashesOf = sessions => {
+	const editors = new Map();
+
+	for (const { id, touching = [] } of sessions)
+		for (const file of touching) editors.set(file, [...(editors.get(file) ?? []), id]);
+
+	return new Map(
+		sessions.map(({ id, cwd, touching = [] }) => {
+			const others = new Map();
+
+			for (const file of touching)
+				for (const other of editors.get(file))
+					if (other !== id) others.set(other, [...(others.get(other) ?? []), fileName(file, cwd)]);
+
+			return [id, [...others].map(([other, files]) => ({ with: other, files }))];
+		}),
+	);
+};
 
 // What a session runs beside Claude (its dev servers, test runs, watchers), each with its CPU and memory, and what it
 // shares out: each port another can reach at its name
@@ -752,7 +779,8 @@ export const universe = async identity => {
 				context: context ?? undefined,
 				untilCompact: session.untilCompact?.() ?? undefined,
 				assets: assets ?? 0,
-				tested: tested ?? undefined,
+				tested: tested ? { state: tested.state, said: tested.said } : undefined,
+				touching: tested?.touching ?? [],
 				...busy,
 				talk,
 				age: Date.now() - session.startedAt,
@@ -779,6 +807,15 @@ export const universe = async identity => {
 			};
 		}),
 	);
+
+	const clashes = clashesOf(
+		live.map(({ id, touching }) => ({ id, touching, cwd: running.find(each => each.id === id)?.cwd })),
+	);
+
+	for (const session of live) {
+		delete session.touching;
+		if (clashes.get(session.id).length) session.clashes = clashes.get(session.id);
+	}
 
 	const stopped = (await stoppedFor(identity, new Set(live.map(({ id }) => id)))).filter(
 		({ id }) => !scope || scope.has(id),

@@ -109,7 +109,7 @@ const changedAt = async (cwd, path) => {
 	}
 };
 
-// The session's verdict: { state, run, edited, said }, or null
+// The session's verdict: { state, run, edited, said, touching }, or null
 export const verification = async (sessionId, cwd) => {
 	const turns = await sessionTurns(sessionId, cwd);
 	const changed = ((await listChanges(cwd)) ?? [])
@@ -126,6 +126,8 @@ export const verification = async (sessionId, cwd) => {
 		file => file.at !== null,
 	);
 	const verdict = verdictOf({ runs: testRunsOf(turns, runsOf(sessionId)), edited });
+	// What this session edited that's still changed: where another session editing the same file would collide
+	const touching = [...new Set(editedHere)].filter(path => changed.includes(path));
 
-	return verdict && { ...verdict, said: sayVerdict(verdict) };
+	return verdict && { ...verdict, said: sayVerdict(verdict), touching };
 };

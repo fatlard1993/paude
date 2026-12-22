@@ -382,6 +382,17 @@ export const madeOf = folders => {
 export const commitWords = ({ day = 0, week = 0, last }) =>
 	`${day} today, ${week} this week, last ${relativeTime(last)}`;
 
+// Who else is changing the files it's changing, and which: "Tidy up on src/a.js; Fix tests on src/a.js and 2 more"
+const clashWords = (session, ship) =>
+	session.clashes
+		.map(({ with: other, files }) => {
+			const them = ship.workers?.get(`${session.engine.key}/${other}`)?.session;
+			const where = files.length > 1 ? `${files[0]} and ${files.length - 1} more` : files[0];
+
+			return `${them?.title || them?.project || 'another session'} on ${where}`;
+		})
+		.join('; ');
+
 // The most lines of a reply its terminal's card shows, its last
 const SCREEN_LINES = 5;
 
@@ -514,7 +525,7 @@ const FLYOUTS = {
 				session.todos?.length && todoPips(session.todos),
 			],
 			// What a glance from the pointer shows: what it's doing, what's in its way, and what it's left
-			glance: ['doing', 'usage limit', 'failed', 'changes'],
+			glance: ['doing', 'usage limit', 'failed', 'clashing', 'changes'],
 			rows: [
 				['doing', doing(session)],
 				session.limit && ['usage limit', limitWords(session.limit.resetAt)],
@@ -529,6 +540,7 @@ const FLYOUTS = {
 				session.status === 'working' && session.turnAge && ['this turn', lasted(session.turnAge)],
 				session.age && ['aboard for', lasted(session.age)],
 				checkout && ['branch', whereWorking(checkout)],
+				session.clashes?.length && ['clashing', clashWords(session, ship)],
 				checkout && ['changes', cargoWords(checkout)],
 				session.assets && ['artifacts', `${session.assets} made`],
 				watchers.length && ['watched by', watchers.join(', ')],

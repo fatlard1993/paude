@@ -633,6 +633,21 @@ const drawLimb = (ctx, from, to, color, thick = 1) => {
 	}
 };
 
+// Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, files]
+export const clashPairs = workers => {
+	const seated = new Map(
+		[...workers]
+			.filter(worker => worker.seat && !worker.lounging && !worker.leaving)
+			.map(worker => [worker.session.key, worker]),
+	);
+
+	return [...seated.values()].flatMap(worker =>
+		(worker.session.clashes ?? [])
+			.map(clash => [worker, seated.get(sessionKey(worker.session.engine.key, clash.with)), clash.files])
+			.filter(([one, other]) => other && one.session.key < other.session.key),
+	);
+};
+
 // Where a rack stands: at its island's left end behind the desk's line, or beside the machine or seat it's for
 const rackSpotOf = ({ island, seat }) =>
 	(island && { x: island.x - RACK_ASIDE, y: island.y - 0.15 }) ||
@@ -3392,6 +3407,7 @@ export default class Ship {
 				this.drawWatchersOver(ctx, walker);
 			}
 		for (const thought of this.thoughts) this.drawConcentrating(ctx, thought);
+		for (const [one, other] of clashPairs(this.workers.values())) this.drawClash(ctx, one.crown, other.crown);
 		if (this.mapShown) this.drawFloorMap(ctx);
 
 		const cover = this.coverOf();
@@ -7317,6 +7333,38 @@ export default class Ship {
 	// its skull glowing softly, brightening and dimming slowly as it mulls it over
 	// Thinking: a thought bubble up and to the right of its head (`top` its crown, `w` its width), two small bubbles
 	// leading to a cloud in which three dots come one after another, the whole drifting up and down a pixel
+	// Two greys glaring at each other over a file they're both changing, their crowns at `from` and `to`: an anger mark
+	// on each, toward the other, and a spark crackling in an arc between them, a new jag each moment
+	drawClash(ctx, from, to) {
+		if (!from || !to) return;
+
+		const flicker = Math.floor(this.time * 12);
+
+		for (const [at, toward] of [
+			[from, Math.sign(to.x - from.x) || 1],
+			[to, Math.sign(from.x - to.x) || -1],
+		]) {
+			const mark = { x: at.x + toward * 5, y: at.y + 1 };
+
+			rect(ctx, mark.x - 1, mark.y - 2, 1, 2, PALETTE.r);
+			rect(ctx, mark.x + 1, mark.y - 2, 1, 2, PALETTE.r);
+			rect(ctx, mark.x - 2, mark.y - 1, 2, 1, PALETTE.r);
+			rect(ctx, mark.x + 1, mark.y - 1, 2, 1, PALETTE.r);
+		}
+
+		const steps = Math.max(4, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 4));
+		const lift = Math.min(24, 6 + Math.abs(to.x - from.x) / 8);
+
+		for (let step = 0; step <= steps; step++) {
+			const along = step / steps;
+			const jag = ((step * 7 + flicker * 3) % 5) - 2;
+			const x = Math.round(from.x + (to.x - from.x) * along);
+			const y = Math.round(from.y - 4 + (to.y - from.y) * along - Math.sin(along * Math.PI) * lift + jag);
+
+			rect(ctx, x, y, 1, 1, (step + flicker) % 3 ? PALETTE.y : PALETTE.r);
+		}
+	}
+
 	// The top of a room in art pixels, under which what's drawn in it stays lit; nothing, for one not in a room
 	ceilingOf(room) {
 		return room?.y === undefined ? undefined : this.art({ x: 0, y: room.y }).y;
