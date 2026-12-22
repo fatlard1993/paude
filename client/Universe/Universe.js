@@ -2540,8 +2540,9 @@ export default class Universe extends View {
 			return {
 				title: titled(room.name),
 				instruments: fuelGauges(aboard.tanks),
+				// A tank of no known size says its burn on its gauge
 				rows: aboard.tanks
-					.filter(({ unknown }) => !unknown)
+					.filter(({ unknown, usage, level }) => !unknown && (usage || level !== null))
 					.map(({ plan, rate }) => [
 						`burning${plan && aboard.tanks.length > 1 ? ` (${plan})` : ''}`,
 						`${tokenCount(rate)} a minute`,

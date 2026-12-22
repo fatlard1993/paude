@@ -329,23 +329,29 @@ test("a QA bench's card has a pip for each session's verdict, and counts them in
 	expect(flyoutOf({ kind: 'inspection', bay: { name: 'shop' }, sessions: [] }, {}).instruments[0]).toBeFalsy();
 });
 
-test("a machine's card lights by its sessions, red while a usage limit holds them, and counts them", () => {
+test("a machine's card lights by its sessions, red while a usage limit holds them, and counts those running", () => {
 	const ship = {
 		looking: 'all',
 		sessions: [
 			{ key: 'here/a', status: 'working' },
 			{ key: 'here/b', status: 'ready' },
+			{ key: 'here/d', status: 'stopped' },
 			{ key: 'there/c', status: 'working' },
 		],
 	};
-	const engine = { key: 'here', name: 'dellbook', detail: 'paude 1.0' };
+	const engine = { key: 'here', name: 'dellbook', detail: '2 running' };
 	const card = flyoutOf({ kind: 'engine', engine }, ship);
 
 	expect(card.light).toBe('working');
 	expect(card.readouts.map(({ key, value }) => [key, value])).toEqual([
-		['sessions', 2],
+		['running', 2],
 		['working', 1],
 	]);
+	// Its count is the readout's, so it isn't said again over it unless it can't be counted
+	expect(card.subtitle).toBeUndefined();
+	expect(flyoutOf({ kind: 'engine', engine: { ...engine, quiet: true, detail: 'out of reach' } }, ship).subtitle).toBe(
+		'out of reach',
+	);
 	expect(flyoutOf({ kind: 'engine', engine: { ...engine, limit: { sessions: 2 } } }, ship).light).toBe('limit');
 });
 
@@ -535,6 +541,31 @@ test("an unmeasured tank says what's been burned and how fast, and why it isn't 
 	expect(gauge.tone).toBe('unknown');
 	expect(gauge.words).toBe('1.2M burned in 5h · 4k a minute');
 	expect(gauge.about).toMatch(/measured the first time a usage limit is hit/);
+});
+
+test("a tank's card says its burn once: on the gauge while its size isn't known, in rows once it is", () => {
+	const rows = tank =>
+		flyoutOf({ kind: 'fuel', tank: { burned: 1_200_000, rate: 4000, engines: [], ...tank } }, {})
+			.rows.filter(Boolean)
+			.map(([key]) => key);
+
+	expect(rows({ level: null })).toEqual([]);
+	expect(rows({ level: 0.5, capacityAgo: 0 })).toEqual(['burned', 'burning']);
+});
+
+test("a project's card names the machines it's on only when there's more than one", () => {
+	const on = engines =>
+		flyoutOf({ kind: 'bay', bay: { name: 'p', sessions: [], engines } }, { looking: 'all' }).rows.find(
+			row => row && row[0] === 'on',
+		);
+
+	expect(on([{ key: 'here', name: 'workbench' }])).toBeUndefined();
+	expect(
+		on([
+			{ key: 'here', name: 'workbench' },
+			{ key: 'there', name: 'laptop' },
+		])[1],
+	).toBe('workbench (0), laptop (0)');
 });
 
 test("a project's age is told in days once it's past two of them", () => {

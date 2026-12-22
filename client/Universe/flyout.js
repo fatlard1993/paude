@@ -527,7 +527,7 @@ const FLYOUTS = {
 				session.age && ['aboard for', lasted(session.age)],
 				checkout && ['branch', whereWorking(checkout)],
 				checkout && ['changes', cargoWords(checkout)],
-				session.assets && ['made', plural(session.assets, 'file')],
+				session.assets && ['artifacts', `${session.assets} made`],
 				watchers.length && ['watched by', watchers.join(', ')],
 				session.watching === false && ['watch', 'off: it leaves the ship when it stops'],
 				// Kept warm, its gauge says so; ordinary goes without saying
@@ -640,7 +640,7 @@ const FLYOUTS = {
 			],
 			rows: [
 				busy.length && ['now', busy.join(', ')],
-				done.length && ['last hour', done.map(([job, count]) => `${job} ${count}`).join(', ')],
+				done.length && ['by job', done.map(([job, count]) => `${job} ${count}`).join(', ')],
 			],
 			hint: "paude's own helpers, on your Claude login: they draw on the same fuel",
 		};
@@ -682,8 +682,11 @@ const FLYOUTS = {
 		rows: [
 			tank.unknown && ['account', 'not said: older paudes; update them there to see which account each runs on'],
 			tank.usage && tank.empty && ['now', 'a usage limit is in force'],
-			!tank.unknown && !tank.usage && ['burned', `${tokenCount(tank.burned)} in the last five hours`],
-			!tank.unknown && ['burning', `${tokenCount(tank.rate)} a minute`],
+			// A tank of no known size says its burn on its gauge
+			!tank.unknown &&
+				!tank.usage &&
+				tank.level !== null && ['burned', `${tokenCount(tank.burned)} in the last five hours`],
+			!tank.unknown && (tank.usage || tank.level !== null) && ['burning', `${tokenCount(tank.rate)} a minute`],
 		],
 		hint:
 			(tank.unknown && "One tank for every machine that doesn't say which account it runs on") ||
@@ -843,10 +846,11 @@ const FLYOUTS = {
 
 		return {
 			title: engine.name,
-			subtitle: engine.detail,
+			// Its running count is its readout; the words only when it can't be counted
+			subtitle: (engine.quiet && engine.detail) || (engine.older && 'on an older paude') || undefined,
 			light: (engine.limit && 'limit') || (sessions.some(({ status }) => status === 'working') && 'working') || 'ready',
 			readouts: [
-				{ key: 'sessions', value: sessions.length },
+				{ key: 'running', value: sessions.filter(({ status }) => status !== 'stopped').length },
 				{ key: 'working', value: sessions.filter(({ status }) => status === 'working').length, tone: 'busy' },
 			],
 			rows: [
@@ -881,17 +885,12 @@ const FLYOUTS = {
 			instruments: [bay.character?.folders?.length && madeOf(bay.character.folders)],
 			rows: [
 				bay.own && ['core', 'the ship runs on this project: the paude showing it runs from here'],
-				bay.character?.last && ['commits', commitWords(bay.character)],
-				[
+				bay.character?.last && ['lately', commitWords(bay.character)],
+				bay.engines.length > 1 && [
 					'on',
-					bay.engines.length > 1
-						? bay.engines
-								.map(
-									({ key, name }) =>
-										`${name} (${bay.sessions.filter(session => session.startsWith(`${key}/`)).length})`,
-								)
-								.join(', ')
-						: bay.engines.map(({ name }) => name).join(', '),
+					bay.engines
+						.map(({ key, name }) => `${name} (${bay.sessions.filter(session => session.startsWith(`${key}/`)).length})`)
+						.join(', '),
 				],
 			],
 			hint: `${lookHint(ship, bay.name)} · right-click or hold for orders`,
