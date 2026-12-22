@@ -86,6 +86,17 @@ test("a session's latest prompt is kept with when it was given, so a reply can b
 	expect(promptOf('nobody')).toBe(null);
 });
 
+test('a reply keeps the prompt it answered whole, where the latest prompt is a preview', () => {
+	const session = { id: 'long' };
+	const long = `${'word '.repeat(100)}end`;
+
+	notePrompt(session, long);
+	noteTurnDone(session, 'Done');
+
+	expect(replyOf('long').prompt).toBe(long);
+	expect(promptOf('long').text.length).toBeLessThan(long.length);
+});
+
 test("a background task's notice and paude's nudge aren't the person's prompt, and leave theirs as the latest", () => {
 	const session = { id: 'noticed' };
 

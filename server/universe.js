@@ -54,6 +54,8 @@ import { verification } from './verification';
 
 const REPLY_LIMIT = 6000;
 const PROMPT_PREVIEW = 200;
+// A prompt kept with the reply that answers it, read whole above it
+const PROMPT_LIMIT = 2000;
 // A stopped session's name and folder change rarely; looked up again after this long
 const RECORD_MS = 60_000;
 // How long a checkout's cargo, a session's context, what it has made and whether it's tested are cached
@@ -216,11 +218,16 @@ export const logOf = (now = Date.now()) => {
 export const notePrompt = (session, prompt) => {
 	lastTools.set(session, null);
 	if (typeof prompt === 'string' && !isMarkup(prompt) && !isNudge(prompt))
-		prompts.set(session.id, { text: prompt.slice(0, PROMPT_PREVIEW), at: Date.now() });
+		prompts.set(session.id, { text: prompt.slice(0, PROMPT_LIMIT), at: Date.now() });
 };
 
-// A session's latest prompt, and when it was given: { text, at }, or null when none has come since paude started
-export const promptOf = id => prompts.get(id) ?? null;
+// A session's latest prompt, and when it was given: { text, at }, its text as far as a preview shows, or null when none
+// has come since paude started
+export const promptOf = id => {
+	const prompt = prompts.get(id);
+
+	return prompt ? { ...prompt, text: prompt.text.slice(0, PROMPT_PREVIEW) } : null;
+};
 
 // Claude Code hands the turn's last message to the Stop hook; a turn that ended without writing one keeps none
 export const noteTurnDone = (session, reply) => {

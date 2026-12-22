@@ -761,9 +761,11 @@ export const Stage = styled(
 			border-left: 2px solid ${colors.teal};
 			color: ${colors.muted};
 			font-size: 0.85em;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
+			flex: none;
+			max-height: 8lh;
+			overflow: auto;
+			overflow-wrap: anywhere;
+			white-space: pre-wrap;
 		}
 
 		.reply-card .reply {
