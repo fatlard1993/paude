@@ -879,12 +879,11 @@ export const layOut = ({
 	const docked = [
 		{
 			kind: 'hold',
-			name: 'changes',
+			name: 'hold',
 			x: shipping.x,
 			w: staged,
 			columns: holdColumns(checkouts),
 			joined: { right: true },
-			unsigned: true,
 		},
 		{ kind: 'hangar', name: 'shipping', x: shipping.x + staged, w: HANGAR_W, joined: { left: true } },
 	].map(room => ({

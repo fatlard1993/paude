@@ -432,7 +432,6 @@ const SHORT = {
 	commands: 'run',
 	'new sessions': 'new',
 	shipping: 'ship',
-	changes: 'git',
 	stopped: 'idle',
 	watching: 'watch',
 };
