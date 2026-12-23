@@ -743,7 +743,6 @@ export const linksOf = ({ session, checkout, bay, engine }, { cargo, workers, ba
 		];
 	if (bay)
 		return [
-			...bay.sessions.filter(key => workers.has(key)).map(key => `worker:${key}`),
 			...cargo.filter(({ project }) => project === bay.name).map(({ key }) => `cargo:${key}`),
 			...bay.engines.map(({ key }) => `engine:${key}`),
 		];

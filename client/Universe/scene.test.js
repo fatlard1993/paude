@@ -4572,7 +4572,7 @@ test("what's linked to a session is also the session that started it and those i
 	expect(linksOf({ session: sessions[4] }, { cargo: [], workers })).toEqual(['engine:here']);
 });
 
-test("what's linked to a machine is its sessions, its pods and its engines, and to an engine the machines it runs", () => {
+test("what's linked to a machine is its pods and its engines, not every grey at its terminals, and to an engine the machines it runs", () => {
 	const workers = new Map([['here/a', {}]]);
 	const cargo = [
 		{ key: 'here:/w/p', project: 'p' },
@@ -4583,12 +4583,7 @@ test("what's linked to a machine is its sessions, its pods and its engines, and 
 		{ name: 'q', sessions: ['there/c'], engines: [{ key: 'there' }] },
 	];
 
-	// A session not seated aboard has no grey to bracket
-	expect(linksOf({ bay: bays[0] }, { cargo, workers, bays })).toEqual([
-		'worker:here/a',
-		'cargo:here:/w/p',
-		'engine:here',
-	]);
+	expect(linksOf({ bay: bays[0] }, { cargo, workers, bays })).toEqual(['cargo:here:/w/p', 'engine:here']);
 	expect(linksOf({ engine: { key: 'there' } }, { cargo, workers, bays })).toEqual(['bay:p', 'bay:q']);
 	expect(linksOf({ engine: { key: 'gone' } }, { cargo, workers, bays })).toEqual([]);
 });
