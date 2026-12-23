@@ -235,7 +235,7 @@ const setBuiltIn = async (identity, watch, { on, ignore }) => {
 	if (on === false) return watch.watchOff();
 	if (on === true)
 		return watch.watchOn(identity, {
-			start: brief => startWith(os.homedir(), brief, { identity, project: null, setup: watch.setup }),
+			start: brief => startWith(os.homedir(), brief, { identity, project: null, setup: watch.setup, mode: 'warm' }),
 		});
 
 	return watch.watchState();
@@ -1222,7 +1222,7 @@ const sessionsRoutes = async (request, server) => {
 			if (on === true)
 				return Response.json(
 					await definedOn(identity, name, {
-						start: (brief, setup) => startWith(os.homedir(), brief, { identity, project: null, setup }),
+						start: (brief, setup) => startWith(os.homedir(), brief, { identity, project: null, setup, mode: 'warm' }),
 					}),
 				);
 

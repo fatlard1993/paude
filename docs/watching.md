@@ -251,7 +251,7 @@ Each watch's row says whether it's on, what it holds (or, off, what turning it o
 
 ### Turning it on and off
 
-Turn it on from the [list of watches](#the-list-of-watches), with the power button on its [panel](#the-watch-panel), or with `paude watch on`. Turned on, it reads GitHub every five minutes and starts a Claude session. Turned off, it stops reading GitHub and keeps its session and its ignored logins; its Claude session isn't stopped.
+Turn it on from the [list of watches](#the-list-of-watches), with the power button on its [panel](#the-watch-panel), or with `paude watch on`. Turned on, it reads GitHub every five minutes and starts a Claude session, kept warm. Turned off, it stops reading GitHub and keeps its session and its ignored logins; its Claude session isn't stopped.
 
 ### How it reads GitHub
 
@@ -343,7 +343,7 @@ It works as the pull request watch does: the same reads every five minutes, the 
 
 ## Watches of your own
 
-A watch of your own runs checks you write, each on a schedule of its own, and brings what they find to a session of the machine's own, as the pull request watch does. An on-call week is the kind of thing it's for: sweeps of the alert channels every half hour, a quieter watch for pages overnight, a check on ship days, a brief each morning.
+A watch of your own runs checks you write, each on a schedule of its own, and brings what they find to a session of the machine's own, kept warm when it starts, as the pull request watch does. An on-call week is the kind of thing it's for: sweeps of the alert channels every half hour, a quieter watch for pages overnight, a check on ship days, a brief each morning.
 
 ### Describing one
 
