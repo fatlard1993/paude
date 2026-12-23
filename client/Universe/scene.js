@@ -5776,8 +5776,8 @@ export default class Ship {
 
 	// What's moving that makes a sound while it moves, each { key, sound, value, at }: `value` what changing means it's
 	// moving (null while it's at rest whatever it does), `at` where in art pixels. The bay doors' rams; the crane's
-	// motor while it carries a part or presses a commit (not as it idles along its rail); the tube while something's
-	// in it; the tug's thrusters; each shuttle's thrusters and its docking tube
+	// motor while it carries a part or presses a commit (not as it idles along its rail); the tube, a cue as a part goes
+	// in and as it comes out; the tug's thrusters; each shuttle's thrusters and its docking tube
 	soundSources() {
 		const { hold, hangar } = this.layout ?? {};
 		const middle = room => this.art({ x: room.x + room.w / 2, y: room.y + room.d });

@@ -1,5 +1,6 @@
-// The ship's sounds: what its machinery makes as it's seen moving (the tube's rush, the crane's motor, the bay doors,
-// the tug's and shuttles' thrusters), and the few things it does at once (a terminal's beep, a press coming down).
+// The ship's sounds: what its machinery makes as it's seen moving (the tube's draw and pop, the crane's motor, the
+// bay doors, the tug's and shuttles' thrusters), and the few things it does at once (a terminal's beep, a press coming
+// down).
 // Made on the spot with Web Audio rather than played from files, off until turned on, and quiet. A browser lets a
 // page make sound only once a press on it has asked, so turning them on (a press) starts them.
 
@@ -61,8 +62,6 @@ export const CUES = {
 };
 
 export const LOOPS = {
-	// Something rushing through the tube
-	tube: [{ noise: true, from: 900, level: 0.35 }],
 	// The crane's motor along its rail
 	crane: [{ wave: 'sawtooth', from: 96, wobble: 4, level: 0.18 }],
 	// A bay door's rams

@@ -37,7 +37,21 @@ test('a machine sounds while it moves, with a cue as it starts and as it comes t
 	expect(resting.cues.map(({ sound }) => sound)).toEqual(['door-stop']);
 	// Gone (null) is at rest, however it was
 	expect(hear(open.now, door(null)).cues.map(({ sound }) => sound)).toEqual(['door-stop']);
-	for (const name of ['tube', 'crane', 'door', 'thrusters', 'gangway']) expect(LOOPS[name]?.length).toBeGreaterThan(0);
+	for (const name of ['crane', 'door', 'thrusters', 'gangway']) expect(LOOPS[name]?.length).toBeGreaterThan(0);
+});
+
+test('the tube makes a short sound as a part goes in and as it comes out, and no rush while it travels', () => {
+	const at = { x: 0, y: 0 };
+	const tube = value => [{ key: 'tube', sound: 'tube', value, at }];
+	const first = hear(new Map(), tube(1));
+	const going = hear(first.now, tube(2));
+	const arrived = hear(going.now, tube(null));
+
+	expect(going.cues.map(({ sound }) => sound)).toEqual(['tube-start']);
+	expect(arrived.cues.map(({ sound }) => sound)).toEqual(['tube-stop']);
+	expect(CUES['tube-start']?.length).toBeGreaterThan(0);
+	expect(CUES['tube-stop']?.length).toBeGreaterThan(0);
+	expect(LOOPS.tube).toBeUndefined();
 });
 
 test('a cue made again within moments is left out', () => {
