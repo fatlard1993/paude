@@ -33,6 +33,8 @@ Each desk carries its session's own signals:
 | Frost                           | Claude's cache of it has gone cold                            |
 | A cube carted to the recycler   | it compacted                                                  |
 | A pip                           | its model                                                     |
+| A comm unit at its temple       | it has started other sessions; it's in its own color          |
+| An antenna on its terminal      | another started it: lit in that one's color, dark once gone   |
 | A mug of coffee, or a giant cup | kept warm, or keeps going                                     |
 | A pennant                       | its branch                                                    |
 | Units humming behind it         | what the session runs; an antenna is lit for a port it shares |

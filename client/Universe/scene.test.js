@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 
-import { huesApart } from '../../shared/hues';
+import { hsl, huesApart, sessionHue } from '../../shared/hues';
 import Ship, {
 	addMinutes,
 	CLASH_STUCK_MS,
 	clashPairs,
+	familyColor,
+	greyLook,
 	linksOf,
 	clashState,
 	failingFor,
@@ -57,7 +59,7 @@ import {
 	walls,
 } from './station';
 import { SHUTTLE_HOVER, drawAirlock, drawShuttle, drawTransporter, shuttleAt } from './hull';
-import { spriteSize } from './art';
+import { PALETTE, spriteSize } from './art';
 
 const session = changes => ({
 	id: 'a',
@@ -4586,4 +4588,29 @@ test("what's linked to a machine is its pods and its engines, not every grey at 
 	expect(linksOf({ bay: bays[0] }, { cargo, workers, bays })).toEqual(['cargo:here:/w/p', 'engine:here']);
 	expect(linksOf({ engine: { key: 'there' } }, { cargo, workers, bays })).toEqual(['bay:p', 'bay:q']);
 	expect(linksOf({ engine: { key: 'gone' } }, { cargo, workers, bays })).toEqual([]);
+});
+
+test("a session that has started others wears a comm unit in its own color; those it started don't", () => {
+	// Each in its project's color, the same for all; the comm unit in its own
+	const look = (id, more = {}) => greyLook({ id, hue: 0, ...more });
+
+	expect(look('alone').worn).toBe('');
+	expect(look('root', { startedOthers: true })).toMatchObject({
+		worn: '-comm',
+		colors: { h: hsl(sessionHue('root'), 55, 55) },
+	});
+	expect(look('leaf', { startedFrom: 'root' }).worn).toBe('');
+	expect(familyColor('root')).toBe(look('root').colors.h);
+});
+
+test("a started session's terminal's antenna lamp is lit in its lead's color while the lead is aboard, and dark once it isn't", () => {
+	const antennaOf = (session, aboard) =>
+		Ship.prototype.antennaOf.call({ workers: new Map(aboard.map(key => [key])) }, session);
+	const child = { id: 'child', startedFrom: 'lead', engine: { key: 'here' } };
+
+	expect(antennaOf(child, ['here/lead'])).toBe(familyColor('lead'));
+	expect(antennaOf(child, [])).toBe(PALETTE.m);
+	// Another paude's session of the same id is no lead of its
+	expect(antennaOf(child, ['there/lead'])).toBe(PALETTE.m);
+	expect(antennaOf({ id: 'lead', engine: { key: 'here' } }, [])).toBeUndefined();
 });

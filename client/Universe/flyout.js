@@ -446,6 +446,18 @@ const greyLink = (session, how = 'working in it') => ({
 	about: `${session.title || 'A session'}, ${how}`,
 });
 
+// Who started a session, as its card says: the session's name, and whether it's still to be found
+const startedByRow = (session, parent) =>
+	session.startedFrom && [
+		'started by',
+		[
+			parent?.title || session.startedFromTitle || 'a session',
+			(session.startedFromGone && 'since deleted') || (!parent && 'not aboard'),
+		]
+			.filter(Boolean)
+			.join(' · '),
+	];
+
 // The sessions aboard that started this one and that it started, on the same paude
 const kinOf = (session, ship) => {
 	const aboard = [...(ship.workers?.values() ?? [])].map(({ session: each }) => each);
@@ -728,9 +740,10 @@ const FLYOUTS = {
 				pod && podLamps(pod, ship),
 			],
 			// What a glance from the pointer shows: what it's doing, what's in its way, and what it's left
-			glance: ['doing', 'usage limit', 'failed', ...Object.values(CLASH_ROWS), 'changes'],
+			glance: ['doing', 'started by', 'usage limit', 'failed', ...Object.values(CLASH_ROWS), 'changes'],
 			rows: [
 				['doing', doing(session)],
+				startedByRow(session, parent),
 				session.limit && ['usage limit', limitWords(session.limit.resetAt)],
 				session.agents && ['subagents', `${session.agents} out`],
 				session.background?.length && [
@@ -768,7 +781,7 @@ const FLYOUTS = {
 			subtitle: whereSession(session, ship),
 			light: statusLight(session),
 			screen: screenOf(session),
-			rows: [!live(session) && ['screen', 'not running here']],
+			rows: [startedByRow(session, kinOf(session, ship).parent), !live(session) && ['screen', 'not running here']],
 			hint: live(session) ? 'Press to open its terminal here' : 'Press to read its last reply',
 		};
 	},

@@ -11,6 +11,7 @@ import {
 	pageFromElsewhere,
 	recordStart,
 	startAsking,
+	startedHere,
 	startedHereFrom,
 	withdrawStart,
 } from './sessionStarts';
@@ -33,7 +34,7 @@ test('the question to start one says the worktree and what it starts on', async 
 	withdrawStart('asker');
 });
 
-test("a session's parent here is the one that started it on this paude, not one on another", async () => {
+test("a session's parent here is the one that started it on this paude, not one on another, and its children here those it started", async () => {
 	await initSessionStarts(await mkdtemp(join(tmpdir(), 'paude-lineage-')));
 	await recordStart('child', { from: 'parent', by: 'Alex' });
 	await recordStart('visitor', { from: 'far', by: 'Alex', fromServer: { id: 'x', name: 'there' } });
@@ -41,4 +42,8 @@ test("a session's parent here is the one that started it on this paude, not one 
 	expect(startedHereFrom('child')).toBe('parent');
 	expect(startedHereFrom('visitor')).toBeUndefined();
 	expect(startedHereFrom('nobody')).toBeUndefined();
+	expect(startedHere('parent')).toBe(true);
+	// The id another paude's session goes by there could be one here: it started nothing here
+	expect(startedHere('far')).toBe(false);
+	expect(startedHere('child')).toBe(false);
 });

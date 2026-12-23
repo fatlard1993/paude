@@ -497,7 +497,7 @@ export const drawIsland = (ctx, { from, to, y }) => {
 
 // A grey's seat at its island, `at` its foot: its screen on a stand before it, large enough to read, showing what it's
 // at or what needs you; its todos in lamps along the console's front under it, and a keyboard
-export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pending }) => {
+export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pending, antenna }) => {
 	const { x, y } = at;
 
 	drawTodos(ctx, { x: x - 13, y: y - 6, w: 26 }, todos, time);
@@ -513,6 +513,16 @@ export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pendi
 	drawScreen(ctx, { x: x - 15, y: y - 29, w: 15, h: 11 }, { ...screen, time, seed });
 	if (frost) drawFrost(ctx, { x: x - 17, y: y - 31, w: 19, h: 15 });
 	drawPending(ctx, { x: x - 15, y: y - 18 }, pending);
+	if (antenna) drawAntenna(ctx, { x: x - 1, y: y - SCREEN_RISE }, antenna);
+};
+
+// A terminal's antenna, as a session started by another has on its screen: a mast up from the screen's top corner at
+// `at`, its lamp lit in the color of the session that started it, the one whose comm unit is that color
+export const drawAntenna = (ctx, { x, y }, color) => {
+	rect(ctx, x - 1, y - 1, 3, 1, PALETTE.k);
+	rect(ctx, x, y - 4, 1, 3, PALETTE.l);
+	rect(ctx, x - 1, y - 7, 4, 4, PALETTE.k);
+	rect(ctx, x, y - 6, 2, 2, color);
 };
 
 // What its checkout hasn't shipped, as lamps along the screen's bezel under it: amber while files are changed and not

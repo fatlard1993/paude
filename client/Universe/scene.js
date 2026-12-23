@@ -1,5 +1,5 @@
 import { facilitiesFor, facilityOf } from '../../shared/facilities';
-import { cksum, hsl, huesApart, ink } from '../../shared/hues';
+import { cksum, hsl, huesApart, ink, sessionHue } from '../../shared/hues';
 import { PALETTE, cheeksOf, drawSprite, spriteSize } from './art';
 import {
 	CELL,
@@ -501,11 +501,17 @@ export const smallGreyColors = session => ({ c: hsl(session.hue ?? 200, 55, 55) 
 export const watcherColors = session => ({ c: hsl(session.hue ?? 200, 55, 55), s: rankOf('fable') });
 export const suitColors = hue => ({ c: hsl(hue, 45, 45), s: hsl(hue, 45, 45) });
 
+// A session's own color, by its id, whatever its project's: the comm unit it wears once it has started others is in
+// it, and so is the lamp on the antenna of each terminal it started
+export const familyColor = id => hsl(sessionHue(id) ?? 200, 55, 55);
+
 // How a session's grey looks: its skull as full as its context, its collar in its session's color and its chest pip in
-// its model's. The ship draws it so, and so does its card's portrait
+// its model's, and once it has started other sessions, a comm unit at its temple in its own color (`worn`). The ship
+// draws it so, and so does its card's portrait
 export const greyLook = session => ({
 	head: burstingOf(session) ? 'bursting' : headFor(session.context?.fill ?? 0),
-	colors: { c: hsl(session.hue ?? 200, 55, 55), s: rankOf(session.context?.model) },
+	worn: session.startedOthers ? '-comm' : '',
+	colors: { c: hsl(session.hue ?? 200, 55, 55), s: rankOf(session.context?.model), h: familyColor(session.id) },
 });
 
 // A keeper's color on the screen of a session whose reply it's reading: keeps going green, fabled purple, as the
@@ -2392,6 +2398,16 @@ export default class Ship {
 		const [key] = linksOf({ session }, this);
 
 		return key && this.cargo.find(pod => `cargo:${pod.key}` === key);
+	}
+
+	// A started session's terminal's antenna: its lamp lit in the color of the session that started it while that one is
+	// aboard to answer, dark once it's gone; none on a session nobody started
+	antennaOf(session) {
+		if (!session.startedFrom) return undefined;
+
+		return this.workers.has(`${session.engine?.key}/${session.startedFrom}`)
+			? familyColor(session.startedFrom)
+			: PALETTE.m;
 	}
 
 	// An engine as engineering shows it: Claude at its reactor, its appliances, and whether it's busy at all
@@ -4832,6 +4848,7 @@ export default class Ship {
 										todos: session.todos,
 										pending: this.pendingOf(session),
 										frost: cacheCold(session),
+										antenna: this.antennaOf(session),
 									},
 									seat.island?.key,
 								);
@@ -6099,6 +6116,7 @@ export default class Ship {
 							time: this.time,
 							seed: worker.seed,
 							frost: cacheCold(session),
+							antenna: this.antennaOf(session),
 						},
 						homeSeat.island?.key,
 						this.seatRise(worker),
@@ -7051,8 +7069,8 @@ export default class Ship {
 		const shut = dozing || blinking || Boolean(pose?.shut);
 		const size = this.headOf(session, worker);
 		const squeezing = size !== this.headOf(session);
-		const head = `head-${size}${shut ? '-shut' : ''}`;
-		const { colors } = greyLook(session);
+		const { colors, worn } = greyLook(session);
+		const head = `head-${size}${worn}${shut ? '-shut' : ''}`;
 		const drowsing =
 			(drowse >= 0.85 && 2) || (drowse >= 0.6 && Math.floor((this.time + worker.seed) * 0.8) % 3 === 0 ? 1 : 0);
 		const sag = pose ? pose.sag + pose.lean.y : drowsing;

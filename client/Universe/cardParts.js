@@ -25,8 +25,8 @@ const STATUS_WORDS = {
 // stopped
 export const portrait = (session, light, scale = PORTRAIT_SCALE) => {
 	const canvas = element('canvas', 'portrait');
-	const { head, colors } = greyLook(session);
-	const skull = `head-${head}${light === 'stopped' ? '-shut' : ''}`;
+	const { head, worn, colors } = greyLook(session);
+	const skull = `head-${head}${worn}${light === 'stopped' ? '-shut' : ''}`;
 	const body = light === 'needs' ? 'bodyWave' : 'body';
 	// As big as its skull is: the portrait grows with its context as the grey on the ship does
 	const width = Math.max(spriteSize(skull).w, spriteSize(body).w);

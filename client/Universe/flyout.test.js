@@ -894,3 +894,27 @@ test("a session's card links the session that started it and those it started", 
 		['worker:here/c', 'c, which it started'],
 	]);
 });
+
+test("a started session's card names the one that started it, and says when that one isn't aboard or is deleted", () => {
+	const session = (id, more = {}) => ({ key: `here/${id}`, id, title: id, engine: { key: 'here' }, ...more });
+	const lead = session('lead');
+	const ship = aboard => ({
+		looking: 'all',
+		walkers: new Map(),
+		checkoutOf: () => null,
+		workers: new Map(aboard.map(each => [each.key, { session: each }])),
+	});
+	const startedBy = (child, on) =>
+		flyoutOf({ kind: 'worker', worker: { session: child } }, on).rows.find(row => row?.[0] === 'started by')?.[1];
+	const child = session('child', { startedFrom: 'lead', startedFromTitle: 'Lead as it was' });
+
+	expect(startedBy(child, ship([lead, child]))).toBe('lead');
+	expect(startedBy(child, ship([child]))).toBe('Lead as it was · not aboard');
+	expect(startedBy({ ...child, startedFromGone: true }, ship([child]))).toBe('Lead as it was · since deleted');
+	expect(startedBy(lead, ship([lead]))).toBeUndefined();
+	// Its terminal, where its antenna is, says the same
+	expect(flyoutOf({ kind: 'monitor', worker: { session: child } }, ship([child])).rows[0]).toEqual([
+		'started by',
+		'Lead as it was · not aboard',
+	]);
+});

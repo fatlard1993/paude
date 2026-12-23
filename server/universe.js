@@ -3,6 +3,8 @@ import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
 
+import { getSessionInfo } from '@anthropic-ai/claude-agent-sdk';
+
 import { facilityOf } from '../shared/facilities';
 import { sessionHue } from '../shared/hues';
 import { roleAllows } from '../shared/roles';
@@ -40,7 +42,8 @@ import {
 	trackedFiles,
 } from './git';
 import { pinnedName } from './names';
-import { startedHereFrom } from './sessionStarts';
+import { runningSession } from './sessions/running';
+import { startedFrom, startedHere, startedHereFrom } from './sessionStarts';
 import { reposWithin } from './repos';
 import { brandFields } from './brand';
 import { listProjects, projectOf, projectPath } from './projects';
@@ -374,6 +377,23 @@ const recordOf = async id => {
 	records.set(id, { at: Date.now(), record });
 
 	return record;
+};
+
+// Where a session came from and what it started, on this paude: the session that started it, by its name now or as it
+// was when it did, and whether it's since been deleted; and whether it has started any
+const lineageOf = async id => {
+	const parent = startedHereFrom(id);
+	const gone =
+		parent &&
+		!runningSession(parent) &&
+		!(await cached(`lineage:${parent}`, RECORD_MS, async () => Boolean(await getSessionInfo(parent))));
+
+	return {
+		startedFrom: parent,
+		startedFromTitle: parent && (pinnedName(parent) || (await recordOf(parent))?.title || startedFrom(id).fromTitle),
+		startedFromGone: gone || undefined,
+		startedOthers: startedHere(id) || undefined,
+	};
 };
 
 const placeOf = root =>
@@ -740,7 +760,7 @@ const stoppedOf = async (identity, id) => {
 		title: pinnedName(id) || record.title,
 		project,
 		hue: sessionHue(id),
-		startedFrom: startedHereFrom(id),
+		...(await lineageOf(id)),
 		...activitySummary(identity, id, { running: false, project }),
 		tool: null,
 		reply: replyOf(id),
@@ -835,7 +855,7 @@ export const universe = async identity => {
 				title: pinnedName(session.id) || session.title,
 				project,
 				hue: sessionHue(session.id),
-				startedFrom: startedHereFrom(session.id),
+				...(await lineageOf(session.id)),
 				...activitySummary(identity, session.id, { running: true, busy: session.busy, project }),
 				tool: lastTools.get(session) ?? null,
 				reply: replyOf(session.id),

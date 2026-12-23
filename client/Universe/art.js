@@ -100,6 +100,33 @@ const HEADS = {
 	],
 };
 
+// How far a comm unit's antenna reaches over its earpiece, in art pixels
+const ANTENNA = 6;
+
+// A head with a comm unit at its temple, as a session that has started others wears: an earpiece hugging the side of
+// its skull, an antenna rising beside it, lit at its tip, and a mic down its jaw to its chin ('h', its own color).
+// Padded out on both sides alike, and up as far as the antenna reaches, so it's drawn centered where the bare head is
+export const comms = rows => {
+	const eyes = rows.findIndex(row => row.includes('e'));
+	const above = Math.max(0, ANTENNA - (eyes - 2));
+	const width = rows[0].length + 4;
+	const padded = [...Array(above).fill('.'.repeat(width)), ...rows.map(row => `..${row}..`)].map(row => [...row]);
+	const at = row => row + above;
+	const ear = padded[at(eyes - 1)].findLastIndex(cell => cell !== '.');
+	const set = (row, column, letter) => (padded[row][column] = letter);
+	const tip = at(eyes - 2) - ANTENNA;
+
+	for (const row of [eyes - 2, eyes - 1]) [ear, ear + 1].forEach(column => set(at(row), column, 'h'));
+	for (let up = 1; up < ANTENNA; up++) set(at(eyes - 2) - up, ear + 1, 'h');
+	[ear, ear + 1, ear + 2].forEach(column => set(tip, column, 'W'));
+	set(at(eyes), ear, 'h');
+	set(at(eyes + 1), ear, 'h');
+	set(at(eyes + 2), ear - 1, 'h');
+	set(at(eyes + 2), ear - 2, 'h');
+
+	return padded.map(row => row.join(''));
+};
+
 // Its eyes shut: all but the lowest row of each eye go the color of its face, leaving the line of its lids
 const shut = rows => {
 	const lowest = rows.findLastIndex(row => row.includes('e'));
@@ -498,10 +525,15 @@ const SPRITES = {
 	locker: LOCKER,
 	rack: RACK,
 	...Object.fromEntries(
-		Object.entries(HEADS).flatMap(([size, rows]) => [
-			[`head-${size}`, rows],
-			[`head-${size}-shut`, shut(rows)],
-		]),
+		Object.entries(HEADS).flatMap(([size, bare]) =>
+			[
+				['', bare],
+				['-comm', comms(bare)],
+			].flatMap(([worn, rows]) => [
+				[`head-${size}${worn}`, rows],
+				[`head-${size}${worn}-shut`, shut(rows)],
+			]),
+		),
 	),
 	body: BODIES.stand,
 	bodyWave: BODIES.wave,

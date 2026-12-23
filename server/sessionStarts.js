@@ -35,6 +35,9 @@ export const startedFrom = id => lineage[id] ?? null;
 // The session on this paude that started this one; one started from another paude's has none here
 export const startedHereFrom = id => (lineage[id] && !lineage[id].fromServer && lineage[id].from) || undefined;
 
+// Whether a session on this paude was started from this one
+export const startedHere = id => Object.values(lineage).some(({ from, fromServer }) => !fromServer && from === id);
+
 export const startedBy = id =>
 	Object.entries(lineage)
 		.filter(([, started]) => started.from === id)
