@@ -309,6 +309,50 @@ export const Stage = styled(
 			background: ${colors.light(colors.warning)};
 		}
 
+		/* What the card is linked to, each drawn over its name, to go to */
+		:is(.tip, .focus-card) .linked {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: flex-end;
+			gap: 8px;
+			margin: 0 0 ${space.xs};
+			padding: 4px 6px 3px;
+			border-bottom: 1px solid ${colors.alpha(colors.white, 0.08)};
+			background: ${colors.alpha(colors.black, 0.3)};
+		}
+
+		:is(.tip, .focus-card) .linked .link {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 2px;
+			max-width: 96px;
+		}
+
+		:is(.tip, .focus-card) .linked .link .label {
+			max-width: 100%;
+			overflow: hidden;
+			font-size: 0.75em;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+			color: ${colors.alpha(colors.white, 0.7)};
+		}
+
+		:is(.tip, .focus-card) .linked .link.pressable {
+			padding: 2px 3px 0;
+			cursor: pointer;
+		}
+
+		:is(.tip, .focus-card) .linked .link.pressable:hover,
+		:is(.tip, .focus-card) .linked .link.pressable:focus-visible {
+			outline: 1px solid ${colors.warning};
+			background: ${colors.alpha(colors.white, 0.06)};
+		}
+
+		:is(.tip, .focus-card) .linked .portrait {
+			image-rendering: pixelated;
+		}
+
 		/* The crew: each session's grey as the ship draws it, its light at its feet */
 		:is(.tip, .focus-card) .crew {
 			display: flex;

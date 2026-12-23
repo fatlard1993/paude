@@ -284,6 +284,38 @@ test("a project's card counts its sessions, files changed and commits to push ac
 	expect(card.subtitle).toBe('written in JavaScript · 120 files');
 });
 
+test("a machine's card links its greys and its pods, and its engines only when there's more than one", () => {
+	const session = { key: 'here/a', title: 'Fix it', project: 'shop', status: 'working', engine: { key: 'here' } };
+	const bay = { name: 'shop', sessions: ['here/a'], engines: [{ key: 'here', name: 'dellbook' }] };
+	const cargo = [{ key: 'here:/w/shop', project: 'shop', branch: 'main', changed: 1, unpushed: 0 }];
+	const ship = { looking: 'all', cargo, workers: new Map([['here/a', { session }]]) };
+	const keys = card => card.links.map(({ key }) => key);
+
+	expect(keys(flyoutOf({ kind: 'bay', bay }, { ...ship, engines: [{ key: 'here' }] }))).toEqual([
+		'worker:here/a',
+		'cargo:here:/w/shop',
+	]);
+	const card = flyoutOf({ kind: 'bay', bay }, { ...ship, engines: [{ key: 'here' }, { key: 'there' }] });
+
+	expect(keys(card)).toEqual(['worker:here/a', 'cargo:here:/w/shop', 'engine:here']);
+	expect(card.links[1].about).toStartWith('The main pod: ');
+});
+
+test("an engine's card links the machines of the projects it runs sessions for", () => {
+	const ship = {
+		looking: 'all',
+		sessions: [],
+		bays: [
+			{ name: 'shop', sessions: ['here/a'] },
+			{ name: 'demo', sessions: ['there/b'] },
+		],
+	};
+
+	expect(flyoutOf({ kind: 'engine', engine: { key: 'here', name: 'dellbook' } }, ship).links).toMatchObject([
+		{ key: 'bay:shop', glyph: 'machine', label: 'shop' },
+	]);
+});
+
 test("a project's machine runs by its sessions: at work, asking, waiting, or nobody at it", () => {
 	expect(machineLight([{ status: 'ready' }, { status: 'working' }, { status: 'waiting' }])).toBe('working');
 	expect(machineLight([{ status: 'ready' }, { status: 'waiting' }])).toBe('needs');
@@ -696,10 +728,52 @@ test("a pod's card says its branch and how long its oldest work has waited to sh
 test("a pod's card shows the sessions working in its checkout, whose work it carries", () => {
 	const session = (id, checkout) => ({ key: `here/${id}`, status: 'ready', checkout, engine: { key: 'here' } });
 	const workers = new Map([session('a', '/w/p'), session('b', '/w/q')].map(each => [each.key, { session: each }]));
-	const checkout = { key: 'here:/w/p', project: 'p', root: '/w/p', engineName: 'here', changed: 1, unpushed: 0 };
-	const card = flyoutOf({ kind: 'cargo', checkout }, { projectHues: new Map(), workers });
+	const checkout = {
+		key: 'here:/w/p',
+		project: 'p',
+		root: '/w/p',
+		engine: 'here',
+		engineName: 'dellbook',
+		changed: 1,
+		unpushed: 0,
+	};
+	const ship = { projectHues: new Map([['p', 120]]), workers, engines: [{ key: 'here', name: 'dellbook', hue: 30 }] };
+	const card = flyoutOf({ kind: 'cargo', checkout }, ship);
 
-	expect(card.crew.map(({ session: { key } }) => key)).toEqual(['here/a']);
+	// Its greys drawn, then the machine of its project and the engine it's on, each to go to
+	expect(card.links.map(({ key }) => key)).toEqual(['worker:here/a', 'bay:p', 'engine:here']);
+	expect(card.links[0].portrait.key).toBe('here/a');
+	expect(card.links[1]).toMatchObject({ glyph: 'machine', hue: 120, label: 'p' });
+	expect(card.links[2]).toMatchObject({ glyph: 'engine', hue: 30, label: 'dellbook' });
+});
+
+test("a session's card links its pod, drawn, and its project's machine and its engine", () => {
+	const session = {
+		key: 'here/a',
+		title: 'Fix it',
+		status: 'working',
+		project: 'p',
+		checkout: '/w/p',
+		engine: { key: 'here', name: 'dellbook' },
+	};
+	const pod = { key: 'here:/w/p', project: 'p', root: '/w/p', changed: 2, unpushed: 1, trunk: true };
+	const ship = {
+		checkoutOf: () => pod,
+		podOf: () => pod,
+		drawPod: () => {},
+		walkers: new Map(),
+		projectHues: new Map([['p', 120]]),
+		workers: new Map([[session.key, { session }]]),
+		engines: [{ key: 'here', name: 'dellbook', hue: 30 }],
+	};
+	const card = flyoutOf({ kind: 'worker', worker: { session } }, ship);
+
+	expect(card.links.map(({ key }) => key)).toEqual(['cargo:here:/w/p', 'bay:p', 'engine:here']);
+	expect(card.links[0].picture.paint).toBeFunction();
+	// Shipped, no pod: the machine and the engine still
+	const shipped = flyoutOf({ kind: 'worker', worker: { session } }, { ...ship, podOf: () => undefined });
+
+	expect(shipped.links.map(({ key }) => key)).toEqual(['bay:p', 'engine:here']);
 });
 
 test("a pod's launch is a lamp for each step between it and leaving, and the words say the next one", () => {

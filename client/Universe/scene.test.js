@@ -4532,16 +4532,43 @@ test('what fails its tests smokes, thicker the longer the longest of them has fa
 });
 
 test("what's linked to a session is its pod, and to a pod the sessions working in it", () => {
-	const session = (id, checkout) => ({ key: `here/${id}`, checkout, engine: { key: 'here' } });
+	const session = (id, checkout) => ({ key: `here/${id}`, project: 'p', checkout, engine: { key: 'here' } });
 	const a = { session: session('a', '/w/p') };
 	const b = { session: session('b', '/w/p') };
 	const c = { session: session('c', '/w/q') };
 	const workers = new Map([a, b, c].map(worker => [worker.session.key, worker]));
-	const cargo = [{ key: 'here:/w/p' }];
+	const cargo = [{ key: 'here:/w/p', project: 'p', engine: 'here' }];
 
-	expect(linksOf({ session: a.session }, { cargo, workers })).toEqual(['cargo:here:/w/p']);
+	// And, either way, the machine of its project and the engine it's on
+	expect(linksOf({ session: a.session }, { cargo, workers })).toEqual(['cargo:here:/w/p', 'bay:p', 'engine:here']);
 	// Nothing waiting to ship: no pod to point to
-	expect(linksOf({ session: c.session }, { cargo, workers })).toEqual([]);
-	expect(linksOf({ checkout: cargo[0] }, { cargo, workers })).toEqual(['worker:here/a', 'worker:here/b']);
+	expect(linksOf({ session: c.session }, { cargo, workers })).toEqual(['bay:p', 'engine:here']);
+	expect(linksOf({ checkout: cargo[0] }, { cargo, workers })).toEqual([
+		'worker:here/a',
+		'worker:here/b',
+		'bay:p',
+		'engine:here',
+	]);
 	expect(linksOf({}, { cargo, workers })).toEqual([]);
+});
+
+test("what's linked to a machine is its sessions, its pods and its engines, and to an engine the machines it runs", () => {
+	const workers = new Map([['here/a', {}]]);
+	const cargo = [
+		{ key: 'here:/w/p', project: 'p' },
+		{ key: 'here:/w/q', project: 'q' },
+	];
+	const bays = [
+		{ name: 'p', sessions: ['here/a', 'there/b'], engines: [{ key: 'here' }] },
+		{ name: 'q', sessions: ['there/c'], engines: [{ key: 'there' }] },
+	];
+
+	// A session not seated aboard has no grey to bracket
+	expect(linksOf({ bay: bays[0] }, { cargo, workers, bays })).toEqual([
+		'worker:here/a',
+		'cargo:here:/w/p',
+		'engine:here',
+	]);
+	expect(linksOf({ engine: { key: 'there' } }, { cargo, workers, bays })).toEqual(['bay:p', 'bay:q']);
+	expect(linksOf({ engine: { key: 'gone' } }, { cargo, workers, bays })).toEqual([]);
 });

@@ -715,15 +715,35 @@ export const clashState = ({ toldAt }, sessions, now) => {
 };
 
 // The keys (as a ship's boxesOf takes them) of what's linked to a session or a pod: a session's pod in the hold, a pod's
-// sessions working in its checkout. `cargo` the hold's pods, `workers` the ship's by session key
-export const linksOf = ({ session, checkout }, { cargo, workers }) => {
+// sessions working in its checkout, and for either its project's machine and the engine it's on. `cargo` the hold's
+// pods, `workers` the ship's by session key
+export const linksOf = ({ session, checkout, bay, engine }, { cargo, workers, bays = [] }) => {
 	const keyOf = ({ engine, checkout: root }) => root && `${engine.key}:${root}`;
 
-	if (session) return cargo.filter(({ key }) => key === keyOf(session)).map(({ key }) => `cargo:${key}`);
+	const around = (project, engine) => [project && `bay:${project}`, engine && `engine:${engine}`].filter(Boolean);
+
+	if (session)
+		return [
+			...cargo.filter(({ key }) => key === keyOf(session)).map(({ key }) => `cargo:${key}`),
+			...around(session.project, session.engine?.key),
+		];
 	if (checkout)
-		return [...workers.values()]
-			.filter(({ session: each }) => keyOf(each) === checkout.key)
-			.map(({ session: each }) => `worker:${each.key}`);
+		return [
+			...[...workers.values()]
+				.filter(({ session: each }) => keyOf(each) === checkout.key)
+				.map(({ session: each }) => `worker:${each.key}`),
+			...around(checkout.project, checkout.engine),
+		];
+	if (bay)
+		return [
+			...bay.sessions.filter(key => workers.has(key)).map(key => `worker:${key}`),
+			...cargo.filter(({ project }) => project === bay.name).map(({ key }) => `cargo:${key}`),
+			...bay.engines.map(({ key }) => `engine:${key}`),
+		];
+	if (engine)
+		return bays
+			.filter(({ sessions }) => sessions.some(key => key.startsWith(`${engine.key}/`)))
+			.map(({ name }) => `bay:${name}`);
 
 	return [];
 };
@@ -3938,8 +3958,16 @@ export default class Ship {
 
 		if (kind === 'bay') boxes.push(around(this.bays.find(bay => bay.name === name)));
 		else if (kind === 'cargo') boxes.push(this.podBoxes.get(name));
-		else if (kind === 'engine') boxes.push(around(this.layout.engineering));
-		else if (kind === 'room')
+		else if (kind === 'engine') {
+			const reactor = this.engines.find(({ key }) => key === name)?.reactor;
+			const at = reactor && this.art(reactor);
+
+			boxes.push(
+				at
+					? { from: { x: at.x - 13, y: at.y - 25 }, to: { x: at.x + 13, y: at.y + 3 }, inset: 0 }
+					: around(this.layout.engineering),
+			);
+		} else if (kind === 'room')
 			boxes.push(
 				around(
 					{ bridge: this.bridge, lounge: this.lounge?.count ? this.lounge : null }[name] ?? this.layout.materializer,

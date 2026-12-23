@@ -413,6 +413,39 @@ const sessionsIn = (checkout, ship) =>
 		.map(({ session }) => session)
 		.filter(session => session.checkout && `${session.engine.key}:${session.checkout}` === checkout.key);
 
+// What a card is linked to, each drawn and named, to go to by its key (as the ship brackets it): a project's machine,
+// an engine, a pod, a grey
+const machineLink = (project, ship) =>
+	project && {
+		key: `bay:${project}`,
+		glyph: 'machine',
+		hue: ship.projectHues?.get(project),
+		label: project,
+		about: `${project}'s machine`,
+	};
+
+const engineLink = (key, ship) => {
+	const engine = ship.engines?.find(each => each.key === key);
+	const name = engine?.name ?? key;
+
+	return key && { key: `engine:${key}`, glyph: 'engine', hue: engine?.hue, label: name, about: `Runs on ${name}` };
+};
+
+const podLink = (pod, ship, whose = 'Its pod') => ({
+	key: `cargo:${pod.key}`,
+	picture: podPicture(pod, ship.projectHues?.get(pod.project), ship),
+	label: pod.branch ?? 'its pod',
+	about: `${whose}: ${launchOf(pod, sessionsIn(pod, ship)).words}`,
+});
+
+const greyLink = session => ({
+	key: `worker:${session.key}`,
+	portrait: session,
+	light: statusLight(session),
+	label: session.title || session.project || 'A new session',
+	about: `${session.title || 'A session'}, working in it`,
+});
+
 // A pod's launch lamps as a session working in it shows them
 const podLamps = (pod, ship) => {
 	const { steps, words, tone } = launchOf(pod, sessionsIn(pod, ship));
@@ -668,6 +701,11 @@ const FLYOUTS = {
 			subtitle: whereSession(session, ship),
 			light: statusLight(session),
 			portrait: session,
+			links: [
+				pod && podLink(pod, ship),
+				machineLink(session.project, ship),
+				engineLink(session.engine?.key, ship),
+			].filter(Boolean),
 			instruments: [
 				context && contextGauge(context),
 				session.status !== 'stopped' && context && cacheGauge(target.worker, ship),
@@ -896,7 +934,9 @@ const FLYOUTS = {
 				.filter(Boolean)
 				.join(' · '),
 			hue: ship.projectHues?.get(checkout.project),
-			crew: crew.map(session => ({ session, light: statusLight(session) })),
+			links: [...crew.map(greyLink), machineLink(checkout.project, ship), engineLink(checkout.engine, ship)].filter(
+				Boolean,
+			),
 			instruments: [
 				{ key: 'launch', steps: launch.steps, words: launch.words, tone: launch.tone },
 				weightGauge(checkout.weight),
@@ -1047,6 +1087,9 @@ const FLYOUTS = {
 				{ key: 'running', value: sessions.filter(({ status }) => status !== 'stopped').length },
 				{ key: 'working', value: sessions.filter(({ status }) => status === 'working').length, tone: 'busy' },
 			],
+			links: (ship.bays ?? [])
+				.filter(bay => bay.sessions.some(key => key.startsWith(`${engine.key}/`)))
+				.map(({ name }) => machineLink(name, ship)),
 			rows: [
 				engine.limit && [
 					'usage limit',
@@ -1075,7 +1118,13 @@ const FLYOUTS = {
 				{ key: 'sessions', value: bay.sessions.length, tone: 'busy' },
 				...cargoReadouts((ship.cargo ?? []).filter(({ project }) => project === bay.name)),
 			],
-			crew: sessions.map(session => ({ session, light: statusLight(session) })),
+			links: [
+				...sessions.map(greyLink),
+				...(ship.cargo ?? [])
+					.filter(({ project }) => project === bay.name)
+					.map(pod => podLink(pod, ship, pod.branch ? `The ${pod.branch} pod` : 'A pod')),
+				...((ship.engines?.length ?? 0) > 1 ? bay.engines.map(({ key }) => engineLink(key, ship)) : []),
+			],
 			instruments: [bay.character?.folders?.length && madeOf(bay.character.folders)],
 			rows: [
 				bay.own && ['core', 'the ship runs on this project: the paude showing it runs from here'],

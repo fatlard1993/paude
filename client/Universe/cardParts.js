@@ -264,6 +264,75 @@ const crew = members => {
 	return row;
 };
 
+// What a card is linked to, each drawn small over its name: a pod, a grey, a project's machine, an engine. One with
+// `run` is pressed to go to it.
+const LINK_SCALE = 2;
+const POD_LINK_SCALE = 1.5;
+
+const tint = (hue, light) => (isHue(hue) ? `hsl(${hue} 55% ${light}%)` : `hsl(215 10% ${light}%)`);
+
+// A project's machine, small: a column on a plinth between two pylons, its core lit in its color
+const machineGlyph = hue => ({
+	width: 16,
+	height: 20,
+	paint: ctx => {
+		const fill = (x, y, w, h, color) => {
+			ctx.fillStyle = color;
+			ctx.fillRect(x, y, w, h);
+		};
+
+		fill(7, 0, 2, 3, '#434d61');
+		fill(1, 4, 2, 13, '#434d61');
+		fill(13, 4, 2, 13, '#434d61');
+		fill(4, 3, 8, 14, tint(hue, 22));
+		for (let y = 5; y < 16; y += 3) fill(4, y, 8, 1, tint(hue, 32));
+		fill(6, 6, 4, 6, tint(hue, 62));
+		fill(0, 17, 16, 3, '#252c3b');
+		fill(0, 17, 16, 1, '#434d61');
+	},
+});
+
+// An engine's reactor, small: a casing round a core in its color, coils across it
+const engineGlyph = hue => ({
+	width: 16,
+	height: 18,
+	paint: ctx => {
+		const fill = (x, y, w, h, color) => {
+			ctx.fillStyle = color;
+			ctx.fillRect(x, y, w, h);
+		};
+
+		fill(2, 1, 12, 15, '#434d61');
+		fill(3, 2, 10, 13, '#0b0d12');
+		fill(5, 4, 6, 9, tint(hue, 60));
+		for (const y of [6, 9]) fill(3, y, 10, 1, '#252c3b');
+		fill(0, 15, 16, 3, '#252c3b');
+		fill(0, 15, 16, 1, '#434d61');
+	},
+});
+
+const GLYPHS = { machine: machineGlyph, engine: engineGlyph };
+
+const linked = items => {
+	const row = element('div', 'linked');
+
+	for (const { label, about, picture, portrait: session, light, glyph, hue, run } of items) {
+		const item = element('span', 'link');
+		const drawn =
+			(picture && picturePortrait(picture, POD_LINK_SCALE)) ||
+			(session && portrait(session, light, LINK_SCALE)) ||
+			(GLYPHS[glyph] && picturePortrait(GLYPHS[glyph](hue), LINK_SCALE));
+
+		if (drawn) item.append(drawn);
+		item.append(element('span', 'label', label));
+		item.title = about ?? label;
+		if (run) pressable(item, run);
+		row.append(item);
+	}
+
+	return row;
+};
+
 const colorOf = hue => (isHue(hue) ? ink(hue, 60, 68) : '');
 
 // What was said lately, each line under its writer's name in their color, Claude's set apart, one to Claude marked
@@ -360,7 +429,9 @@ export const readings = ({
 	fleet: ships = [],
 	instruments: parts = [],
 	manifest: cargo = [],
+	links = [],
 }) => [
+	...(links.length ? [linked(links)] : []),
 	...(lines.length ? [chat(lines)] : []),
 	...(ships.length ? [fleet(ships)] : []),
 	...(numbers.length ? [readouts(numbers)] : []),
@@ -385,8 +456,16 @@ export const paintedParts = ({
 	manifest: cargo = [],
 	picture,
 	projectIcon,
+	links = [],
 }) => [
 	picture?.key,
+	links.map(({ key, label, picture: drawn, portrait: member, light: state, hue }) => [
+		key,
+		label,
+		drawn?.key,
+		member && [greyLook(member), state],
+		hue,
+	]),
 	cargo,
 	subtitle,
 	projectIcon,

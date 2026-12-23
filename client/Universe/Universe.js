@@ -1344,7 +1344,11 @@ export default class Universe extends View {
 	// one is found from the other
 	linkedNow() {
 		const about = thing =>
-			(thing?.worker && { session: thing.worker.session }) || (thing?.checkout && { checkout: thing.checkout }) || {};
+			(thing?.worker && { session: thing.worker.session }) ||
+			(thing?.checkout && { checkout: thing.checkout }) ||
+			(thing?.bay && { bay: thing.bay }) ||
+			(thing?.engine && { engine: thing.engine }) ||
+			{};
 		const pointed = linksOf(about(this.pointedAt), this.aboard);
 		const selected = linksOf(
 			about(this.selected?.cargo ? { checkout: this.selected.cargo } : this.selected),
@@ -1491,6 +1495,29 @@ export default class Universe extends View {
 		];
 	}
 
+	// What a card links to made the pressed card, by its key as the ship brackets it: a grey, a pod, a project's machine
+	// or an engine, as pressing it on the ship would; the view stays where it is
+	focusLink(key) {
+		const { aboard } = this;
+		const [kind, ...rest] = key.split(':');
+		const name = rest.join(':');
+
+		this.focusBesideDock = true;
+		if (kind === 'worker' && aboard.workers.get(name))
+			this.select(selectionOf({ kind: 'worker', worker: aboard.workers.get(name) }, this));
+		if (kind === 'cargo' && aboard.cargo.some(pod => pod.key === name))
+			this.select({ cargo: aboard.cargo.find(pod => pod.key === name) });
+		if (kind === 'bay' && aboard.bays.some(bay => bay.name === name)) {
+			this.select(selectionOf({ kind: 'bay', bay: aboard.bays.find(bay => bay.name === name) }, this));
+			this.pressFor(name);
+		}
+		if (kind === 'engine' && aboard.engines.some(engine => engine.key === name)) {
+			this.select(selectionOf({ kind: 'engine', engine: aboard.engines.find(engine => engine.key === name) }, this));
+			this.pressFor(name);
+		}
+		this.paintFocus();
+	}
+
 	// A session's pod in the hold, its launch control a press away from the session's card
 	podCommand(session) {
 		const pod = this.aboard.podOf(session);
@@ -1502,11 +1529,7 @@ export default class Universe extends View {
 						hotkey: 'q',
 						group: 'work',
 						about: 'Its work not yet shipped, in the hold: its launch control',
-						run: () => {
-							this.select({ cargo: pod });
-							this.focusBesideDock = true;
-							this.paintFocus();
-						},
+						run: () => this.focusLink(`cargo:${pod.key}`),
 					},
 				]
 			: [];
@@ -3072,7 +3095,11 @@ export default class Universe extends View {
 		// Only what's between the title and the verbs scrolls, so closing and acting stay in reach however long it runs
 		const scroll = element('div', 'scroll');
 
-		scroll.append(...readings(card), table, ...(items.length ? [list] : []));
+		scroll.append(
+			...readings({ ...card, links: card.links?.map(link => ({ ...link, run: () => this.focusLink(link.key) })) }),
+			table,
+			...(items.length ? [list] : []),
+		);
 		this.focus.replaceChildren(
 			plate({ ...card, title: heading, icon: iconOf(card.projectIcon) }),
 			scroll,
