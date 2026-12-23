@@ -628,8 +628,30 @@ test("a session's card says which others are changing the files it's changing, a
 	};
 	const card = flyoutOf({ kind: 'worker', worker: { session } }, ship);
 
-	expect(card.rows.find(row => row && row[0] === 'clashing')[1]).toBe('Fix tests on src/a.js and 2 more');
-	expect(card.glance).toContain('clashing');
+	expect(card.rows.find(row => row && row[0] === 'glaring at')[1]).toBe('Fix tests, both changing src/a.js and 2 more');
+	expect(card.glance).toContain('glaring at');
+});
+
+test('the spark between two glaring greys says what it is: the two sessions, and the files both are changing', () => {
+	const one = { key: 'here/a', title: 'Cart total', status: 'working', engine: { key: 'here' } };
+	const other = { key: 'here/b', title: 'Spring sightings', status: 'ready', engine: { key: 'here' } };
+	const card = flyoutOf(
+		{ kind: 'clash', one: { session: one }, other: { session: other }, files: ['src/format.js'] },
+		{ projectHues: new Map() },
+	);
+
+	expect(card.title).toBe('Glaring over src/format.js');
+	expect(card.subtitle).toBe('Cart total and Spring sightings are both changing it');
+	expect(card.crew.map(({ session }) => session.key)).toEqual(['here/a', 'here/b']);
+	expect(card.hint).toContain('commits');
+	// More than one file: each named
+	const two = flyoutOf(
+		{ kind: 'clash', one: { session: one }, other: { session: other }, files: ['a.js', 'b.js'] },
+		{ projectHues: new Map() },
+	);
+
+	expect(two.title).toBe('Glaring over 2 files');
+	expect(two.rows).toContainEqual(['files', 'a.js, b.js']);
 });
 
 test("a pod's card says its branch and how long its oldest work has waited to ship", () => {

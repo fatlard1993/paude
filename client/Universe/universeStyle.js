@@ -137,6 +137,12 @@ export const Stage = styled(
 			box-shadow: 0 0 6px ${colors.danger};
 		}
 
+		:is(.tip, .focus-card) .light.alarm {
+			background: ${colors.danger};
+			box-shadow: 0 0 6px ${colors.danger};
+			animation: step-blink 0.5s steps(1) infinite;
+		}
+
 		/* Big numbers in lit windows, as a console's readouts */
 		:is(.tip, .focus-card) .readouts {
 			display: grid;

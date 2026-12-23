@@ -3486,7 +3486,8 @@ export default class Ship {
 				this.drawWatchersOver(ctx, walker);
 			}
 		for (const thought of this.thoughts) this.drawConcentrating(ctx, thought);
-		for (const [one, other] of clashPairs(this.workers.values())) this.drawClash(ctx, one.crown, other.crown);
+		for (const [one, other, files] of clashPairs(this.workers.values()))
+			this.drawClash(ctx, one.crown, other.crown, { kind: 'clash', one, other, files });
 		if (this.mapShown) this.drawFloorMap(ctx);
 
 		const cover = this.coverOf();
@@ -7514,8 +7515,9 @@ export default class Ship {
 	// Thinking: a thought bubble up and to the right of its head (`top` its crown, `w` its width), two small bubbles
 	// leading to a cloud in which three dots come one after another, the whole drifting up and down a pixel
 	// Two greys glaring at each other over a file they're both changing, their crowns at `from` and `to`: an anger mark
-	// on each, toward the other, and a spark crackling in an arc between them, a new jag each moment
-	drawClash(ctx, from, to) {
+	// on each, toward the other, and a spark crackling in an arc between them, a new jag each moment. The spark is
+	// `target` to the pointer along the middle of its arc, away from either grey
+	drawClash(ctx, from, to, target) {
 		if (!from || !to) return;
 
 		const flicker = Math.floor(this.time * 12);
@@ -7542,6 +7544,8 @@ export default class Ship {
 			const y = Math.round(from.y - 4 + (to.y - from.y) * along - Math.sin(along * Math.PI) * lift + jag);
 
 			rect(ctx, x, y, 1, 1, (step + flicker) % 3 ? PALETTE.y : PALETTE.r);
+			if (target && along >= 0.2 && along <= 0.8 && step % 2 === 0)
+				this.hits.push({ ...this.toScreen({ x, y: y - jag }), r: 4 * this.camera.zoom, ...target });
 		}
 	}
 

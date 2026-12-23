@@ -1045,6 +1045,7 @@ export default class Universe extends View {
 				'background',
 				'watcher',
 				'delivery',
+				'clash',
 				'talk',
 				'processes',
 				...Object.keys(ROOMS),
@@ -1098,6 +1099,13 @@ export default class Universe extends View {
 		if (adding && (target?.kind === 'worker' || target?.kind === 'monitor')) return this.pickAlso(target.worker);
 		// A terminal that's off: its last reply beside it, the view and the card about what's looked at left as they are
 		if (target?.kind === 'monitor' && !live(target.worker.session)) return this.openReply(target.worker);
+		// The spark between two greys: the both of them, picked together
+		if (target?.kind === 'clash') {
+			this.select(this.pickedAs([target.one, target.other]));
+			this.focusBesideDock = true;
+
+			return this.paintFocus();
+		}
 		this.select(selectionOf(target, this));
 		// Something pressed is asked about, so its card comes back beside a dock; the empty dark puts things away
 		this.focusBesideDock = Boolean(target);
