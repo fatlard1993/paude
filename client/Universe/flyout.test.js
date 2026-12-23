@@ -630,13 +630,26 @@ test("a session's card says which others are changing the files it's changing, a
 
 	expect(card.rows.find(row => row && row[0] === 'glaring at')[1]).toBe('Fix tests, both changing src/a.js and 2 more');
 	expect(card.glance).toContain('glaring at');
+	// Told of each other a while ago: working it out
+	const talking = flyoutOf(
+		{
+			kind: 'worker',
+			worker: { session: { ...session, clashes: [{ ...session.clashes[0], toldAt: Date.now() - 60_000 }] } },
+		},
+		ship,
+	);
+
+	expect(talking.rows.find(row => row && row[0] === 'working it out with')[1]).toBe(
+		'Fix tests, both changing src/a.js and 2 more',
+	);
+	expect(talking.glance).toContain('working it out with');
 });
 
 test('the spark between two glaring greys says what it is: the two sessions, and the files both are changing', () => {
 	const one = { key: 'here/a', title: 'Cart total', status: 'working', engine: { key: 'here' } };
 	const other = { key: 'here/b', title: 'Spring sightings', status: 'ready', engine: { key: 'here' } };
 	const card = flyoutOf(
-		{ kind: 'clash', one: { session: one }, other: { session: other }, files: ['src/format.js'] },
+		{ kind: 'clash', one: { session: one }, other: { session: other }, files: ['src/format.js'], state: 'glaring' },
 		{ projectHues: new Map() },
 	);
 
@@ -646,12 +659,24 @@ test('the spark between two glaring greys says what it is: the two sessions, and
 	expect(card.hint).toContain('commits');
 	// More than one file: each named
 	const two = flyoutOf(
-		{ kind: 'clash', one: { session: one }, other: { session: other }, files: ['a.js', 'b.js'] },
+		{ kind: 'clash', one: { session: one }, other: { session: other }, files: ['a.js', 'b.js'], state: 'glaring' },
 		{ projectHues: new Map() },
 	);
 
 	expect(two.title).toBe('Glaring over 2 files');
 	expect(two.rows).toContainEqual(['files', 'a.js, b.js']);
+	// Told: working it out; then, lasting or asking, stuck and yours to settle
+	const as = state =>
+		flyoutOf(
+			{ kind: 'clash', one: { session: one }, other: { session: other }, files: ['a.js'], state },
+			{ projectHues: new Map() },
+		);
+
+	expect(as('talking').title).toBe('Working it out over a.js');
+	expect(as('talking').light).toBe('working');
+	expect(as('stuck').title).toBe('Stuck over a.js');
+	expect(as('stuck').light).toBe('alarm');
+	expect(as('stuck').hint).toContain('yours to settle');
 });
 
 test("a pod's card says its branch and how long its oldest work has waited to ship", () => {

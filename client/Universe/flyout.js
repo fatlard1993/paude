@@ -7,7 +7,7 @@ import tokenCount from '../../shared/tokenCount';
 import { isHue } from '../../shared/hues';
 import { identity } from '../identity';
 import { LANGUAGE_COLORS } from './machine';
-import Ship, { BRIDGE, LOUNGE, podAge, smallGreyColors, suitColors, triage, watcherColors } from './scene';
+import Ship, { BRIDGE, LOUNGE, clashState, podAge, smallGreyColors, suitColors, triage, watcherColors } from './scene';
 
 // A guest plays a cabinet's game through paude, never knowing where it's reached
 const cabinetHint = cabinet => {
@@ -382,17 +382,30 @@ export const madeOf = folders => {
 export const commitWords = ({ day = 0, week = 0, last }) =>
 	`${day} today, ${week} this week, last ${relativeTime(last)}`;
 
-// Who it's glaring at, and over which files: "Tidy up, both changing src/a.js; Fix tests, both changing src/a.js and 2
-// more"
-const clashWords = (session, ship) =>
-	session.clashes
-		.map(({ with: other, files }) => {
-			const them = ship.workers?.get(`${session.engine.key}/${other}`)?.session;
+// What a session's clashes come to: the row's key for where the worst of them stands ("glaring at", "working it out
+// with", "stuck with") and who with over which files: "Tidy up, both changing src/a.js; Fix tests, both changing
+// src/a.js and 2 more"
+const CLASH_TITLES = { glaring: 'Glaring', talking: 'Working it out', stuck: 'Stuck' };
+const CLASH_ROWS = { glaring: 'glaring at', talking: 'working it out with', stuck: 'stuck with' };
+const CLASH_WORST = ['stuck', 'glaring', 'talking'];
+
+const clashRow = (session, ship) => {
+	const theirs = session.clashes.map(clash => ({
+		clash,
+		them: ship.workers?.get(`${session.engine.key}/${clash.with}`)?.session,
+	}));
+	const states = theirs.map(({ clash, them }) => clashState(clash, [session, them], Date.now()));
+	const worst = CLASH_WORST.find(state => states.includes(state));
+	const words = theirs
+		.map(({ clash: { files }, them }) => {
 			const where = files.length > 1 ? `${files[0]} and ${files.length - 1} more` : files[0];
 
 			return `${them?.title || them?.project || 'another session'}, both changing ${where}`;
 		})
 		.join('; ');
+
+	return [CLASH_ROWS[worst], words];
+};
 
 // The sessions working in a checkout, whose work its pod carries
 const sessionsIn = (checkout, ship) =>
@@ -453,7 +466,9 @@ export const handoffsOf = ({ branch, changed = 0, unpushed = 0 }) => {
 		.filter(Boolean)
 		.join(' and ');
 	const left = `This checkout has ${waiting}${branch ? ` on ${branch}` : ''}, left with no session working on it.`;
-	const undone = [changed && 'the uncommitted changes', unpushed && 'the unpushed commits'].filter(Boolean).join(' and ');
+	const undone = [changed && 'the uncommitted changes', unpushed && 'the unpushed commits']
+		.filter(Boolean)
+		.join(' and ');
 
 	return [
 		{
@@ -652,7 +667,7 @@ const FLYOUTS = {
 				session.todos?.length && todoPips(session.todos),
 			],
 			// What a glance from the pointer shows: what it's doing, what's in its way, and what it's left
-			glance: ['doing', 'usage limit', 'failed', 'glaring at', 'changes'],
+			glance: ['doing', 'usage limit', 'failed', ...Object.values(CLASH_ROWS), 'changes'],
 			rows: [
 				['doing', doing(session)],
 				session.limit && ['usage limit', limitWords(session.limit.resetAt)],
@@ -667,7 +682,7 @@ const FLYOUTS = {
 				session.status === 'working' && session.turnAge && ['this turn', lasted(session.turnAge)],
 				session.age && ['aboard for', lasted(session.age)],
 				checkout && ['branch', whereWorking(checkout)],
-				session.clashes?.length && ['glaring at', clashWords(session, ship)],
+				session.clashes?.length && clashRow(session, ship),
 				checkout && ['changes', cargoWords(checkout)],
 				session.assets && ['artifacts', `${session.assets} made`],
 				watchers.length && ['watched by', watchers.join(', ')],
@@ -884,15 +899,25 @@ const FLYOUTS = {
 				: 'No session works here: press to launch it, or hand it to a new one',
 		};
 	},
-	// The spark between two greys glaring at each other: whose work would collide, and where
-	clash: ({ one, other, files }) => ({
-		title: `Glaring over ${files.length === 1 ? files[0] : plural(files.length, 'file')}`,
-		subtitle: `${one.session.title || one.session.project} and ${other.session.title || other.session.project} are both changing ${files.length === 1 ? 'it' : 'them'}`,
-		light: 'alarm',
-		crew: [one, other].map(({ session }) => ({ session, light: statusLight(session) })),
-		rows: [files.length > 1 && ['files', files.join(', ')]],
-		hint: 'It ends when one of them commits it or puts it back · press to pick both',
-	}),
+	// The arc between two greys changing the same files: whose work would collide, where, and how it stands
+	clash: ({ one, other, files, state }) => {
+		const names = `${one.session.title || one.session.project} and ${other.session.title || other.session.project}`;
+		const asking = [one, other].find(({ session }) => session.status === 'waiting')?.session;
+
+		return {
+			title: `${CLASH_TITLES[state]} over ${files.length === 1 ? files[0] : plural(files.length, 'file')}`,
+			subtitle: `${names} are both changing ${files.length === 1 ? 'it' : 'them'}`,
+			light: { glaring: 'needs', talking: 'working', stuck: 'alarm' }[state],
+			crew: [one, other].map(({ session }) => ({ session, light: statusLight(session) })),
+			rows: [files.length > 1 && ['files', files.join(', ')]],
+			hint: {
+				glaring:
+					'Just collided: paude tells each of the other, and it ends when one commits it or puts it back · press to pick both',
+				talking: 'Each has been told of the other, and works around it · press to pick both',
+				stuck: `${asking ? `${asking.title || asking.project} is asking for you: ` : 'Still on it long after being told: '}yours to settle · press to pick both`,
+			}[state],
+		};
+	},
 	person: (target, ship) => {
 		const { name, role, sessions: keys, hue } = target.person;
 		const sessions = keys.map(key => ship?.workers?.get(key)?.session).filter(Boolean);

@@ -44,6 +44,7 @@ import { reposWithin } from './repos';
 import { brandFields } from './brand';
 import { listProjects, projectOf, projectPath } from './projects';
 import { isMarkup } from './sessions/history';
+import { toldAt } from './clashTalk';
 import { bornOf } from './sessions/transcript';
 import { serverName } from './serverSettings';
 import { sessionRecord } from './sessions/record';
@@ -533,6 +534,28 @@ const testedOf = session =>
 		);
 	});
 
+// The other running sessions that have edited `file` (absolute) and not committed it: who `id` has just collided with
+export const othersChanging = async (id, file) => {
+	const others = [...allRunning()].filter(
+		session => session.id !== id && session.cwd && file.startsWith(`${session.cwd}${path.sep}`),
+	);
+	const changing = await Promise.all(
+		others.map(async session =>
+			(await testedOf(session).catch(() => null))?.touching.includes(file) ? session : null,
+		),
+	);
+
+	return changing.filter(Boolean).map(briefOf);
+};
+
+// Who a running session is, as another session is told of it: { id, title, project, cwd }
+export const briefOf = session => ({
+	id: session.id,
+	title: pinnedName(session.id) || session.title,
+	project: projectOf(session.cwd),
+	cwd: session.cwd,
+});
+
 // For each session, the others editing a file it has edited that's still changed, each with those files: where two
 // sessions' work would collide. `sessions`: [{ id, cwd, touching }], `touching` absolute paths
 export const clashesOf = sessions => {
@@ -858,7 +881,10 @@ export const universe = async identity => {
 
 	for (const session of live) {
 		delete session.touching;
-		if (clashes.get(session.id).length) session.clashes = clashes.get(session.id);
+		if (clashes.get(session.id).length)
+			session.clashes = clashes
+				.get(session.id)
+				.map(clash => ({ ...clash, toldAt: toldAt(session.id, clash.with) ?? undefined }));
 	}
 
 	const stopped = (await stoppedFor(identity, new Set(live.map(({ id }) => id)))).filter(

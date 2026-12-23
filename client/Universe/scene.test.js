@@ -3,7 +3,9 @@ import { expect, test } from 'bun:test';
 import { huesApart } from '../../shared/hues';
 import Ship, {
 	addMinutes,
+	CLASH_STUCK_MS,
 	clashPairs,
+	clashState,
 	failingFor,
 	smokeOf,
 	podAge,
@@ -4485,7 +4487,22 @@ test('greys glare at each other once a pair, while both are seated, over the fil
 	const c = grey('c', [{ with: 'd', files: ['y.js'] }]);
 	const d = grey('d', [{ with: 'c', files: ['y.js'] }], { lounging: true });
 
-	expect(clashPairs([a, b, c, d])).toEqual([[a, b, ['x.js']]]);
+	expect(clashPairs([a, b, c, d])).toEqual([[a, b, a.session.clashes[0]]]);
+});
+
+test("a clash is a glare as two sessions collide, working it out once they've been told, and stuck if it lasts or one asks for you", () => {
+	const now = 1_000_000;
+	const working = [{ status: 'working' }, { status: 'working' }];
+
+	// Never told: neither knows
+	expect(clashState({}, working, now)).toBe('glaring');
+	// Just told: the moment of colliding
+	expect(clashState({ toldAt: now - 5_000 }, working, now)).toBe('glaring');
+	expect(clashState({ toldAt: now - 60_000 }, working, now)).toBe('talking');
+	// Long since, and still on
+	expect(clashState({ toldAt: now - CLASH_STUCK_MS - 1 }, working, now)).toBe('stuck');
+	// One of them stopped to ask
+	expect(clashState({ toldAt: now - 60_000 }, [{ status: 'working' }, { status: 'waiting' }], now)).toBe('stuck');
 });
 
 test('a pod gathers dust after a day of its work waiting to ship, cobwebs after three, rust after a week', () => {

@@ -20,7 +20,8 @@ import { limitHook } from '../usageLimit';
 import { noteEmpty } from '../fuel';
 import { PROPOSING_TOOLS, trackProposals } from '../sessions/proposals';
 import { runningSession } from '../sessions/running';
-import { noteHook, notePrompt, noteTool, noteTurnDone, peopleOf } from '../universe';
+import { noteHook, notePrompt, noteTool, noteTurnDone, briefOf, othersChanging, peopleOf } from '../universe';
+import { clashNotice, takeNotes } from '../clashTalk';
 import { isArcadeSession, noteTurnEnd, snapshotTurn } from '../arcade';
 import { forgetPresence, presenceNote } from '../arcadePresence';
 import { keepArcadeGoing, noteArcadeAnswer } from '../arcadeGoing';
@@ -179,12 +180,18 @@ const hooksRoutes = async request => {
 			: [];
 
 	if (['Stop', 'StopFailure'].includes(payload.hook_event_name)) commandsSettled(id);
+	const editedByTool = [];
+
 	// So a command another session runs meanwhile in the same checkout doesn't take this edit for its own
 	if (payload.hook_event_name === 'PostToolUse' && [...PROPOSING_TOOLS, 'NotebookEdit'].includes(payload.tool_name)) {
 		const file = payload.tool_input?.file_path ?? payload.tool_input?.notebook_path;
 
-		if (typeof file === 'string') noteChanged(id, [path.resolve(runningSession(id).cwd, file)]);
+		if (typeof file === 'string') {
+			editedByTool.push(path.resolve(runningSession(id).cwd, file));
+			noteChanged(id, editedByTool);
+		}
 	}
+
 	// Before the status, so the presence that goes out with it says whether a usage limit stopped the turn
 	await limitHook(id, payload);
 	if (payload.hook_event_name === 'StopFailure' && payload.error === 'rate_limit') await noteEmpty();
@@ -234,11 +241,35 @@ const hooksRoutes = async request => {
 	if (['Stop', 'StopFailure'].includes(payload.hook_event_name))
 		turnEnded(id).catch(error => console.error('Answering from Claude failed:', error));
 
-	return (await toldWhoIsHere(id, payload)) ?? new Response(null, { status: 204 });
+	const collided = await clashesTold(id, payload.hook_event_name, [...editedByTool, ...edited]);
+	const notes = [await toldWhoIsHere(id, payload), ...collided].filter(Boolean);
+
+	return notes.length
+		? Response.json({
+				hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: notes.join('\n\n') },
+			})
+		: new Response(null, { status: 204 });
 };
 
-// An arcade's Claude reads who is here with the prompt or answer that brought it back, when that has changed since
-// it was last told
+// What a session is told of others changing the files it has just edited, and what was held for it
+// since its last hook: only at a prompt or after a tool, where Claude reads what a hook adds
+const clashesTold = async (id, event, files) => {
+	const session = runningSession(id);
+
+	if (!session || !['PostToolUse', 'UserPromptSubmit'].includes(event)) return [];
+
+	const editor = briefOf(session);
+	const now = await Promise.all(
+		(event === 'PostToolUse' ? files : [])
+			.map(file => path.resolve(session.cwd, file))
+			.map(async file => clashNotice({ editor, file, others: await othersChanging(id, file) })),
+	);
+
+	return [...now.filter(Boolean), ...takeNotes(id)];
+};
+
+// What an arcade's Claude reads of who is here with the prompt or answer that brought it back, when that has changed
+// since it was last told
 const toldWhoIsHere = async (id, payload) => {
 	const event = payload.hook_event_name;
 	const session = runningSession(id);
@@ -250,7 +281,7 @@ const toldWhoIsHere = async (id, payload) => {
 	// Who is here, and what a fabled arcade's steward has to say: that it keeps some files, and what it found
 	const note = [presenceNote(id, peopleOf([session])), await stewardNote(id, session.cwd)].filter(Boolean).join('\n\n');
 
-	return note ? Response.json({ hookSpecificOutput: { hookEventName: event, additionalContext: note } }) : null;
+	return note || null;
 };
 
 export default hooksRoutes;

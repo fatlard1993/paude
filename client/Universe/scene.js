@@ -699,7 +699,23 @@ export const hear = (was, sources) => {
 	return { loops, cues, now };
 };
 
-// Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, files]
+// How long two sessions told they're changing the same file are seen colliding, before they're working it out; and how
+// long working it out goes before it's stuck and the person's to settle
+export const CLASH_COLLIDE_MS = 15_000;
+export const CLASH_STUCK_MS = 10 * 60_000;
+
+// Where a clash stands, from when paude told the pair of it (`toldAt`) and their sessions: 'glaring' as they collide
+// or while neither has been told; 'talking' once told, each working around the other; 'stuck' when it has lasted, or
+// one of them has stopped to ask for you
+export const clashState = ({ toldAt }, sessions, now) => {
+	if (!toldAt) return 'glaring';
+	if (now - toldAt > CLASH_STUCK_MS || sessions.some(session => session?.status === 'waiting')) return 'stuck';
+
+	return now - toldAt < CLASH_COLLIDE_MS ? 'glaring' : 'talking';
+};
+
+// Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, clash], the
+// clash as the first of them has it
 export const clashPairs = workers => {
 	const seated = new Map(
 		[...workers]
@@ -709,7 +725,7 @@ export const clashPairs = workers => {
 
 	return [...seated.values()].flatMap(worker =>
 		(worker.session.clashes ?? [])
-			.map(clash => [worker, seated.get(sessionKey(worker.session.engine.key, clash.with)), clash.files])
+			.map(clash => [worker, seated.get(sessionKey(worker.session.engine.key, clash.with)), clash])
 			.filter(([one, other]) => other && one.session.key < other.session.key),
 	);
 };
@@ -3486,8 +3502,11 @@ export default class Ship {
 				this.drawWatchersOver(ctx, walker);
 			}
 		for (const thought of this.thoughts) this.drawConcentrating(ctx, thought);
-		for (const [one, other, files] of clashPairs(this.workers.values()))
-			this.drawClash(ctx, one.crown, other.crown, { kind: 'clash', one, other, files });
+		for (const [one, other, clash] of clashPairs(this.workers.values())) {
+			const state = clashState(clash, [one.session, other.session], Date.now());
+
+			this.drawClash(ctx, one.crown, other.crown, state, { kind: 'clash', one, other, files: clash.files, state });
+		}
 		if (this.mapShown) this.drawFloorMap(ctx);
 
 		const cover = this.coverOf();
@@ -7514,18 +7533,23 @@ export default class Ship {
 	// its skull glowing softly, brightening and dimming slowly as it mulls it over
 	// Thinking: a thought bubble up and to the right of its head (`top` its crown, `w` its width), two small bubbles
 	// leading to a cloud in which three dots come one after another, the whole drifting up and down a pixel
-	// Two greys glaring at each other over a file they're both changing, their crowns at `from` and `to`: an anger mark
-	// on each, toward the other, and a spark crackling in an arc between them, a new jag each moment. The spark is
-	// `target` to the pointer along the middle of its arc, away from either grey
-	drawClash(ctx, from, to, target) {
+	// Two greys over a file they're both changing, their crowns at `from` and `to`, an arc between them as `state` has
+	// it. Glaring: an anger mark on each, toward the other, and a spark crackling along the arc, a new jag each moment.
+	// Talking: the anger gone, the arc a calm dotted line with a word travelling each way along it. Stuck: the anger
+	// blinking, the spark thick and red, and a warning sign at its top. The arc is `target` to the pointer along its
+	// middle, away from either grey.
+	drawClash(ctx, from, to, state, target) {
 		if (!from || !to) return;
 
 		const flicker = Math.floor(this.time * 12);
+		const angry = state === 'glaring' || (state === 'stuck' && Math.floor(this.time * 3) % 2 === 0);
 
-		for (const [at, toward] of [
-			[from, Math.sign(to.x - from.x) || 1],
-			[to, Math.sign(from.x - to.x) || -1],
-		]) {
+		for (const [at, toward] of angry
+			? [
+					[from, Math.sign(to.x - from.x) || 1],
+					[to, Math.sign(from.x - to.x) || -1],
+				]
+			: []) {
 			const mark = { x: at.x + toward * 5, y: at.y + 1 };
 
 			rect(ctx, mark.x - 1, mark.y - 2, 1, 2, PALETTE.r);
@@ -7536,16 +7560,43 @@ export default class Ship {
 
 		const steps = Math.max(4, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 4));
 		const lift = Math.min(24, 6 + Math.abs(to.x - from.x) / 8);
+		const arcAt = (along, jag = 0) => ({
+			x: Math.round(from.x + (to.x - from.x) * along),
+			y: Math.round(from.y - 4 + (to.y - from.y) * along - Math.sin(along * Math.PI) * lift + jag),
+		});
 
 		for (let step = 0; step <= steps; step++) {
 			const along = step / steps;
-			const jag = ((step * 7 + flicker * 3) % 5) - 2;
-			const x = Math.round(from.x + (to.x - from.x) * along);
-			const y = Math.round(from.y - 4 + (to.y - from.y) * along - Math.sin(along * Math.PI) * lift + jag);
+			const jag = state === 'talking' ? 0 : ((step * 7 + flicker * 3) % 5) - 2;
+			const { x, y } = arcAt(along, jag);
 
-			rect(ctx, x, y, 1, 1, (step + flicker) % 3 ? PALETTE.y : PALETTE.r);
+			if (state === 'talking') {
+				if (step % 2 === 0) rect(ctx, x, y, 1, 1, PALETTE.t);
+			} else if (state === 'stuck') rect(ctx, x, y, 1, 2, (step + flicker) % 4 ? PALETTE.r : PALETTE.y);
+			else rect(ctx, x, y, 1, 1, (step + flicker) % 3 ? PALETTE.y : PALETTE.r);
 			if (target && along >= 0.2 && along <= 0.8 && step % 2 === 0)
-				this.hits.push({ ...this.toScreen({ x, y: y - jag }), r: 4 * this.camera.zoom, ...target });
+				this.hits.push({ ...this.toScreen(arcAt(along)), r: 4 * this.camera.zoom, ...target });
+		}
+
+		// A word each way, passing in the middle
+		if (state === 'talking') {
+			const travel = (this.time / 2.4) % 1;
+
+			for (const along of [travel, 1 - travel]) {
+				const { x, y } = arcAt(along);
+
+				rect(ctx, x - 1, y - 1, 3, 3, PALETTE.T);
+				rect(ctx, x, y, 1, 1, PALETTE.W);
+			}
+		}
+		// A warning sign at the top of the arc: it's the person's to settle
+		if (state === 'stuck') {
+			const { x, y } = arcAt(0.5);
+
+			rect(ctx, x - 3, y - 11, 7, 7, PALETTE.k);
+			rect(ctx, x - 2, y - 10, 5, 5, PALETTE.y);
+			rect(ctx, x, y - 9, 1, 2, PALETTE.k);
+			rect(ctx, x, y - 6, 1, 1, PALETTE.k);
 		}
 	}
 
