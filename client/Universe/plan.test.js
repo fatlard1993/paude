@@ -244,7 +244,10 @@ test("the machine's own sessions take room on their row as wide as they sit, so 
 	}));
 	const home = ['watch', 'tidy'];
 
-	for (const brief of [{}, { gamma0: true }]) {
+	for (const brief of [
+		{ watch: true, tidy: true },
+		{ watch: true, tidy: true, gamma0: true },
+	]) {
 		const { bridge } = layOut({ bays: bays.map(bay => ({ ...bay, seated: bay.sessions.length })), home, brief });
 		const all = [...bridge.islands, ...bridge.spots];
 		const own = bridge.spots.find(({ name }) => name === null);
@@ -255,6 +258,19 @@ test("the machine's own sessions take room on their row as wide as they sit, so 
 				if (one !== other && one.y === other.y)
 					expect(one.x + one.w <= other.x + 1e-6 || other.x + other.w <= one.x + 1e-6).toBe(true);
 	}
+});
+
+test("the machine's own ordinary sessions sit at an island of their own, only its short-lived ones on the floor", () => {
+	const { bridge } = layOut({
+		bays: [{ name: 'alpha', hue: 40, sessions: ['a0'], seated: 1 }],
+		home: ['watch', 'tidy'],
+		brief: { tidy: true },
+	});
+	const island = bridge.islands.find(({ name }) => name === null);
+
+	expect(island.seats.map(({ key, floor }) => [key, Boolean(floor)])).toEqual([['watch', false]]);
+	expect(bridge.floor.seats.map(({ key }) => key)).toEqual(['tidy']);
+	expect(bridge.home).toEqual([island, bridge.floor]);
 });
 
 test('someone standing goes to the nearest place along a row that hides nothing taken, and stays on the bridge', () => {

@@ -479,6 +479,12 @@ const spentDrinkOf = session =>
 // Kept warm to go, its coffee comes in a paper cup rather than a mug
 const paperOf = session => Boolean(session.toGo);
 // Sat on the floor of a short-lived spot with a laptop, rather than at an island's seat
+// The key of the machine's own place a worker's seat is at, its island or its short-lived spot; undefined at a project's
+const homeOf = ({ seat }) => {
+	const place = seat?.spot ?? seat?.island;
+
+	return place?.name === null ? place.key : undefined;
+};
 const onSpot = worker => Boolean(worker.seat?.spot) && !worker.lounging && !worker.seat?.housing;
 // How far left of where it sits its laptop stands, in art pixels
 const LAPTOP_ASIDE = 14;
@@ -4249,19 +4255,22 @@ export default class Ship {
 					machine &&
 					[...(this.bridge.islands ?? []), ...(this.bridge.spots ?? [])].some(({ name }) => name === bay.name),
 			);
-		// The machine's own sessions on their spot, by engine: a dataline from each engine's reactor with any of them there
-		const spot = this.bridge.floor;
-		const floored = spot
-			? [...this.workers.values()].filter(worker => worker.seat?.spot && !worker.seat.spot.name && this.wired(worker))
-			: [];
-		const feeding = this.engines.filter(({ key }) => floored.some(({ session }) => session.engine.key === key));
+		// The machine's own sessions at their islands and on their spot, by engine and place: a dataline from each
+		// engine's reactor to each of its places with any of them there
+		const homes = this.bridge.home ?? [];
+		const floored = [...this.workers.values()].filter(worker => homeOf(worker) && this.wired(worker));
+		const feeding = homes.flatMap(place =>
+			this.engines
+				.filter(({ key }) => floored.some(worker => worker.session.engine.key === key && homeOf(worker) === place.key))
+				.map(engine => ({ engine, place })),
+		);
 		// The same as last frame's while the layout, the machines' places and who's wired in stand
 		const key = [
 			...wired.map(({ bay, machine: { from, to, top, floor, socket }, workers }) =>
 				[bay.name, from, to, top, floor, socket(1, 0).y, ...workers.map(({ session }) => session.key)].join(':'),
 			),
-			...floored.map(({ session }) => `floor:${session.key}`),
-			spot ? `${spot.x}:${spot.y}:${spot.w}` : '',
+			...floored.map(worker => `floor:${homeOf(worker)}:${worker.session.key}`),
+			...homes.map(({ x, y, w }) => `${x}:${y}:${w}`),
 		].join('|');
 
 		if (this.conduits?.layout === this.layout && this.conduits.key === key) return this.conduits.map;
@@ -4336,26 +4345,35 @@ export default class Ship {
 				],
 			};
 		});
-		// Each dataline's plate along the floor just before the spot's laptops, from the spot's aft end
-		const lines = feeding.map((engine, index) => {
-			const workers = floored.filter(({ session }) => session.engine.key === engine.key);
-			const front = this.beforeSpot(spot);
+		// Each dataline's plate: under an island's console as a conduit's is, or along the floor just before the spot's
+		// laptops, from the place's aft end; each engine's a little below the last's
+		const lines = feeding.map(({ engine, place }, index) => {
+			const workers = floored.filter(
+				worker => worker.session.engine.key === engine.key && homeOf(worker) === place.key,
+			);
+			const nth = feeding.filter(each => each.place === place).findIndex(each => each.engine === engine);
+			const front = place.floor ? this.beforeSpot(place) : this.underIsland(place, 0.15);
 
 			return {
 				engine,
+				place,
 				index,
 				workers,
 				color: hsl(engine.hue ?? 215, 50, 58),
 				working: workers.some(({ session }) => session.status === 'working'),
 				weight: 1,
-				seed: seeded(`floor:${engine.key}`) * TAU,
-				plate: { island: spot, spot: true, at: { x: front.x, y: front.y + index * 2 } },
+				seed: seeded(`floor:${engine.key}:${place.key}`) * TAU,
+				plate: { island: place, spot: place.floor, at: { x: front.x, y: front.y + nth * 2 } },
 			};
 		});
 		// Each island's run height first, which the risers' order is weighed with
 		const plates = [
 			...routes.flatMap(({ bay, plates: own, weight }) => own.map(plate => ({ plate, weight, group: bay.name }))),
-			...lines.map(({ engine, plate, weight }) => ({ plate, weight, group: `floor:${engine.key}` })),
+			...lines.map(({ engine, place, plate, weight }) => ({
+				plate,
+				weight,
+				group: `floor:${engine.key}:${place.key}`,
+			})),
 		];
 		const runs = runsFor(plates.map(({ plate, weight, group }) => ({ ...plate.at, weight, group })));
 
@@ -4371,7 +4389,8 @@ export default class Ship {
 		order.forEach((route, index) => conduits.set(route.bay.name, { ...route, riser: risers[index] }));
 
 		// Out of the reactor's side, across to the engine bay's inner wall, down it to the bottom of the first hall, along
-		// it to the line's own riser up the bridge's aft wall, and along the floor before the spot's laptops
+		// it to the line's own riser up the bridge's aft wall, and under its island or along the floor before its spot's
+		// laptops
 		const hall = this.layout.halls[0];
 		const { gap } = this.trunk();
 
@@ -4386,7 +4405,7 @@ export default class Ship {
 				const tray = this.art({ x: 0, y: hall.y + hall.d }).y - HALL_TRAY_IN - line.index * 3;
 				const cable = { riser: risers[order.length + line.index], tray, plates: [line.plate] };
 				const toSpot = [...this.conduitTo(cable, line.plate)].reverse();
-				const end = this.art({ x: spot.x + spot.w, y: 0 }).x - 2;
+				const end = this.plateEnd(line.plate).x;
 
 				return {
 					...line,
@@ -4893,7 +4912,7 @@ export default class Ship {
 
 		if (!spot) return null;
 		if (!spot.name) {
-			const line = (this.datalines ?? []).find(({ engine }) => engine.key === worker.session.engine.key);
+			const line = this.datalineOf(worker);
 
 			return line && { color: line.color, y: line.plate.at.y };
 		}
@@ -5014,8 +5033,8 @@ export default class Ship {
 			const style = { dim: hsl(hue, 30, 22), bright: hsl(hue, 70, 62), phase };
 
 			// One of the machine's own is fed by its engine's dataline, not through any project
-			const home = seat.spot && !seat.spot.name;
-			const dataline = home && (this.datalines ?? []).find(({ engine }) => engine.key === worker.session.engine.key);
+			const home = homeOf(worker) !== undefined;
+			const dataline = home && this.datalineOf(worker);
 			const cable = !home && this.cables?.get(this.bayOf(worker)?.name);
 			const conduit = room.within?.kind === 'engineering' && cable;
 			// Routed again only when where it runs from or to moves
@@ -5164,24 +5183,31 @@ export default class Ship {
 
 	// A short-lived session's stream from an engine-bay system, in art pixels: through the system, across into its lane of
 	// the trunk, down to the dataline's tray and along the dataline to under its laptop, up the laptop's cord
+	// The dataline from a worker's engine to the machine's own place it's at
+	datalineOf(worker) {
+		return (this.datalines ?? []).find(
+			({ engine, place }) => engine.key === worker.session.engine.key && place.key === homeOf(worker),
+		);
+	}
+
 	datalineRoute(worker, room, nth, line) {
 		const tech = this.throughSystem(room);
 		const lane = this.trunkLane(nth);
-		const laptop = this.art(this.placeOf(worker));
-		const cord = laptop.x - LAPTOP_ASIDE - 6;
 		const along = line.points.slice(3, -1);
+		const laptop = worker.seat.spot && this.art(this.placeOf(worker));
+		const cord = laptop && laptop.x - LAPTOP_ASIDE - 6;
+		// Up into its seat from under its island, as a project's stream does; or by its laptop's cord
+		const tail = laptop
+			? [
+					{ x: cord, y: line.plate.at.y },
+					{ x: cord, y: laptop.y - 1 },
+				]
+			: this.seatTail(worker, line.plate);
 
 		return [
 			{ track: trackOf(tech.feed), ports: [tech.feed.at(-1)] },
 			{
-				track: trackOf([
-					tech.outlet,
-					{ x: lane, y: tech.outlet.y },
-					{ x: lane, y: line.tray },
-					...along,
-					{ x: cord, y: line.plate.at.y },
-					{ x: cord, y: laptop.y - 1 },
-				]),
+				track: trackOf([tech.outlet, { x: lane, y: tech.outlet.y }, { x: lane, y: line.tray }, ...along, ...tail]),
 				ports: [tech.outlet],
 			},
 		];

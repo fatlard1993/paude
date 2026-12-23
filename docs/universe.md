@@ -36,6 +36,7 @@ Each desk carries its session's own signals:
 | A comm unit at its temple       | it has started other sessions; it's in its own color          |
 | An antenna on its terminal      | another started it: lit in that one's color, dark once gone   |
 | A mug of coffee, or a giant cup | kept warm, or keeps going                                     |
+| Sat on the floor at a laptop    | short-lived, deleted once its cache lets go                   |
 | A pennant                       | its branch                                                    |
 | Units humming behind it         | what the session runs; an antenna is lit for a port it shares |
 | Pins on its monitor             | open comments                                                 |

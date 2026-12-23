@@ -158,8 +158,7 @@ const islandsOf = (
 		stern = 0,
 	},
 ) => {
-	const homed = new Set(home);
-	const floored = key => brief[key] || homed.has(key);
+	const floored = key => Boolean(brief[key]);
 	// The room a seat's small terminals take to its left
 	const smallRoom = key => (agents[key] > 0 ? SMALL_ROOM + Math.min(MOST_SMALL, agents[key]) * SMALL_W : 0);
 	// A seat, with its small terminals or its monitor's standing room, whichever is wider: the monitor stands behind the
@@ -182,7 +181,15 @@ const islandsOf = (
 				...(short.length ? [{ name, hue, keys: short, floor: true }] : []),
 			];
 		}),
-		...(home.length ? [{ name: null, hue: null, keys: home, floor: true }] : []),
+		...splitSeats(
+			home.filter(key => !brief[key]),
+			seatWidth,
+		)
+			.filter(keys => keys.length)
+			.map(keys => ({ name: null, hue: null, keys })),
+		...(home.some(key => brief[key])
+			? [{ name: null, hue: null, keys: home.filter(key => brief[key]), floor: true }]
+			: []),
 	];
 	// The lounge's room first, in the bottom rows it covers, so the islands pack round it; then each island into whichever
 	// row reaches least far yet, so short ones fill in beside long ones
@@ -752,7 +759,7 @@ export const layOut = ({
 			});
 		// A project's short-lived spot is on its conduit as an island is; the machine's own has a single thin dataline
 		const pitchOf = ({ islands, spots }) =>
-			rowPitch([...islands, ...spots.map(spot => (spot.name === null ? { ...spot, keys: [] } : spot))]);
+			rowPitch([...islands, ...spots].map(place => (place.name === null ? { ...place, keys: [] } : place)));
 		let pitch = held?.pitch ?? BRIDGE_ROW;
 		let laid = null;
 
@@ -1059,6 +1066,8 @@ export const layOut = ({
 	// Every short-lived spot, and the machine's own among them (`floor`)
 	bridge.spots = spots;
 	bridge.floor = spots.find(({ name }) => name === null) ?? null;
+	// The machine's own places, its islands and its short-lived spot, each fed by its engines' datalines
+	bridge.home = [...islands, ...spots].filter(({ name }) => name === null);
 	bridge.seats = Object.fromEntries([
 		...islands.flatMap(island => island.seats.map(seat => [seat.key, { ...seat, island }])),
 		...spots.flatMap(spot => spot.seats.map(seat => [seat.key, { ...seat, spot }])),
