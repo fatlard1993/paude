@@ -123,8 +123,13 @@ const readBrand = async folder => {
 	const own = theme && !STOCK.has(theme) ? theme : null;
 	const color = painted ?? (own && chromatic(own) ? own : null);
 
+	const made = await stat(folder).catch(() => null);
+
 	return {
 		icon,
+		// When its folder was made, for a project of the same name on another machine to defer to the older; null where
+		// the filesystem keeps no birth time
+		born: made?.birthtimeMs ? Math.round(made.birthtimeMs) : null,
 		hue: color ? Math.round(hueOfColor(color).hue) % 360 : null,
 		// A theme color that's a white or a black is the project's color as much as a hue would be
 		tone: color ? null : toneOf(own),
@@ -152,10 +157,11 @@ export const brandOf = async folder => {
 // (`branded`), and where its icon is served, when it has one
 export const brandFields = async name => {
 	const folder = projectPath(name);
-	const brand = folder ? await brandOf(folder) : { icon: null, hue: null, tone: null };
+	const brand = folder ? await brandOf(folder) : { icon: null, hue: null, tone: null, born: null };
 
 	return {
 		hue: brand.hue ?? folderHue(folder, os.homedir()),
+		...(brand.born && { born: brand.born }),
 		...((brand.hue !== null || brand.tone) && { branded: true }),
 		// Beside its folder's hue, which is what a paude older than tones goes by
 		...(brand.tone && { tone: brand.tone }),

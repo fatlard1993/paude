@@ -1,5 +1,6 @@
 module.exports = {
 	skipWords: [
+		'birthtime',
 		'ol',
 		'llms',
 		'sitemap',

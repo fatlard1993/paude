@@ -64,6 +64,18 @@ test('names settled apart on a wheel of any size: a brand keeps its hue and the 
 	).toBe(25);
 });
 
+test('a name on several machines takes the color of its oldest folder, a brand over a folder, whichever is listed first', () => {
+	const vps = { name: 'minecraft', hue: 90, born: 1000 };
+	const laptop = { name: 'minecraft', hue: 330, born: 5000 };
+
+	expect(huesApart([laptop, vps]).get('minecraft')).toBe(90);
+	expect(huesApart([vps, laptop]).get('minecraft')).toBe(90);
+	// A paude too old to say when it was made counts as newest
+	expect(huesApart([{ name: 'minecraft', hue: 330 }, vps]).get('minecraft')).toBe(90);
+	// A brand still beats an older folder
+	expect(huesApart([vps, { ...laptop, branded: true }]).get('minecraft')).toBe(330);
+});
+
 test("tints as kitty-bg's awk does", () => {
 	// What kitty-bg's _hsl prints for index 0's cursor and index 8's three
 	expect(tintsOf(0).accent).toBe('#eb4747');

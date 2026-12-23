@@ -47,6 +47,7 @@ test("a project's brand: its icon where it keeps one, and the hue the icon is pa
 	});
 
 	expect(await brandOf(red)).toEqual({
+		born: expect.any(Number),
 		icon: { path: join(red, 'client/favicon.svg'), type: 'image/svg+xml' },
 		hue: 0,
 		tone: null,
@@ -61,12 +62,12 @@ test("a project's brand: its icon where it keeps one, and the hue the icon is pa
 
 	const themed = await folderWith({ 'manifest.webmanifest': JSON.stringify({ theme_color: '#7a34b2' }) });
 
-	expect(await brandOf(themed)).toEqual({ icon: null, hue: 273, tone: null });
+	expect(await brandOf(themed)).toEqual({ born: expect.any(Number), icon: null, hue: 273, tone: null });
 
 	// A theme color with no hue to speak of is the tone it is: a black-ish, or a white-ish, paper's warm tint and all
 	const black = await folderWith({ 'client/manifest.json': JSON.stringify({ theme_color: '#1b1b1b' }) });
 
-	expect(await brandOf(black)).toEqual({ icon: null, hue: null, tone: 'dark' });
+	expect(await brandOf(black)).toEqual({ born: expect.any(Number), icon: null, hue: null, tone: 'dark' });
 
 	const paper = await folderWith({
 		'client/favicon.svg': svg('<rect fill="#111"/><rect fill="#f4f1e8"/>'),
@@ -78,6 +79,7 @@ test("a project's brand: its icon where it keeps one, and the hue the icon is pa
 	const ico = await folderWith({ 'public/favicon.ico': 'not really' });
 
 	expect(await brandOf(ico)).toEqual({
+		born: expect.any(Number),
 		icon: { path: join(ico, 'public/favicon.ico'), type: 'image/x-icon' },
 		hue: null,
 		tone: null,

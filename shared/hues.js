@@ -116,18 +116,22 @@ export const ink = (hue, saturation, lightness) => {
 // name), the nearest free hue of kitty-bg's wheel (a step up, a step down, two up...), so up to a wheel's worth of
 // projects all read apart and each stays as near its terminal's tint as it can. Worked out over every project there
 // is, at work or not: a project's color is the same whichever are at work, however they came, and wherever it's
-// looked at from. [{ name, hue, branded }] (any order, a name maybe more than once) to Map(name → hue); `slots` how many hues the wheel
-// has, 15 degrees apart by default
+// looked at from. A name on several machines takes one machine's color: a brand's over a folder's, and between those
+// alike, the oldest folder's (`born`, in ms; a paude too old to say counts as newest), so a folder of the same name
+// made somewhere else doesn't take a project's color from it. [{ name, hue, branded, born }] (any order, a name maybe
+// more than once) to Map(name → hue); `slots` how many hues the wheel has, 15 degrees apart by default
 export const huesApart = (named, { slots = HUES } = {}) => {
 	const own = new Map();
 
-	for (const { name, hue: wheel, branded, tone } of named) {
+	for (const { name, hue: wheel, branded, tone, born = Infinity } of named) {
 		const had = own.get(name);
 		// A brand that's a white or a black (`tone`) is that, whatever hue came beside it for a paude older than tones
 		const hue = branded && isTone(tone) ? tone : wheel;
 		const brand = Boolean(branded) && hue !== null && hue !== undefined;
+		const older = hue !== null && hue !== undefined && brand === had?.branded && born < had.born;
 
-		if (!had || had.hue === null || (brand && !had.branded)) own.set(name, { hue: hue ?? null, branded: brand });
+		if (!had || had.hue === null || (brand && !had.branded) || older)
+			own.set(name, { hue: hue ?? null, branded: brand, born });
 	}
 
 	const step = 360 / slots;

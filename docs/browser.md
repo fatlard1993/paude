@@ -45,6 +45,8 @@ A project's color is its brand's where it has one:
 
 The hues and tints are those of kitty-bg, which tints a kitty window by its folder.
 
+A project of the same name on several machines is one color, its oldest folder's (a brand still comes first), so a folder of that name made on another machine later doesn't recolor it. A paude too old to say when its folders were made counts as the newest.
+
 A project is the same color wherever it's named: its group on the home page, its name on each session's card, its crumb at the top of its page and its sessions' pages, the universe's projects list, and its machine and cards aboard. Its icon goes with its name in each of those places.
 
 ## A session's screen
