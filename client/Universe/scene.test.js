@@ -4552,6 +4552,26 @@ test("what's linked to a session is its pod, and to a pod the sessions working i
 	expect(linksOf({}, { cargo, workers })).toEqual([]);
 });
 
+test("what's linked to a session is also the session that started it and those it started, on the same paude", () => {
+	const session = (id, startedFrom, engine = 'here') => ({
+		key: `${engine}/${id}`,
+		id,
+		startedFrom,
+		engine: { key: engine },
+	});
+	const sessions = [session('a'), session('b', 'a'), session('c', 'b'), session('d', 'a', 'there'), session('e')];
+	const workers = new Map(sessions.map(each => [each.key, { session: each }]));
+
+	expect(linksOf({ session: sessions[1] }, { cargo: [], workers })).toEqual([
+		'worker:here/a',
+		'worker:here/c',
+		'engine:here',
+	]);
+	// Another paude's session of the same id is no kin
+	expect(linksOf({ session: sessions[0] }, { cargo: [], workers })).toEqual(['worker:here/b', 'engine:here']);
+	expect(linksOf({ session: sessions[4] }, { cargo: [], workers })).toEqual(['engine:here']);
+});
+
 test("what's linked to a machine is its sessions, its pods and its engines, and to an engine the machines it runs", () => {
 	const workers = new Map([['here/a', {}]]);
 	const cargo = [

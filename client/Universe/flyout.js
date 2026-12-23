@@ -438,13 +438,24 @@ const podLink = (pod, ship, whose = 'Its pod') => ({
 	about: `${whose}: ${launchOf(pod, sessionsIn(pod, ship)).words}`,
 });
 
-const greyLink = session => ({
+const greyLink = (session, how = 'working in it') => ({
 	key: `worker:${session.key}`,
 	portrait: session,
 	light: statusLight(session),
 	label: session.title || session.project || 'A new session',
-	about: `${session.title || 'A session'}, working in it`,
+	about: `${session.title || 'A session'}, ${how}`,
 });
+
+// The sessions aboard that started this one and that it started, on the same paude
+const kinOf = (session, ship) => {
+	const aboard = [...(ship.workers?.values() ?? [])].map(({ session: each }) => each);
+	const engine = session.engine?.key;
+
+	return {
+		parent: session.startedFrom && aboard.find(each => each.engine?.key === engine && each.id === session.startedFrom),
+		children: aboard.filter(each => each.engine?.key === engine && each.startedFrom && each.startedFrom === session.id),
+	};
+};
 
 // A pod's launch lamps as a session working in it shows them
 const podLamps = (pod, ship) => {
@@ -689,6 +700,7 @@ const FLYOUTS = {
 		const { context } = session;
 		const checkout = ship.checkoutOf(session);
 		const pod = ship.podOf?.(session);
+		const { parent, children } = kinOf(session, ship);
 		// Who has its terminal open now, apart from whether it's watched
 		const watchers = [...ship.walkers.values()]
 			.filter(({ person }) => person.sessions.includes(session.key))
@@ -703,6 +715,8 @@ const FLYOUTS = {
 			portrait: session,
 			links: [
 				pod && podLink(pod, ship),
+				parent && greyLink(parent, 'which started it'),
+				...children.map(child => greyLink(child, 'which it started')),
 				machineLink(session.project, ship),
 				engineLink(session.engine?.key, ship),
 			].filter(Boolean),

@@ -32,6 +32,9 @@ export const initSessionStarts = async dataDir => {
 
 export const startedFrom = id => lineage[id] ?? null;
 
+// The session on this paude that started this one; one started from another paude's has none here
+export const startedHereFrom = id => (lineage[id] && !lineage[id].fromServer && lineage[id].from) || undefined;
+
 export const startedBy = id =>
 	Object.entries(lineage)
 		.filter(([, started]) => started.from === id)

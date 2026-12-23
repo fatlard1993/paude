@@ -40,6 +40,7 @@ import {
 	trackedFiles,
 } from './git';
 import { pinnedName } from './names';
+import { startedHereFrom } from './sessionStarts';
 import { reposWithin } from './repos';
 import { brandFields } from './brand';
 import { listProjects, projectOf, projectPath } from './projects';
@@ -739,6 +740,7 @@ const stoppedOf = async (identity, id) => {
 		title: pinnedName(id) || record.title,
 		project,
 		hue: sessionHue(id),
+		startedFrom: startedHereFrom(id),
 		...activitySummary(identity, id, { running: false, project }),
 		tool: null,
 		reply: replyOf(id),
@@ -833,6 +835,7 @@ export const universe = async identity => {
 				title: pinnedName(session.id) || session.title,
 				project,
 				hue: sessionHue(session.id),
+				startedFrom: startedHereFrom(session.id),
 				...activitySummary(identity, session.id, { running: true, busy: session.busy, project }),
 				tool: lastTools.get(session) ?? null,
 				reply: replyOf(session.id),

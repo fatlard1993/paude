@@ -5,7 +5,15 @@ import { join } from 'path';
 import { expect, test } from 'bun:test';
 
 import { initActivity } from './activity';
-import { askToStart, initSessionStarts, pageFromElsewhere, startAsking, withdrawStart } from './sessionStarts';
+import {
+	askToStart,
+	initSessionStarts,
+	pageFromElsewhere,
+	recordStart,
+	startAsking,
+	startedHereFrom,
+	withdrawStart,
+} from './sessionStarts';
 
 test("another paude's page is shown only at an address that leads somewhere from here", () => {
 	expect(pageFromElsewhere('https://40.160.139.189/#/sessions/a')).toBe('https://40.160.139.189/#/sessions/a');
@@ -23,4 +31,14 @@ test('the question to start one says the worktree and what it starts on', async 
 	askToStart('asker', { project: 'app', prompt: 'Review it', worktree: 'review-12', worktreeFrom: '#12' });
 	expect(startAsking('asker').details[0]).toBe('In app, in a new worktree, review-12, on #12:');
 	withdrawStart('asker');
+});
+
+test("a session's parent here is the one that started it on this paude, not one on another", async () => {
+	await initSessionStarts(await mkdtemp(join(tmpdir(), 'paude-lineage-')));
+	await recordStart('child', { from: 'parent', by: 'Alex' });
+	await recordStart('visitor', { from: 'far', by: 'Alex', fromServer: { id: 'x', name: 'there' } });
+
+	expect(startedHereFrom('child')).toBe('parent');
+	expect(startedHereFrom('visitor')).toBeUndefined();
+	expect(startedHereFrom('nobody')).toBeUndefined();
 });

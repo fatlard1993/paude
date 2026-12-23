@@ -877,3 +877,20 @@ test("a session's card shows its pod's launch lamps, so what it has left to ship
 	expect(shipped.instruments.find(part => part?.key === 'its pod')).toBeFalsy();
 	expect(shipped.rows.find(row => row && row[0] === 'changes')).toBeTruthy();
 });
+
+test("a session's card links the session that started it and those it started", () => {
+	const session = (id, startedFrom) => ({ key: `here/${id}`, id, title: id, startedFrom, engine: { key: 'here' } });
+	const [a, b, c] = [session('a'), session('b', 'a'), session('c', 'b')];
+	const ship = {
+		looking: 'all',
+		walkers: new Map(),
+		checkoutOf: () => null,
+		workers: new Map([a, b, c].map(each => [each.key, { session: each }])),
+	};
+	const card = flyoutOf({ kind: 'worker', worker: { session: b } }, ship);
+
+	expect(card.links.filter(({ key }) => key.startsWith('worker:')).map(({ key, about }) => [key, about])).toEqual([
+		['worker:here/a', 'a, which started it'],
+		['worker:here/c', 'c, which it started'],
+	]);
+});

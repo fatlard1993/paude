@@ -56,7 +56,7 @@ Before anyone is asked, the other paude is asked whether it would take it. It's 
 
 The new session is told where it came from every time Claude starts in it.
 
-From either side, `paude lineage` lists the session it was started from and the ones it started, each with its status, transcript and page. That's on this paude or another: asked of that paude when this machine is logged into it, and otherwise shown as it was when it asked.
+From either side, `paude lineage` lists the session it was started from and the ones it started, each with its status, transcript and page. That's on this paude or another: asked of that paude when this machine is logged into it, and otherwise shown as it was when it asked. In the universe, a session's card shows the one that started it and those it started, each drawn and pressed to go to it, and pointing at a session brackets them on the ship; that's within one paude.
 
 ## paude ask
 

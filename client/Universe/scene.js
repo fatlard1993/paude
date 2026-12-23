@@ -722,9 +722,16 @@ export const linksOf = ({ session, checkout, bay, engine }, { cargo, workers, ba
 
 	const around = (project, engine) => [project && `bay:${project}`, engine && `engine:${engine}`].filter(Boolean);
 
+	const kin = each =>
+		each.engine?.key === session.engine?.key &&
+		((each.id === session.startedFrom && each.id) || (each.startedFrom && each.startedFrom === session.id));
+
 	if (session)
 		return [
 			...cargo.filter(({ key }) => key === keyOf(session)).map(({ key }) => `cargo:${key}`),
+			...[...workers.values()]
+				.filter(({ session: each }) => kin(each))
+				.map(({ session: each }) => `worker:${each.key}`),
 			...around(session.project, session.engine?.key),
 		];
 	if (checkout)
