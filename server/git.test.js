@@ -27,6 +27,7 @@ import {
 	parseStack,
 	parseStatus,
 	pathsFromFolder,
+	lastCommitted,
 	lineCounts,
 	repoRoot,
 	splitPatch,
@@ -823,4 +824,16 @@ test("what's changed in the working tree is counted in lines added and removed, 
 	expect(await lineCounts(repo)).toEqual({ files: { 'a.txt': { added: 0, removed: 2 } }, added: 0, removed: 2 });
 	expect(await lineCounts(repo, first)).toEqual({ files: { 'a.txt': { added: 1, removed: 0 } }, added: 1, removed: 0 });
 	expect(await lineCounts(repo, 'nowhere')).toBeNull();
+});
+
+test('when each file was last committed, and nothing for one never committed', async () => {
+	await write('a.txt', 'one\n');
+	git('add', 'a.txt');
+	git('commit', '-qm', 'first', '--date', '2026-12-01T00:00:00Z');
+	await write('b.txt', 'new\n');
+
+	const committed = await lastCommitted(repo, ['a.txt', 'b.txt']);
+
+	expect(committed.get('a.txt')).toBe(Number(git('log', '-1', '--format=%ct', '--', 'a.txt')) * 1000);
+	expect(committed.has('b.txt')).toBe(false);
 });

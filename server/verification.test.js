@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { isTestCommand, sayVerdict, testRunsOf, verdictOf } from './verification';
+import { isTestCommand, sayVerdict, stillTouching, testRunsOf, verdictOf } from './verification';
 
 test('test commands are told from the rest', () => {
 	for (const command of [
@@ -131,4 +131,24 @@ test('a run passes only when it exits clean and its counts show no failures or e
 			[{ name: 'test', command: 'bun test', code: 0, tests: { passed: 3, failed: 0, errors: 1 }, endedAt: 5 }],
 		).map(run => run.ok),
 	).toEqual([false]);
+});
+
+test("a session is still changing a file only while its own edit of it is newer than the file's last commit", () => {
+	const at = iso => Date.parse(iso);
+	const lastEdits = new Map([
+		['a.js', at('2026-12-22T10:00:00Z')],
+		['b.js', at('2026-12-22T10:00:00Z')],
+		['c.js', at('2026-12-22T10:00:00Z')],
+		['d.js', at('2026-12-22T10:00:00Z')],
+	]);
+	const committed = new Map([
+		// Committed since: its edit went in, and whatever's changed there now is someone else's
+		['b.js', at('2026-12-22T11:00:00Z')],
+		// Committed before it edited again
+		['c.js', at('2026-12-22T09:00:00Z')],
+	]);
+	const changed = ['a.js', 'b.js', 'c.js', 'e.js'];
+
+	// a.js never committed, c.js edited after its commit; d.js isn't changed now; e.js it never edited
+	expect(stillTouching({ lastEdits, committed, changed })).toEqual(['a.js', 'c.js']);
 });

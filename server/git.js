@@ -654,6 +654,20 @@ export const explanationsOf = async (root, hash) => {
 		});
 };
 
+// When each of `files` (relative to `cwd`) was last committed, in ms: a Map, with no entry for one never committed
+export const lastCommitted = async (cwd, files) =>
+	new Map(
+		(
+			await Promise.all(
+				files.map(async file => {
+					const out = (await must(['log', '-1', '--format=%ct', 'HEAD', '--', file], cwd).catch(() => '')).trim();
+
+					return out ? [file, Number(out) * 1000] : null;
+				}),
+			)
+		).filter(Boolean),
+	);
+
 // With no turn linked to the commits it made (a session from before paude noted them, or a commit made elsewhere), the
 // commit on this branch a turn's changes went into, by the files they share: the first changing them authored at the
 // turn or after it; failing that, the last before it

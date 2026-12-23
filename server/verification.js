@@ -3,6 +3,7 @@ import { isAbsolute, join } from 'path';
 
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 import { listChanges } from './changes';
+import { lastCommitted } from './git';
 import { runsOf, testCounts } from './tasks';
 import { editedFiles, sessionTurns } from './timeline';
 
@@ -117,25 +118,36 @@ const changedAt = async (cwd, path) => {
 	}
 };
 
+// What a session is still changing: each file it edited (`lastEdits`, its last edit of each in ms) that's `changed`
+// now, and that it edited after the file was last `committed`. A file committed since its edit holds no work of its;
+// whatever has changed there since is another's.
+export const stillTouching = ({ lastEdits, committed, changed }) =>
+	[...lastEdits].filter(([file, at]) => changed.includes(file) && at > (committed.get(file) ?? 0)).map(([file]) => file);
+
 // The session's verdict: { state, run, edited, said, touching }, or null
 export const verification = async (sessionId, cwd) => {
 	const turns = await sessionTurns(sessionId, cwd);
 	const changed = ((await listChanges(cwd)) ?? [])
 		.filter(change => change.status !== 'deleted')
 		.map(change => change.path);
-	const editedHere = turns.flatMap(turn =>
-		turn.steps
-			.filter(step => step.ok !== false || step.files)
-			.flatMap(editedFiles)
-			.filter(file => !isAbsolute(file)),
-	);
+	const editSteps = turns.flatMap(turn => turn.steps.filter(step => step.ok !== false || step.files));
+	const editedHere = editSteps.flatMap(editedFiles).filter(file => !isAbsolute(file));
 	const paths = [...new Set([...changed, ...editedHere])];
 	const edited = (await Promise.all(paths.map(async path => ({ path, at: await changedAt(cwd, path) })))).filter(
 		file => file.at !== null,
 	);
 	const verdict = verdictOf({ runs: testRunsOf(turns, runsOf(sessionId)), edited });
-	// What this session edited that's still changed: where another session editing the same file would collide
-	const touching = [...new Set(editedHere)].filter(path => changed.includes(path));
+	const lastEdits = new Map();
+
+	for (const step of editSteps)
+		for (const file of editedFiles(step).filter(each => !isAbsolute(each)))
+			lastEdits.set(file, Math.max(lastEdits.get(file) ?? 0, Date.parse(step.at) || Infinity));
+	// Where another session editing the same file would collide
+	const touching = stillTouching({
+		lastEdits,
+		changed,
+		committed: await lastCommitted(cwd, [...lastEdits.keys()].filter(file => changed.includes(file))),
+	});
 
 	return verdict && { ...verdict, said: sayVerdict(verdict), touching };
 };
