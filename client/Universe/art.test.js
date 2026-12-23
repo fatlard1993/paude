@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { comms } from './art';
+import { commTip, comms } from './art';
 
 const head = [
 	'...kkkkk...',
@@ -29,4 +29,13 @@ test('a comm unit leaves the face as it was, and is drawn centered where the bar
 	// Its antenna rises over the skull, lit at its tip
 	expect(worn.findIndex(row => row.includes('W'))).toBe(0);
 	expect(worn.length).toBeGreaterThan(head.length);
+});
+
+test("a comm unit's tip, where it lights up, is the middle of the lit row over its skull", () => {
+	const worn = comms(head);
+	const { x, y } = commTip(worn);
+	const row = worn[Math.floor(y)];
+
+	expect(Math.floor(y)).toBe(0);
+	expect(row.slice(Math.floor(x) - 1, Math.floor(x) + 2)).toBe('WWW');
 });

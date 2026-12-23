@@ -1,6 +1,6 @@
 import { facilitiesFor, facilityOf } from '../../shared/facilities';
 import { cksum, hsl, huesApart, ink, sessionHue } from '../../shared/hues';
-import { PALETTE, cheeksOf, drawSprite, spriteSize } from './art';
+import { PALETTE, cheeksOf, commTipOf, drawSprite, spriteSize } from './art';
 import {
 	CELL,
 	FLOOR,
@@ -76,6 +76,7 @@ import {
 	drawJoystick,
 	drawLaptop,
 	drawScreen,
+	drawBeacon,
 	drawSeat,
 	housingOf,
 	drawHall,
@@ -361,6 +362,8 @@ const HEAD_SIZES = ['bursting', 'huge', 'big', 'small'];
 // red glow breathing slowly round it
 const BURSTING = 5;
 const GLOW_RATE = 0.4;
+// How quickly a lit comm unit's and antenna's halos pulse, a second apart
+const LINEAGE_RATE = 1;
 const STEAM_SECONDS = 5 * 60;
 const HOT_SECONDS = 15 * 60;
 // A walk's frames by turns, as suffixes of the standing sprite's name
@@ -727,25 +730,29 @@ export const clashState = ({ toldAt }, sessions, now) => {
 };
 
 // The keys (as a ship's boxesOf takes them) of what's linked to a session or a pod: a session's pod in the hold, a pod's
-// sessions working in its checkout, and for either its project's machine and the engine it's on. `cargo` the hold's
-// pods, `workers` the ship's by session key
+// sessions working in its checkout, and for either its project's machine and the engine it's on. A session's lineage
+// on the same paude is lit rather than bracketed: the comm unit of the one that started it and its own, and the
+// antennas of those it started and its own (`comm:` and `antenna:` by session key), each only while the other end is
+// aboard. `cargo` the hold's pods, `workers` the ship's by session key
 export const linksOf = ({ session, checkout, bay, engine }, { cargo, workers, bays = [] }) => {
 	const keyOf = ({ engine, checkout: root }) => root && `${engine.key}:${root}`;
 
 	const around = (project, engine) => [project && `bay:${project}`, engine && `engine:${engine}`].filter(Boolean);
 
-	const kin = each =>
-		each.engine?.key === session.engine?.key &&
-		((each.id === session.startedFrom && each.id) || (each.startedFrom && each.startedFrom === session.id));
+	if (session) {
+		const near = [...workers.values()]
+			.map(({ session: each }) => each)
+			.filter(each => each.engine?.key === session.engine?.key);
+		const lead = session.startedFrom && near.find(({ id }) => id === session.startedFrom);
+		const led = near.filter(({ startedFrom }) => startedFrom && startedFrom === session.id);
 
-	if (session)
 		return [
 			...cargo.filter(({ key }) => key === keyOf(session)).map(({ key }) => `cargo:${key}`),
-			...[...workers.values()]
-				.filter(({ session: each }) => kin(each))
-				.map(({ session: each }) => `worker:${each.key}`),
+			...(lead ? [`comm:${lead.key}`, `antenna:${session.key}`] : []),
+			...(led.length ? [`comm:${session.key}`, ...led.map(({ key }) => `antenna:${key}`)] : []),
 			...around(session.project, session.engine?.key),
 		];
+	}
 	if (checkout)
 		return [
 			...[...workers.values()]
@@ -2414,6 +2421,17 @@ export default class Ship {
 		return this.workers.has(`${session.engine?.key}/${session.startedFrom}`)
 			? familyColor(session.startedFrom)
 			: PALETTE.m;
+	}
+
+	// A session's comm unit or terminal antenna lit up while its lineage is pointed at or pressed (`kind`, as linksOf
+	// keys it): { hue, beat } in the color of the session the comm is, or the antenna answers to, pulsing; undefined unlit
+	litOf(kind, session) {
+		if (!this.linked?.includes(`${kind}:${session.key}`)) return undefined;
+
+		return {
+			hue: sessionHue(kind === 'comm' ? session.id : session.startedFrom) ?? 200,
+			beat: 0.5 + 0.5 * Math.sin(this.time * LINEAGE_RATE * 2 * Math.PI),
+		};
 	}
 
 	// An engine as engineering shows it: Claude at its reactor, its appliances, and whether it's busy at all
@@ -4868,6 +4886,7 @@ export default class Ship {
 										pending: this.pendingOf(session),
 										frost: cacheCold(session),
 										antenna: this.antennaOf(session),
+										antennaLit: this.litOf('antenna', session),
 									},
 									seat.island?.key,
 								);
@@ -6143,6 +6162,7 @@ export default class Ship {
 							seed: worker.seed,
 							frost: cacheCold(session),
 							antenna: this.antennaOf(session),
+							antennaLit: this.litOf('antenna', session),
 						},
 						homeSeat.island?.key,
 						this.seatRise(worker),
@@ -7131,9 +7151,26 @@ export default class Ship {
 			(pose ? pose.sway + pose.lean.x : 0) +
 			Math.round(stoop * 4) * (worker.seat?.side ?? 1);
 
+		const comm = worn && this.litOf('comm', session);
+
 		drawSprite(ctx, head, at.x + aside, neck, {
-			colors: size === 'bursting' ? { ...colors, r: '#ff4a3a' } : colors,
+			colors: {
+				...colors,
+				...(size === 'bursting' && { r: '#ff4a3a' }),
+				...(comm && { h: hsl(comm.hue, 80, 72) }),
+			},
 		});
+		if (comm) {
+			const { w, h } = spriteSize(head);
+			const tip = commTipOf(head);
+
+			drawBeacon(
+				ctx,
+				{ x: Math.round(at.x + aside - w / 2) + tip.x, y: Math.round(neck - h) + tip.y },
+				comm.hue,
+				comm.beat,
+			);
+		}
 		if (worker.playing && !walking) this.drawPlaying(ctx, worker, at);
 		if (pose?.flush) this.drawFlush(ctx, size, at.x + aside, neck, pose.flush);
 		ctx.globalAlpha = 1;

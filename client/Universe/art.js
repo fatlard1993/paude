@@ -127,6 +127,16 @@ export const comms = rows => {
 	return padded.map(row => row.join(''));
 };
 
+// Where a comm unit's lit tip is in a head sprite wearing one, (x, y) within the sprite at its middle: the topmost row
+// with a 'W', which its eyes are under
+export const commTip = rows => {
+	const y = rows.findIndex(row => row.includes('W'));
+
+	return { x: rows[y].indexOf('W') + 1.5, y: y + 0.5 };
+};
+
+export const commTipOf = name => commTip(SPRITES[name]);
+
 // Its eyes shut: all but the lowest row of each eye go the color of its face, leaving the line of its lids
 const shut = rows => {
 	const lowest = rows.findLastIndex(row => row.includes('e'));

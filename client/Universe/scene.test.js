@@ -4554,24 +4554,39 @@ test("what's linked to a session is its pod, and to a pod the sessions working i
 	expect(linksOf({}, { cargo, workers })).toEqual([]);
 });
 
-test("what's linked to a session is also the session that started it and those it started, on the same paude", () => {
+test("a session's lineage on the same paude is lit, not bracketed: the comm units of who started it and of itself, and the antennas of those it started and of its own", () => {
 	const session = (id, startedFrom, engine = 'here') => ({
 		key: `${engine}/${id}`,
 		id,
 		startedFrom,
 		engine: { key: engine },
 	});
-	const sessions = [session('a'), session('b', 'a'), session('c', 'b'), session('d', 'a', 'there'), session('e')];
+	const sessions = [
+		session('a'),
+		session('b', 'a'),
+		session('c', 'b'),
+		session('d', 'a', 'there'),
+		session('e'),
+		session('f', 'gone'),
+	];
 	const workers = new Map(sessions.map(each => [each.key, { session: each }]));
 
 	expect(linksOf({ session: sessions[1] }, { cargo: [], workers })).toEqual([
-		'worker:here/a',
-		'worker:here/c',
+		'comm:here/a',
+		'antenna:here/b',
+		'comm:here/b',
+		'antenna:here/c',
 		'engine:here',
 	]);
 	// Another paude's session of the same id is no kin
-	expect(linksOf({ session: sessions[0] }, { cargo: [], workers })).toEqual(['worker:here/b', 'engine:here']);
+	expect(linksOf({ session: sessions[0] }, { cargo: [], workers })).toEqual([
+		'comm:here/a',
+		'antenna:here/b',
+		'engine:here',
+	]);
 	expect(linksOf({ session: sessions[4] }, { cargo: [], workers })).toEqual(['engine:here']);
+	// Its lead not aboard: its antenna's lamp is dark, and stays so
+	expect(linksOf({ session: sessions[5] }, { cargo: [], workers })).toEqual(['engine:here']);
 });
 
 test("what's linked to a machine is its pods and its engines, not every grey at its terminals, and to an engine the machines it runs", () => {
