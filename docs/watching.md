@@ -307,7 +307,7 @@ Work that needs code it hands on by proposing it with:
 - `paude ask`: the fix, with what it found, to the session on the branch
 - `paude start --worktree ... --from <pull request>`: a new session in a worktree on the pull request, for a fix no session works on
 
-As from any session, paude asks you in the watch's session before anything is sent or started, so your yes or no there is the decision. The session waits on you meanwhile, holding what paude has for it until you answer.
+As from any session, paude asks you in the watch's session before anything is started, or sent to a session the watch didn't start, so your yes or no there is the decision. The session waits on you meanwhile, holding what paude has for it until you answer.
 
 Only sessions and projects on this machine's paude are known to it.
 
@@ -337,8 +337,9 @@ The **Reviews** watch reads the open pull requests waiting on your review: those
 It works as the pull request watch does: the same reads every five minutes, the same [limits on its session](#what-it-isnt-allowed-to-do), and what's already waiting listed once in its opening brief.
 
 - A review newly asked of you is typed into its session, with the project here that is its repository. Claude says what it is, how big, and where to look first, and may propose a session in a worktree on it (`paude start --worktree ... --from <pull request>`), which paude asks you about first.
-- One you reviewed comes back when its author pushes: Claude reads what you asked for and what changed since, and says what's settled and what isn't. One you approved doesn't come back unless GitHub dismisses the approval, nor does a draft. A rebase counts as a push, and Claude says when that's all it was.
-- New commits on one that waits are said by paude in the session's chat.
+- One you reviewed comes back when its author pushes: Claude reads what you asked for and what changed since, and says what's settled and what isn't. Each push after your review is told, not only the first. One you approved doesn't come back unless GitHub dismisses the approval, nor does a draft. A rebase counts as a push, and Claude says when that's all it was.
+- When a session here is on the pull request's branch, as one the watch started to review it is, the watch passes both kinds on to that session, which has the review's conversation. To a session the watch started, that goes at once, waking it if it's stopped; to any other, paude asks you first.
+- New commits on one that waits for a first review are said by paude in the session's chat.
 
 ## Watches of your own
 

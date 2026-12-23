@@ -191,6 +191,7 @@ test('a review and a push, or a push and a new request, between two reads is sti
 
 	expect(kinds(asked, back)).toEqual(['returned']);
 	expect(kinds(back, again)).toEqual(['returned']);
+	expect(kinds(back, await readAsked([], [node({ ...reviewedAt('aaa'), headRefOid: 'ccc' })]))).toEqual(['returned']);
 	expect(kinds(back, askedAgain)).toEqual(['requested']);
 });
 

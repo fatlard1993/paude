@@ -55,6 +55,8 @@ export const ownerWords = (change, owners) => {
 	const found = owners?.[change.key];
 
 	if (!found) return null;
+	if (change.role === 'asked' && found.sessions.length)
+		return `  its review is in ${found.sessions.slice(0, 2).map(sessionWords).join('; and ')}: pass this on there`;
 	if (change.role === 'asked')
 		return found.projects.length
 			? `  its repository here: project ${found.projects.join(', ')}`
@@ -100,7 +102,7 @@ const rulesOf = ({ reads, typed, looks, handOn }) =>
 		'For each, look into it and say what you found, briefly:',
 		...looks,
 		"Read only. Never merge, push, comment, review, approve, re-run, close or edit anything on GitHub, and change no file in any checkout: propose it and wait for the person. This session's permissions refuse those, and nobody answers a permission prompt here. When nothing needs saying, say nothing more than a line.",
-		`${handOn} paude asks the person in this session before anything is sent or started, and their answer is the decision, so run it in the background (it waits for them) and say in your reply what you proposed. Only one waits at a time: if paude says one is already waiting, name the others in your reply instead.`,
+		`${handOn} paude asks the person in this session before anything is started, or sent to a session you didn't start, and their answer is the decision, so run it in the background (it waits for them) and say in your reply what you proposed. Only one waits at a time: if paude says one is already waiting, name the others in your reply instead.`,
 	].join('\n\n');
 
 const KINDS = {
@@ -130,11 +132,12 @@ const KINDS = {
 		typed:
 			'a review newly asked of the person, or one they reviewed that its author has pushed to since, asked again or not. New commits on one that waits are said in the chat',
 		looks: [
-			'- A review asked of the person: read what it changes (`gh pr view <url>`, `gh pr diff <url> --name-only`) and say in a few lines what it is, how big, and where to look first.',
-			"- One pushed to since the person's review: read what their review asked (`gh pr view <url> --comments`, and the review comments through `gh api`), what the author answered, and what changed between the two commits paude names (`gh api repos/<owner>/<repo>/compare/<reviewed>...<head>`), and say which points are settled, which aren't, and what else changed. Say so when it was only rebased.",
+			'- One whose review is in a session already, as paude says under it: pass it on to that session with `paude ask`, rather than looking into it here, and say in a line that you did.',
+			'- A review asked of the person that no session has: read what it changes (`gh pr view <url>`, `gh pr diff <url> --name-only`) and say in a few lines what it is, how big, and where to look first.',
+			"- One pushed to since the person's review that no session has: read what their review asked (`gh pr view <url> --comments`, and the review comments through `gh api`), what the author answered, and what changed between the two commits paude names (`gh api repos/<owner>/<repo>/compare/<reviewed>...<head>`), and say which points are settled, which aren't, and what else changed. Say so when it was only rebased.",
 		],
 		handOn:
-			'The review itself goes elsewhere, and paude says under each which project is its repository. Propose it by doing it: `paude start --project <project> --worktree <short-name> --from <pull request link> -- "<what to review, and where to look first>"` starts a session in a new worktree on the pull request.',
+			'The review itself goes elsewhere, and paude says under each where: the session that has its review, or the project that is its repository. To that session, send what changed: `paude ask <session-id> -- "<what the author did (asked again, or pushed, with the two commits), and to read what the review asked, what the author answered and what changed between them, and say what is settled and what is not, posting nothing until the person says>"`. When you started that session it goes at once, with no yes needed: send it without proposing it first. When two are named, send it to the one you started (`paude lineage`), else the first. With no session, propose one by doing it: `paude start --project <project> --worktree <short-name> --from <pull request link> -- "<what to review, and where to look first>"` starts a session in a new worktree on the pull request.',
 	},
 };
 

@@ -181,15 +181,14 @@ export const compare = (before, after) => {
 		if (item.role === 'asked') {
 			const prior = earlier?.role === 'asked' ? earlier : null;
 
-			// Reviewed since the last read, or asked for again: a new turn of the person's, whatever was said of the last
-			if (!prior || prior.reviewed !== item.reviewed)
-				return [
-					item.reviewed === undefined
-						? { ...about(item), kind: 'requested', author: item.author }
-						: { ...about(item), kind: 'returned', author: item.author, reviewed: item.reviewed, head: item.head },
-				];
+			const sameTurn = prior && prior.reviewed === item.reviewed;
 
-			return prior.head === item.head ? [] : [{ ...about(item), kind: 'pushed', author: item.author }];
+			if (sameTurn && prior.head === item.head) return [];
+			// Each push to one already reviewed: the first may be a rebase, and the fixes come after it
+			if (item.reviewed !== undefined)
+				return [{ ...about(item), kind: 'returned', author: item.author, reviewed: item.reviewed, head: item.head }];
+
+			return [{ ...about(item), kind: sameTurn ? 'pushed' : 'requested', author: item.author }];
 		}
 
 		return mineChanges(earlier?.role === 'mine' ? earlier : UNSEEN, item).map(change => ({ ...about(item), ...change }));

@@ -225,13 +225,20 @@ test('under each change, where work on it would go: the session on its branch, e
 		'  no session works on its branch lock, and no project here is its repository',
 	);
 	expect(ownerWords({ ...change, role: 'asked', kind: 'requested' }, owners([]))).toBe('  its repository here: project app');
+	expect(
+		ownerWords(
+			{ ...change, role: 'asked', kind: 'returned' },
+			owners([{ id: 's2', title: 'Review locks', project: 'app', worktree: 'review-1', live: false }]),
+		),
+	).toBe('  its review is in session s2 "Review locks" in app, worktree review-1 (stopped): pass this on there');
 	expect(ownerWords(change, {})).toBeNull();
 });
 
 test('the rules hand work on through paude, which asks the person first', () => {
 	expect(WATCH_RULES).toContain('paude ask <session-id>');
 	expect(WATCH_RULES).toContain('--from <pull request link>');
-	expect(WATCH_RULES).toContain('paude asks the person in this session before anything is sent or started');
+	expect(WATCH_RULES).toContain("paude asks the person in this session before anything is started, or sent to a session you didn't start");
+	expect(reviewWatch.setup.systemPrompt).toContain('pass it on to that session with `paude ask`');
 });
 
 test("a session that won't start again is replaced, and what was left behind and why is said", async () => {
