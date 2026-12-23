@@ -1,6 +1,16 @@
 import { expect, test } from 'bun:test';
 
-import { FLEET_GAP, cardBeside, fleetBox, placeShips, panelLeft, tipBeside } from './shown';
+import {
+	FLEET_GAP,
+	TIP_REST_MS,
+	TIP_SWITCH_MS,
+	cardBeside,
+	fleetBox,
+	placeShips,
+	panelLeft,
+	tipBeside,
+	tipDelay,
+} from './shown';
 
 test('the view takes in every ship shown: the stretch of the stage they cover together, and none for one alone', () => {
 	const aboard = { extent: { left: -300, right: 320, top: -150, height: 300 }, at: { x: 0, y: 0 } };
@@ -95,4 +105,13 @@ test('a hover card stands below and right of the pointer, and crosses to its oth
 		left: 16,
 		top: 114,
 	});
+});
+
+test("a card opens once the pointer rests on what it's for, sooner when one's already open, and closes at once over nothing", () => {
+	expect(tipDelay({ key: 'worker:a', shown: null })).toBe(TIP_REST_MS);
+	expect(tipDelay({ key: 'worker:b', shown: 'worker:a' })).toBe(TIP_SWITCH_MS);
+	expect(TIP_SWITCH_MS).toBeLessThan(TIP_REST_MS);
+	// Still on the one open: it follows the pointer
+	expect(tipDelay({ key: 'worker:a', shown: 'worker:a' })).toBe(0);
+	expect(tipDelay({ key: null, shown: 'worker:a' })).toBeNull();
 });

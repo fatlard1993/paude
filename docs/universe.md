@@ -44,7 +44,7 @@ Each desk carries its session's own signals:
 
 Papers pile up on it too.
 
-Pointing at a grey gives a glance at its session. The glance shows the grey's portrait, drawn as it stands, its skull as full as its context, with a light for what it's doing: pulsing at work, blinking when it needs you, red when a usage limit holds it, and dark once stopped. Under that are its gauges:
+Pointing at a grey gives a glance at its session. A glance opens once the pointer rests on what it's for, a little under half a second, and sooner while one is already open, so passing over things on the way somewhere opens nothing. The glance shows the grey's portrait, drawn as it stands, its skull as full as its context, with a light for what it's doing: pulsing at work, blinking when it needs you, red when a usage limit holds it, and dark once stopped. Under that are its gauges:
 
 - **context**, lit for what is left as the fuel and cache gauges are, with a mark where a quarter is left and the skull swells. It's measured against the window Claude Code holds the session to, which can be less than its model's whole window (Claude Code keeps each model's cap in its `.claude.json`)
 - **cache**, which drains on its own as the cache's time runs out

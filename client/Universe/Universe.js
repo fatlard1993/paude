@@ -40,7 +40,7 @@ import { recall, remember } from '../storage';
 import { ink, isHue } from '../../shared/hues';
 import { openSessionOn } from '../openSession';
 import { startSessionIn } from '../PromptHome';
-import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf, tipBeside } from './shown';
+import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf, tipBeside, tipDelay } from './shown';
 import olderPaude from './olderPaude';
 import { checkoutDock, checkoutPlace } from './checkoutDock';
 import { dockCard } from './dock';
@@ -925,7 +925,8 @@ export default class Universe extends View {
 				return;
 			}
 			if (!press) {
-				if (event.pointerType === 'mouse') this.showTip(this.hitAt(point.x, point.y), point);
+				// A move a script dispatches (untrusted) passes over nothing on its way: its card opens where it lands
+				if (event.pointerType === 'mouse') this.hover(this.hitAt(point.x, point.y), point, { rest: event.isTrusted });
 
 				return;
 			}
@@ -1037,8 +1038,25 @@ export default class Universe extends View {
 		});
 	}
 
-	showTip(target, { x, y } = {}) {
-		this.pointedAt = target?.over ? null : target;
+	// What the mouse is over: the pointer says at once whether it can be pressed; its card opens once it rests there
+	hover(target, point, { rest = true } = {}) {
+		const key = target && this.tipKeyOf(target);
+		const delay = tipDelay({ key, shown: this.tipShown });
+
+		clearTimeout(this.tipTimer);
+		this.pointing(target);
+		if (delay === null) return this.showTip(null);
+		if (!delay || !rest) return this.showTip(target, point);
+
+		this.tipTimer = setTimeout(() => this.showTip(target, point), delay);
+	}
+
+	// Which card `target` shows, to tell the pointer moving onto another thing from it moving over the same one
+	tipKeyOf(target) {
+		return `${target.over ?? ''}|${target.kind}|${flyoutOf(target, this.ships.get(target.over) ?? this.aboard).title}`;
+	}
+
+	pointing(target) {
 		this.canvas.classList.toggle(
 			'pointing',
 			[
@@ -1063,6 +1081,13 @@ export default class Universe extends View {
 				...Object.keys(ROOMS),
 			].includes(target?.kind),
 		);
+	}
+
+	showTip(target, { x, y } = {}) {
+		clearTimeout(this.tipTimer);
+		this.pointedAt = target?.over ? null : target;
+		this.tipShown = target ? this.tipKeyOf(target) : null;
+		this.pointing(target);
 		if (!target) {
 			this.tip.style.display = 'none';
 
