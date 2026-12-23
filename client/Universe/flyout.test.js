@@ -773,3 +773,33 @@ test('a pod no session works in can be handed to a new one: to review and push i
 	expect(revert.danger).toBe(true);
 	expect(revert.prompt).toContain('wait for my yes');
 });
+
+test("a session's card shows its pod's launch lamps, so what it has left to ship is read from either", () => {
+	const session = {
+		key: 'here/a',
+		status: 'working',
+		project: 'p',
+		checkout: '/w/p',
+		engine: { key: 'here', name: 'here' },
+	};
+	const pod = { key: 'here:/w/p', project: 'p', root: '/w/p', changed: 2, unpushed: 0, trunk: true };
+	const ship = {
+		checkoutOf: () => pod,
+		podOf: () => pod,
+		walkers: new Map(),
+		projectHues: new Map(),
+		workers: new Map([[session.key, { session }]]),
+	};
+	const card = flyoutOf({ kind: 'worker', worker: { session } }, ship);
+	const lamps = card.instruments.find(part => part?.key === 'its pod');
+
+	expect(lamps.steps.map(({ label }) => label)).toEqual(['commit', 'test', 'push']);
+	expect(lamps.words).toBe('3 steps to go: commit 2 files');
+	// Said once: by the lamps, not again in a row of changes
+	expect(card.rows.find(row => row && row[0] === 'changes')).toBeFalsy();
+	// Nothing waiting to ship: no pod, no lamps
+	const shipped = flyoutOf({ kind: 'worker', worker: { session } }, { ...ship, podOf: () => undefined });
+
+	expect(shipped.instruments.find(part => part?.key === 'its pod')).toBeFalsy();
+	expect(shipped.rows.find(row => row && row[0] === 'changes')).toBeTruthy();
+});

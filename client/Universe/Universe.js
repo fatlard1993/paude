@@ -82,7 +82,17 @@ import { airlockCard } from './airlockCard';
 import { paintedParts, plate, readings } from './cardParts';
 import { logCard, promptCard, replyCard } from './replyCard';
 import { arrivalOf } from './sidePanel';
-import Ship, { BEAM_SECONDS, BRIDGE, LOUNGE, ZOOMS, remoteOfBay, sessionKey, triage, GROUP_SEPARATOR } from './scene';
+import Ship, {
+	BEAM_SECONDS,
+	BRIDGE,
+	LOUNGE,
+	ZOOMS,
+	remoteOfBay,
+	sessionKey,
+	triage,
+	GROUP_SEPARATOR,
+	linksOf,
+} from './scene';
 import { DRAWER_BESIDE, DRAWER_OPENS, FOCUS_WIDTH, Stage } from './universeStyle';
 
 // Panels framed as void-driller frames them, corners cut by augmented-ui
@@ -801,6 +811,7 @@ export default class Universe extends View {
 				ship.step(Math.min(LONGEST_FRAME_S, (now - last) / 1000), this.calm.matches);
 			this.openFleet();
 			this.slideShips(Math.min(LONGEST_FRAME_S, (now - last) / 1000));
+			this.aboard.linked = this.linkedNow();
 			this.aboard.draw(ctx, ratio);
 			// The other ships shown, over the same space, seen from where they stand beside this one
 			for (const { ship, at } of this.shipsShown()) {
@@ -1027,6 +1038,7 @@ export default class Universe extends View {
 	}
 
 	showTip(target, { x, y } = {}) {
+		this.pointedAt = target?.over ? null : target;
 		this.canvas.classList.toggle(
 			'pointing',
 			[
@@ -1328,6 +1340,20 @@ export default class Universe extends View {
 		if (!same) this.paintFocus();
 	}
 
+	// What's linked to what's pointed at and what's selected aboard: a session's pod, a pod's sessions, bracketed so the
+	// one is found from the other
+	linkedNow() {
+		const about = thing =>
+			(thing?.worker && { session: thing.worker.session }) || (thing?.checkout && { checkout: thing.checkout }) || {};
+		const pointed = linksOf(about(this.pointedAt), this.aboard);
+		const selected = linksOf(
+			about(this.selected?.cargo ? { checkout: this.selected.cargo } : this.selected),
+			this.aboard,
+		);
+
+		return [...new Set([...pointed, ...selected])];
+	}
+
 	// Several sessions picked together, for doing the same to all: `worker` added, or taken away when already picked; down
 	// to one, that one selected alone
 	pickAlso(worker) {
@@ -1448,6 +1474,7 @@ export default class Universe extends View {
 			// Another paude's session's panels are relayed through this one, its side shell among them
 			...panels.filter(({ group }) => group === 'talk'),
 			...panels.filter(({ group }) => group === 'work'),
+			...this.podCommand(session),
 			{
 				label: session.watching ? 'Stop watching' : 'Watch',
 				hotkey: 'w',
@@ -1462,6 +1489,27 @@ export default class Universe extends View {
 				? []
 				: [{ label: 'Delete', hotkey: 'x', group: 'ship', danger: true, run: () => this.remove(worker) }]),
 		];
+	}
+
+	// A session's pod in the hold, its launch control a press away from the session's card
+	podCommand(session) {
+		const pod = this.aboard.podOf(session);
+
+		return pod
+			? [
+					{
+						label: 'Its pod',
+						hotkey: 'q',
+						group: 'work',
+						about: 'Its work not yet shipped, in the hold: its launch control',
+						run: () => {
+							this.select({ cargo: pod });
+							this.focusBesideDock = true;
+							this.paintFocus();
+						},
+					},
+				]
+			: [];
 	}
 
 	// How long it lasts, picked from a menu by the pressed button, or by the panel when its key was pressed: running, it

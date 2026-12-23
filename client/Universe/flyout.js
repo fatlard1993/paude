@@ -413,6 +413,13 @@ const sessionsIn = (checkout, ship) =>
 		.map(({ session }) => session)
 		.filter(session => session.checkout && `${session.engine.key}:${session.checkout}` === checkout.key);
 
+// A pod's launch lamps as a session working in it shows them
+const podLamps = (pod, ship) => {
+	const { steps, words, tone } = launchOf(pod, sessionsIn(pod, ship));
+
+	return { key: 'its pod', steps, words, tone };
+};
+
 // What's between a pod and its launch, as lamps in order: its loose files committed, its tests run and passing, its
 // commits pushed, and off the trunk its pull request open and its checks passing. Each step 'done', 'todo', 'fail',
 // 'now' (under way) or 'wait' (not yet: an earlier step comes first); `words` the next thing to do, `next` its step's
@@ -648,6 +655,7 @@ const FLYOUTS = {
 		const { session } = target.worker;
 		const { context } = session;
 		const checkout = ship.checkoutOf(session);
+		const pod = ship.podOf?.(session);
 		// Who has its terminal open now, apart from whether it's watched
 		const watchers = [...ship.walkers.values()]
 			.filter(({ person }) => person.sessions.includes(session.key))
@@ -665,6 +673,7 @@ const FLYOUTS = {
 				session.status !== 'stopped' && context && cacheGauge(target.worker, ship),
 				session.status !== 'stopped' && warmthGauge(target.worker, ship),
 				session.todos?.length && todoPips(session.todos),
+				pod && podLamps(pod, ship),
 			],
 			// What a glance from the pointer shows: what it's doing, what's in its way, and what it's left
 			glance: ['doing', 'usage limit', 'failed', ...Object.values(CLASH_ROWS), 'changes'],
@@ -683,7 +692,7 @@ const FLYOUTS = {
 				session.age && ['aboard for', lasted(session.age)],
 				checkout && ['branch', whereWorking(checkout)],
 				session.clashes?.length && clashRow(session, ship),
-				checkout && ['changes', cargoWords(checkout)],
+				checkout && !pod && ['changes', cargoWords(checkout)],
 				session.assets && ['artifacts', `${session.assets} made`],
 				watchers.length && ['watched by', watchers.join(', ')],
 				session.watching === false && ['watch', 'off: it leaves the ship when it stops'],

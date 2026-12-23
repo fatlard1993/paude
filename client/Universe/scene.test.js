@@ -5,6 +5,7 @@ import Ship, {
 	addMinutes,
 	CLASH_STUCK_MS,
 	clashPairs,
+	linksOf,
 	clashState,
 	failingFor,
 	smokeOf,
@@ -4528,4 +4529,19 @@ test('what fails its tests smokes, thicker the longer the longest of them has fa
 	expect(smokeOf(30 * MINUTE).puffs).toBeGreaterThan(smokeOf(5 * MINUTE).puffs);
 	expect(smokeOf(59 * MINUTE).fire).toBe(false);
 	expect(smokeOf(60 * MINUTE).fire).toBe(true);
+});
+
+test("what's linked to a session is its pod, and to a pod the sessions working in it", () => {
+	const session = (id, checkout) => ({ key: `here/${id}`, checkout, engine: { key: 'here' } });
+	const a = { session: session('a', '/w/p') };
+	const b = { session: session('b', '/w/p') };
+	const c = { session: session('c', '/w/q') };
+	const workers = new Map([a, b, c].map(worker => [worker.session.key, worker]));
+	const cargo = [{ key: 'here:/w/p' }];
+
+	expect(linksOf({ session: a.session }, { cargo, workers })).toEqual(['cargo:here:/w/p']);
+	// Nothing waiting to ship: no pod to point to
+	expect(linksOf({ session: c.session }, { cargo, workers })).toEqual([]);
+	expect(linksOf({ checkout: cargo[0] }, { cargo, workers })).toEqual(['worker:here/a', 'worker:here/b']);
+	expect(linksOf({}, { cargo, workers })).toEqual([]);
 });

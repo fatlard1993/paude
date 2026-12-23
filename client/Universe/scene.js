@@ -714,6 +714,20 @@ export const clashState = ({ toldAt }, sessions, now) => {
 	return now - toldAt < CLASH_COLLIDE_MS ? 'glaring' : 'talking';
 };
 
+// The keys (as a ship's boxesOf takes them) of what's linked to a session or a pod: a session's pod in the hold, a pod's
+// sessions working in its checkout. `cargo` the hold's pods, `workers` the ship's by session key
+export const linksOf = ({ session, checkout }, { cargo, workers }) => {
+	const keyOf = ({ engine, checkout: root }) => root && `${engine.key}:${root}`;
+
+	if (session) return cargo.filter(({ key }) => key === keyOf(session)).map(({ key }) => `cargo:${key}`);
+	if (checkout)
+		return [...workers.values()]
+			.filter(({ session: each }) => keyOf(each) === checkout.key)
+			.map(({ session: each }) => `worker:${each.key}`);
+
+	return [];
+};
+
 // Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, clash], the
 // clash as the first of them has it
 export const clashPairs = workers => {
@@ -1280,6 +1294,11 @@ export default class Ship {
 	systems = new Map();
 	engineSystems = new Map();
 	cargo = [];
+	// Where each pod was last drawn, by its checkout's key, in art pixels, for brackets round it
+	podBoxes = new Map();
+	// The keys of what's linked to what's pointed at or selected, as boxesOf takes them (`worker:<session>`,
+	// `cargo:<checkout>`)
+	linked = [];
 	repos = [];
 	tanks = [];
 	// Each checkout's commits not pushed, as last seen: fewer now means a push went; and its files changed, more meaning
@@ -2340,6 +2359,13 @@ export default class Ship {
 
 	checkoutOf(session) {
 		return session.checkout ? this.checkouts?.get(`${session.engine.key}:${session.checkout}`) : undefined;
+	}
+
+	// The pod in the hold holding a session's work not yet shipped, if any
+	podOf(session) {
+		const [key] = linksOf({ session }, this);
+
+		return key && this.cargo.find(pod => `cargo:${pod.key}` === key);
 	}
 
 	// An engine as engineering shows it: Claude at its reactor, its appliances, and whether it's busy at all
@@ -3885,13 +3911,18 @@ export default class Ship {
 
 	// Corner brackets round what's selected (a worker at its seat, a deck, engineering for an engine, the bridge or the
 	// materializer), pulsing a little; one resting on a couch both there and at the terminal it left
+	// What's linked to what's pointed at or selected (a session's pod, a pod's sessions) gets brackets of its own, still and
+	// amber, so the one is found from the other
 	drawSelection(ctx) {
 		for (const box of this.selectionBoxes()) this.drawBrackets(ctx, box);
+		for (const key of this.linked) for (const box of this.boxesOf(key)) this.drawBrackets(ctx, box, { linked: true });
 	}
 
 	selectionBoxes() {
-		const { selected } = this;
+		return this.boxesOf(this.selected);
+	}
 
+	boxesOf(selected) {
 		if (!selected) return [];
 
 		const [kind, ...rest] = selected.split(':');
@@ -3906,6 +3937,7 @@ export default class Ship {
 		const boxes = [];
 
 		if (kind === 'bay') boxes.push(around(this.bays.find(bay => bay.name === name)));
+		else if (kind === 'cargo') boxes.push(this.podBoxes.get(name));
 		else if (kind === 'engine') boxes.push(around(this.layout.engineering));
 		else if (kind === 'room')
 			boxes.push(
@@ -3931,11 +3963,12 @@ export default class Ship {
 		return boxes.filter(Boolean);
 	}
 
-	drawBrackets(ctx, box) {
-		const grow = Math.floor(this.time * 3) % 2;
+	drawBrackets(ctx, box, { linked = false } = {}) {
+		const grow = linked ? 1 : Math.floor(this.time * 3) % 2;
+		const color = linked ? PALETTE.y : PALETTE.t;
+		const arm = linked ? 3 : 5;
 		const [left, top] = [box.from.x + box.inset - grow, box.from.y + box.inset - grow];
 		const [right, bottom] = [box.to.x - box.inset + grow, box.to.y - box.inset + grow];
-		const arm = 5;
 
 		for (const [x, y, across, down] of [
 			[left, top, 1, 1],
@@ -3943,8 +3976,8 @@ export default class Ship {
 			[left, bottom, 1, -1],
 			[right, bottom, -1, -1],
 		]) {
-			rect(ctx, across > 0 ? x : x - arm + 1, y, arm, 1, PALETTE.t);
-			rect(ctx, x, down > 0 ? y : y - arm + 1, 1, arm, PALETTE.t);
+			rect(ctx, across > 0 ? x : x - arm + 1, y, arm, 1, color);
+			rect(ctx, x, down > 0 ? y : y - arm + 1, 1, arm, color);
 		}
 	}
 
@@ -8078,6 +8111,11 @@ export default class Ship {
 									width: 2.4 * UNIT.x,
 								});
 						}
+						this.podBoxes.set(checkout.key, {
+							from: { x: at.x - 13, y: at.y - 25 },
+							to: { x: at.x + 20, y: at.y + 1 },
+							inset: 0,
+						});
 						// The whole pod, lamp to cradle, so no gap inside it falls through to the hold
 						const [corner, across] = [
 							this.toScreen({ x: at.x - 12, y: at.y - 24 }),
