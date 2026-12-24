@@ -169,7 +169,7 @@ A server can name itself too: `paude name vps` on the server puts the name in it
 
 A session nobody is attached to exits after an hour (later if Claude is still working). Opening it again resumes it.
 
-With [dtach](https://github.com/crigler/dtach) installed (`paude doctor` checks), sessions keep running through a server restart or update, and the new server takes them back.
+With [dtach](https://github.com/crigler/dtach) installed (`paude doctor` checks), sessions keep running through a server restart or update, and the new server takes them back, even one whose folder has since been deleted. One it can't take back is named in the server's log, and the rest carry on.
 
 ## Trusting a local certificate authority on another machine
 

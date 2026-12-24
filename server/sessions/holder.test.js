@@ -1,12 +1,14 @@
 import { existsSync } from 'fs';
-import { mkdtemp } from 'fs/promises';
+import { mkdir, mkdtemp, rm } from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 
 import { initActivity } from '../activity';
-import { heldSessions, isHeld, setHolderFolder } from './holder';
+import { setProjectsRoot } from '../projects';
+import { endHeld, heldSessions, isHeld, setHolderFolder } from './holder';
 import PtySession from './PtySession';
+import { adoptHeldSessions, runningSession, startFailureOf, stopSession } from './running';
 
 const FAKE_CLAUDE = path.join(import.meta.dir, 'fixtures', 'fake-claude.js');
 const until = async (check, ms = 5000) => {
@@ -21,6 +23,7 @@ beforeAll(async () => {
 	cwd = await mkdtemp(path.join(os.tmpdir(), 'paude-held-'));
 	await initActivity(cwd);
 	setHolderFolder(path.join(cwd, 'held'));
+	setProjectsRoot(path.join(cwd, 'projects'));
 });
 
 afterAll(() => setHolderFolder(null));
@@ -78,3 +81,59 @@ test.skipIf(!Bun.which('dtach'))(
 		expect(await until(() => !existsSync(path.join(cwd, 'held', `${id}.json`)))).toBe(true);
 	},
 );
+
+const leftHeld = async project => {
+	const id = crypto.randomUUID();
+	const folder = path.join(cwd, 'projects', project);
+
+	await mkdir(folder, { recursive: true });
+
+	const session = new PtySession({ id, cwd: folder, claudePath: FAKE_CLAUDE });
+
+	expect(await until(() => session.title === 'Fake session')).toBe(true);
+	session.process.kill();
+	await session.process.exited;
+
+	return { id, folder };
+};
+
+test.skipIf(!Bun.which('dtach'))('a held session is taken back though its project folder was deleted', async () => {
+	const { id, folder } = await leftHeld('deleted');
+
+	try {
+		await rm(folder, { recursive: true });
+		await adoptHeldSessions();
+		expect(runningSession(id)?.cwd).toBe(folder);
+		expect(await until(() => runningSession(id)?.title === 'Fake session')).toBe(true);
+	} finally {
+		await stopSession(id);
+		endHeld(id);
+	}
+});
+
+test.skipIf(!Bun.which('dtach'))("a held session that can't be taken back says why and stops no other", async () => {
+	const unreadable = await leftHeld('unreadable');
+	const refused = await leftHeld('refused');
+	const taken = await leftHeld('taken');
+	const errors = spyOn(console, 'error').mockImplementation(() => {});
+	const spawn = Bun.spawn;
+	const spawning = spyOn(Bun, 'spawn').mockImplementation((command, options) => {
+		if (command.some(part => part.includes(refused.id))) throw new Error('spawn refused');
+
+		return spawn(command, options);
+	});
+
+	try {
+		await Bun.write(path.join(cwd, 'held', `${unreadable.id}.json`), '{"cwd":');
+		await adoptHeldSessions();
+		expect(runningSession(taken.id)).toBeDefined();
+		expect(runningSession(refused.id)).toBeUndefined();
+		expect(startFailureOf(refused.id)).toContain('spawn refused');
+		expect(errors.mock.calls.flat().join('\n')).toContain(unreadable.id);
+	} finally {
+		spawning.mockRestore();
+		errors.mockRestore();
+		await stopSession(taken.id);
+		for (const { id } of [unreadable, refused, taken]) endHeld(id);
+	}
+});

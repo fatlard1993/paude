@@ -134,7 +134,10 @@ export const heldSessions = async () => {
 			continue;
 		}
 
-		held.push({ id, ...(await Bun.file(files(id).meta).json()) });
+		const meta = readMeta(id);
+
+		if (meta) held.push({ id, ...meta });
+		else console.error(`Session ${id} is still running but can't be taken back: ${files(id).meta} is unreadable`);
 	}
 
 	return held;

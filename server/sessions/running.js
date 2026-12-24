@@ -63,6 +63,18 @@ const launch = options => {
 export const startSession = (cwd, prompt, model, { id = crypto.randomUUID(), setup = null } = {}) =>
 	launch({ id, cwd, resume: false, prompt, model, setup });
 
+// Why each session that wouldn't start didn't, for whoever tried to open it; cleared once one does
+const startFailures = new Map();
+
+export const startFailureOf = id => startFailures.get(id);
+
+const failedToStart = (id, why) => {
+	startFailures.set(id, why);
+	console.error(`Session ${id} would not start: ${why}`);
+
+	return null;
+};
+
 // Sessions a previous server left running under dtach, taken back so they show as live and report their status
 const savedTitle = info => info?.customTitle ?? info?.summary ?? '';
 
@@ -72,7 +84,13 @@ export const adoptHeldSessions = async () => {
 
 		const info = await getSessionInfo(id).catch(() => null);
 
-		if (!running.has(id)) launch({ id, cwd, adopt: true, title: savedTitle(info) });
+		if (running.has(id)) continue;
+
+		try {
+			launch({ id, cwd, adopt: true, title: savedTitle(info) });
+		} catch (error) {
+			failedToStart(id, `it's still running but couldn't be taken back: ${error.message}`);
+		}
 	}
 };
 
@@ -96,18 +114,6 @@ export const resumeFolder = async (id, reported) => {
 			folder = path.dirname(folder)
 		)
 			if (isFolder(folder)) return folder;
-
-	return null;
-};
-
-// Why each session that wouldn't start didn't, for whoever tried to open it; cleared once one does
-const startFailures = new Map();
-
-export const startFailureOf = id => startFailures.get(id);
-
-const failedToStart = (id, why) => {
-	startFailures.set(id, why);
-	console.error(`Session ${id} would not start: ${why}`);
 
 	return null;
 };

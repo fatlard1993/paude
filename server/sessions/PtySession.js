@@ -1,3 +1,4 @@
+import os from 'os';
 import path from 'path';
 
 import xtermHeadless from '@xterm/headless';
@@ -175,7 +176,7 @@ export default class PtySession {
 		if (!adopt) setStatus(id, 'ready');
 
 		this.process = Bun.spawn(command, {
-			cwd,
+			cwd: held ? os.homedir() : cwd,
 			env,
 			terminal: {
 				cols: this.cols,
