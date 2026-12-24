@@ -137,11 +137,13 @@ export const commTip = rows => {
 
 export const commTipOf = name => commTip(SPRITES[name]);
 
-// Its eyes shut: all but the lowest row of each eye go the color of its face, leaving the line of its lids
-const shut = rows => {
+// Its eyes shut: all but the lowest row of each eye go the color of its face, leaving the line of its lids; nothing
+// over its eyes (a comm unit's lit tip) changes
+export const shut = rows => {
+	const highest = rows.findIndex(row => row.includes('e'));
 	const lowest = rows.findLastIndex(row => row.includes('e'));
 
-	return rows.map((row, index) => (index < lowest ? row.replaceAll(/[eW]/g, 'a') : row));
+	return rows.map((row, index) => (index >= highest && index < lowest ? row.replaceAll(/[eW]/g, 'a') : row));
 };
 
 const BODIES = {

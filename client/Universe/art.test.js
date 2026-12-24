@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { commTip, comms } from './art';
+import { commTip, comms, shut } from './art';
 
 const head = [
 	'...kkkkk...',
@@ -38,4 +38,14 @@ test("a comm unit's tip, where it lights up, is the middle of the lit row over i
 
 	expect(Math.floor(y)).toBe(0);
 	expect(row.slice(Math.floor(x) - 1, Math.floor(x) + 2)).toBe('WWW');
+});
+
+test("a comm unit's tip stays lit, and is found, on a head with its eyes shut", () => {
+	const worn = comms(head);
+	const closed = shut(worn);
+
+	expect(closed[0]).toBe(worn[0]);
+	expect(commTip(closed)).toEqual(commTip(worn));
+	expect(closed.some(row => row.includes('e'))).toBe(true);
+	expect(closed.filter(row => row.includes('e')).length).toBe(1);
 });
