@@ -21,6 +21,7 @@ import {
 	tidyMachine,
 	tidyProject,
 	tidyRemote,
+	universeFailed,
 } from '../api';
 import { Bar, ghostButton } from '../Bar';
 import { breadcrumbs } from '../Breadcrumbs';
@@ -791,50 +792,63 @@ export default class Universe extends View {
 		});
 	}
 
+	// A frame that threw, told once for each way it fails rather than every frame: here, and to paude's log, the owner's
+	frameFailed(error) {
+		this.failures ??= new Set();
+		if (this.failures.has(error?.message)) return;
+		this.failures.add(error?.message);
+		console.error('The universe could not draw a frame:', error);
+		if (identity()?.owner) universeFailed({ message: error?.message, stack: error?.stack }).catch(() => {});
+	}
+
 	animate() {
 		const ctx = this.canvas.getContext('2d');
 		let last = performance.now();
 		let frame;
 		const tick = now => {
-			// No more often than FRAME_MS: drawn each refresh, a 120Hz screen drew it four times as often as it needs
-			if (now - last < this.frameMs() - 1) {
-				frame = requestAnimationFrame(tick);
-
-				return;
-			}
-
-			const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
-
-			// Every ship going on, the one aboard drawn
-			for (const ship of this.ships.values()) this.reserve(ship);
-			for (const ship of this.ships.values())
-				ship.step(Math.min(LONGEST_FRAME_S, (now - last) / 1000), this.calm.matches);
-			this.openFleet();
-			this.slideShips(Math.min(LONGEST_FRAME_S, (now - last) / 1000));
-			this.aboard.linked = this.linkedNow();
-			this.aboard.draw(ctx, ratio);
-			// The other ships shown, over the same space, seen from where they stand beside this one
-			for (const { ship, at } of this.shipsShown()) {
-				if (ship === this.aboard) continue;
-				Object.assign(ship.camera, {
-					x: this.aboard.camera.x - at.x,
-					y: this.aboard.camera.y - at.y,
-					zoom: this.aboard.camera.zoom,
-				});
-				ship.draw(ctx, ratio, { overlay: true });
-			}
-			this.showZoom();
-			last = now;
-			// Walked aboard as it opens: what's to be focused is, then and there rather than at the next answer
-			if (!this.focusedOpen && !this.settledSeen && this.answers && this.aboard.settled()) {
-				this.settledSeen = true;
-				this.focusOpened();
-				this.refreshSelection();
-				this.paintFocus();
-			}
-			// Everything measured, then everything moved
-			for (const spot of [this.cardSpot(), this.focusSpot()]) place(spot);
+			// The next asked for first, so a frame that throws costs that frame, not every one after it
 			frame = requestAnimationFrame(tick);
+			// No more often than FRAME_MS: drawn each refresh, a 120Hz screen drew it four times as often as it needs
+			if (now - last < this.frameMs() - 1) return;
+
+			try {
+				const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+
+				// Every ship going on, the one aboard drawn
+				for (const ship of this.ships.values()) this.reserve(ship);
+				for (const ship of this.ships.values())
+					ship.step(Math.min(LONGEST_FRAME_S, (now - last) / 1000), this.calm.matches);
+				this.openFleet();
+				this.slideShips(Math.min(LONGEST_FRAME_S, (now - last) / 1000));
+				this.aboard.linked = this.linkedNow();
+				this.aboard.draw(ctx, ratio);
+				// The other ships shown, over the same space, seen from where they stand beside this one
+				for (const { ship, at } of this.shipsShown()) {
+					if (ship === this.aboard) continue;
+					Object.assign(ship.camera, {
+						x: this.aboard.camera.x - at.x,
+						y: this.aboard.camera.y - at.y,
+						zoom: this.aboard.camera.zoom,
+					});
+					ship.draw(ctx, ratio, { overlay: true });
+				}
+				this.showZoom();
+				// Walked aboard as it opens: what's to be focused is, then and there rather than at the next answer
+				if (!this.focusedOpen && !this.settledSeen && this.answers && this.aboard.settled()) {
+					this.settledSeen = true;
+					this.focusOpened();
+					this.refreshSelection();
+					this.paintFocus();
+				}
+				// Everything measured, then everything moved
+				for (const spot of [this.cardSpot(), this.focusSpot()]) place(spot);
+			} catch (error) {
+				// Whatever it left saved, clipped or turned undone, for the next frame to start clean
+				ctx.reset?.();
+				this.frameFailed(error);
+			} finally {
+				last = now;
+			}
 		};
 
 		frame = requestAnimationFrame(tick);

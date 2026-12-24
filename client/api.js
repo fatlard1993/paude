@@ -506,6 +506,10 @@ export const getRemotes = async () => await GET('/api/remotes', { invalidateAfte
 // What runs on this server, what its Claude can do, and who's watching: { name, tools, sessions, people }
 export const getUniverse = async () => await GET('/api/universe', { invalidateAfter: 0 });
 
+// A frame the universe view couldn't draw, for this server's log
+export const universeFailed = async ({ message, stack }) =>
+	await POST('/api/universe/failed', { body: { message, stack } });
+
 // Read in the universe view: its changes are seen, here or on the server it runs on
 export const markSeen = async sessionId => await PUT('/api/sessions/:id/seen', { urlParameters: { id: sessionId } });
 

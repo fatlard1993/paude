@@ -661,6 +661,19 @@ const sessionsRoutes = async (request, server) => {
 
 	if (requestMatch('GET', '/api/universe', request)) return Response.json(await universe(identity));
 
+	// A frame the owner's universe view couldn't draw, into this log, since the browser shows no one
+	if (requestMatch('POST', '/api/universe/failed', request)) {
+		if (!identity.owner) return new Response("The universe's failures are the owner's to report", { status: 403 });
+
+		const { message, stack } = await request.json().catch(() => ({}));
+
+		console.error(
+			`The universe view could not draw a frame: ${String(message).slice(0, 500)}\n${String(stack ?? '').slice(0, 4000)}`,
+		);
+
+		return new Response(null, { status: 204 });
+	}
+
 	if (requestMatch('GET', '/api/watching', request)) {
 		const byHand = await Promise.all(
 			watchedBy(identity).map(async id => {

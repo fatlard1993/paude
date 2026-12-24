@@ -126,3 +126,5 @@ The card closes with its X (or Escape), which puts the bridge's away until the b
 On a phone, one drawer up from the bottom holds the card, the reply cards and the docked panels; drag its handle to make it taller. One finger pans and two pinch to zoom.
 
 A paude too old for the universe still comes aboard with its sessions and projects, and says to update it to see everything.
+
+A frame the view can't draw costs only that frame: the view carries on, and what threw goes to paude's log (the owner's view), once for each way it fails.

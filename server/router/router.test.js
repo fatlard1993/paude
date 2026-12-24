@@ -1292,3 +1292,20 @@ test("the owner changes a session's invite in place, renews its link and sees wh
 		204,
 	);
 });
+
+test("a frame the owner's universe view couldn't draw goes to the log; no one else may write there", async () => {
+	const logged = [];
+	const error = console.error;
+
+	console.error = (...args) => logged.push(args.join(' '));
+	try {
+		const body = { message: 'rows[y] is undefined', stack: 'at commTip' };
+
+		expect((await call('/api/universe/failed', { token: tokens.owner, method: 'POST', body })).status).toBe(204);
+		expect((await call('/api/universe/failed', { token: tokens.comment, method: 'POST', body })).status).toBe(403);
+	} finally {
+		console.error = error;
+	}
+	expect(logged).toEqual([expect.stringContaining('rows[y] is undefined')]);
+	expect(logged[0]).toContain('at commTip');
+});
