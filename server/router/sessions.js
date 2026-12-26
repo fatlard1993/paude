@@ -1385,7 +1385,7 @@ const sessionsRoutes = async (request, server) => {
 				async onOutput => {
 					const folder = await createWorktree(cwd, match.project, name, { start, onOutput });
 
-					return { folder, files: start?.pr ? await pullRequestStartFiles(folder, start.pr) : [] };
+					return { folder, files: start?.pr ? await pullRequestStartFiles(folder, start.pr, { onOutput }) : [] };
 				},
 				text,
 				{ mode, model, identity, project: match.project, arcade },

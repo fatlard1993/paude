@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath } from 'fs/promises';
+import { chmod, mkdir, mkdtemp, realpath } from 'fs/promises';
 import os from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -380,6 +380,22 @@ describe('a worktree from where someone else is', () => {
 			expect(await pullRequestStartFiles(await createWorktree(repo, 'app', 'pr-8', { start: { pr: 8 } }), 8)).toEqual(
 				[],
 			);
+		});
+
+		test("says so when its base can't be fetched, and goes by the copy here", async () => {
+			pullRequest(10, { 'web/CLAUDE.md': 'more rules', 'src/app.js': 'run()' });
+
+			const path = await createWorktree(repo, 'app', 'pr-10', { start: { pr: 10 } });
+			const bin = await mkdtemp(join(os.tmpdir(), 'paude-gh-'));
+			let output = '';
+
+			await Bun.write(join(bin, 'gh'), '#!/bin/sh\necho main\n');
+			await chmod(join(bin, 'gh'), 0o755);
+			process.env.PATH = `${bin}:${process.env.PATH}`;
+			git(['remote', 'set-url', 'origin', join(root, 'gone.git')]);
+
+			expect(await pullRequestStartFiles(path, 10, { onOutput: text => (output += text) })).toEqual(['web/CLAUDE.md']);
+			expect(output).toContain('Could not fetch main from origin');
 		});
 
 		test('reviewed again with its pr-N branch still here, it starts detached on the head', async () => {

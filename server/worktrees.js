@@ -364,7 +364,7 @@ export const readOnStart = file => {
 };
 
 // The branch a pull request goes into, as origin has it now; without gh, origin's default branch
-const pullRequestBase = async (path, number) => {
+const pullRequestBase = async (path, number, onOutput) => {
 	const asked = hasGh()
 		? await gh(['pr', 'view', String(number), '--json', 'baseRefName', '--jq', '.baseRefName'], path).catch(() => null)
 		: null;
@@ -372,7 +372,12 @@ const pullRequestBase = async (path, number) => {
 	const candidates = ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master'];
 
 	if (branch && !branch.startsWith('-')) {
-		await git(['fetch', '--quiet', 'origin', branch], path);
+		const fetched = await git(['fetch', '--quiet', 'origin', branch], path);
+
+		if (!fetched.ok)
+			onOutput(
+				`Could not fetch ${branch} from origin, so what #${number} changes is told by what was here already: ${fetched.err}\n`,
+			);
 		candidates.unshift(`refs/remotes/origin/${branch}`);
 	}
 
@@ -383,8 +388,8 @@ const pullRequestBase = async (path, number) => {
 
 // The files Claude Code would read on start that a pull request, checked out at `path`, adds or changes since it
 // left its base; every such file it has when there's no base to tell by
-export const pullRequestStartFiles = async (path, number) => {
-	const base = await pullRequestBase(path, number);
+export const pullRequestStartFiles = async (path, number, { onOutput = () => {} } = {}) => {
+	const base = await pullRequestBase(path, number, onOutput);
 	const since = base ? await git(['merge-base', 'HEAD', base], path) : null;
 	const changed = since?.ok
 		? await git(['diff', '--name-only', '-z', '--no-renames', '--diff-filter=ACMRT', since.out.trim(), 'HEAD'], path)
