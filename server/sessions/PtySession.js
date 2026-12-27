@@ -22,7 +22,7 @@ import untilCompact from './untilCompact';
 import answerInWords from './answerInWords';
 import readDialog from './dialog';
 import readPromptDraft from './promptBox';
-import { continueHeld, endHeld, heldCommand, heldModes, holdModes, releaseHeld } from './holder';
+import { continueHeld, endHeld, heldCommand, heldModes, holdFolder, holdModes, releaseHeld } from './holder';
 
 const { Terminal } = xtermHeadless;
 const { SerializeAddon } = serializeAddon;
@@ -189,6 +189,12 @@ export default class PtySession {
 		this.process.exited.then(() => this.exited());
 		this.resetIdle();
 		if (adopt) this.redrawSoon();
+	}
+
+	// Its Claude went into a worktree, or came back out: its files, changes and Git are that folder's from here
+	movedTo(cwd) {
+		this.cwd = cwd;
+		holdFolder(this.id, cwd);
 	}
 
 	// Taken back after a restart, Claude has drawn nothing for this server to show, and the redraw dtach asks for on

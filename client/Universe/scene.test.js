@@ -4,6 +4,7 @@ import { hsl, huesApart, sessionHue } from '../../shared/hues';
 import Ship, {
 	addMinutes,
 	CLASH_STUCK_MS,
+	clashOf,
 	clashPairs,
 	familyColor,
 	greyLook,
@@ -4491,6 +4492,19 @@ test('greys glare at each other once a pair, while both are seated, over the fil
 	const d = grey('d', [{ with: 'c', files: ['y.js'] }], { lounging: true });
 
 	expect(clashPairs([a, b, c, d])).toEqual([[a, b, a.session.clashes[0]]]);
+});
+
+test('two sessions picked that clash are their clash, whichever holds it; any other group is not', () => {
+	const grey = (id, clashes, engine = 'here') => ({
+		session: { id, status: 'working', engine: { key: engine }, clashes },
+	});
+	const a = grey('a', [{ with: 'b', files: ['x.js'] }]);
+	const b = grey('b', [{ with: 'a', files: ['x.js'] }]);
+
+	expect(clashOf([a, b])).toEqual({ one: a, other: b, files: ['x.js'], state: 'glaring' });
+	expect(clashOf([a, grey('c')])).toBeNull();
+	expect(clashOf([a, b, grey('c')])).toBeNull();
+	expect(clashOf([a, grey('b', [], 'there')])).toBeNull();
 });
 
 test("a clash is a glare as two sessions collide, working it out once they've been told, and stuck if it lasts or one asks for you", () => {

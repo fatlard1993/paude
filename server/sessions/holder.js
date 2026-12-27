@@ -110,6 +110,13 @@ export const holdModes = (id, modes) => {
 	if (meta) writeFileSync(files(id).meta, JSON.stringify({ ...meta, modes }), { mode: 0o600 });
 };
 
+// Where a held session's Claude works now, for the server that takes it back: it moved into a worktree, or out of one
+export const holdFolder = (id, cwd) => {
+	const meta = folder && readMeta(id);
+
+	if (meta) writeFileSync(files(id).meta, JSON.stringify({ ...meta, cwd }), { mode: 0o600 });
+};
+
 export const heldModes = id => (folder && readMeta(id)?.modes) || {};
 
 export const isHeld = id => Boolean(folder && heldPid(id));

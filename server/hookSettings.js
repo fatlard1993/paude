@@ -117,6 +117,11 @@ export const hookSettings = (extra = null) => {
 				// a Stop never comes while the question waits
 				{ matcher: 'AskUserQuestion', hooks: hook[0].hooks },
 			],
+			// Going into the worktree paude made to split it from another session: the person said so there, so paude answers
+			PermissionRequest: [
+				...(extra?.hooks?.PermissionRequest ?? []),
+				{ matcher: 'EnterWorktree', hooks: toldBack[0].hooks },
+			],
 			// A compaction beginning, for notes on the summary and a fabled monitor's handover, and Claude carrying on after
 			PreCompact: [{ hooks: [beforeCompact] }],
 			SessionStart: [{ matcher: 'compact', hooks: [afterCompact] }],

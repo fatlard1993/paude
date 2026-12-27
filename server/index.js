@@ -10,7 +10,8 @@ import Argi from 'argi-cli';
 import { reapInherited } from './inheritedChildren';
 import { ensureLocalToken, initAuth, initServerId, passwordIsSet } from './auth';
 import { initActivity } from './activity';
-import { initClaudeInbox } from './claudeInbox';
+import { initClashSettle } from './clashSettle';
+import { askClaude, initClaudeInbox } from './claudeInbox';
 import { curlMissing, loadHookSecret, setHookAddress } from './hookSettings';
 import { initNames } from './names';
 import { initSessionStarts } from './sessionStarts';
@@ -37,7 +38,7 @@ import { initLookBack } from './lookBack';
 import { initAttachments } from './attachments';
 import { initTrash } from './fileOperations';
 import { initArchive } from './archive';
-import { initUniverse } from './universe';
+import { initUniverse, isChanging } from './universe';
 import { initFuel } from './fuel';
 import { initSessionSignals } from './sessionSignals';
 import { initFabled } from './fabled';
@@ -146,6 +147,14 @@ setClaudePath(options.claude);
 setHolderFolder(path.join(options.data, 'held'));
 await adoptHeldSessions();
 await initClaudeInbox(options.data);
+lastRun.stops.push(
+	await initClashSettle(options.data, {
+		isRunning: id => Boolean(runningSession(id)),
+		exists: async id => Boolean(await sessionRecord(id)),
+		isChanging,
+		ask: askClaude,
+	}),
+);
 await initFabled(options.data);
 stewardWith(stewardPass);
 lastRun.stops.push(await initKeepWarm(options.data, runningSession));

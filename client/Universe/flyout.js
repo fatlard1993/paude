@@ -988,9 +988,9 @@ const FLYOUTS = {
 			rows: [files.length > 1 && ['files', files.join(', ')]],
 			hint: {
 				glaring:
-					'Just collided: paude tells each of the other, and it ends when one commits it or puts it back · press to pick both',
-				talking: 'Each has been told of the other, and works around it · press to pick both',
-				stuck: `${asking ? `${asking.title || asking.project} is asking for you: ` : 'Still on it long after being told: '}yours to settle · press to pick both`,
+					'Just collided: paude tells each of the other, and it ends when one commits it or puts it back · press to settle it',
+				talking: 'Each has been told of the other, and works around it · press to settle it',
+				stuck: `${asking ? `${asking.title || asking.project} is asking for you: ` : 'Still on it long after being told: '}yours to settle · press to settle it`,
 			}[state],
 		};
 	},

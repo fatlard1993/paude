@@ -1,5 +1,6 @@
 import * as requests from '@vanilla-bean/components';
 
+import { readProgress } from '../shared/progress';
 import { searchParameters } from '../shared/searchQuery';
 
 // Sessions on another paude, by id, and its address: their routes go through this one's relay to it, on this
@@ -338,6 +339,29 @@ export const deleteSession = async (sessionId, remote) =>
 		urlParameters: { id: sessionId },
 		searchParameters: { force: 1 },
 	});
+
+// Two sessions changing the same file, settled: `id` leaves it to the other
+export const leaveClash = async (id, other, remote) =>
+	await POST(`${remoteBase(remote)}/api/sessions/:id/clash`, {
+		urlParameters: { id },
+		body: { with: other, how: 'leave' },
+	});
+
+// Or `id` moves to a worktree of its own, whose making can take minutes: { id, worktree } or { error }
+export const splitClash = async (id, other, remote) => {
+	const response = await fetch(`${remoteBase(remote)}/api/sessions/${encodeURIComponent(id)}/clash`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ with: other, how: 'split' }),
+	}).catch(() => null);
+
+	if (!response) return { error: 'Could not reach the server.' };
+	if (!response.ok) return { error: await response.text() };
+	// Its page, from a paude too old to split them
+	if (!response.headers.get('content-type')?.includes('ndjson')) return { error: 'its paude needs an update first.' };
+
+	return readProgress(response, () => {});
+};
 
 // Out of the lists, or back in: several at once
 export const archiveSessions = async (ids, archived) =>

@@ -6,7 +6,7 @@ import { recordChange, setStatus } from '../activity';
 import { backgroundOf } from '../backgroundWork';
 import { turnEnded } from '../claudeInbox';
 import { fileBeforePush, followDecisions, pushEnded, pushStarted } from '../decisions';
-import { projectOf } from '../projects';
+import { holdsSessions, projectOf } from '../projects';
 import { afterTurnTasks, keepServing, runTask } from '../tasks';
 import { sessionTimeline, sessionTurns } from '../timeline';
 import { turnEnded as noteTurnCommits, turnStarted } from '../turnCommits';
@@ -21,6 +21,7 @@ import { noteEmpty } from '../fuel';
 import { PROPOSING_TOOLS, trackProposals } from '../sessions/proposals';
 import { runningSession } from '../sessions/running';
 import { noteHook, notePrompt, noteTool, noteTurnDone, briefOf, othersChanging, peopleOf } from '../universe';
+import { entered, leftBetween, leftNotice, mayEnter } from '../clashSettle';
 import { clashNotice, takeNotes } from '../clashTalk';
 import { isArcadeSession, noteTurnEnd, snapshotTurn } from '../arcade';
 import { forgetPresence, presenceNote } from '../arcadePresence';
@@ -102,6 +103,16 @@ export const endsWithQuestion = async (id, payload, { arcade = isArcadeSession }
 	return Response.json({ decision: 'block', reason: ASK_BEFORE_STOPPING });
 };
 
+// Claude moved into a worktree or out of one. A subagent moves only itself.
+export const followMove = (id, { hook_event_name: event, tool_name: tool, agent_id: subagent, cwd }) => {
+	if (event !== 'PostToolUse' || !['EnterWorktree', 'ExitWorktree'].includes(tool) || subagent) return;
+
+	const session = runningSession(id);
+
+	entered(id);
+	if (typeof cwd === 'string' && cwd !== session.cwd && holdsSessions(cwd)) session.movedTo(cwd);
+};
+
 // How long compacting's notes may read the turns not read yet: the hook's wait (10s for one from before it said) less
 // what reading what's kept and answering take
 const NOTES_SPARE_MS = 4000;
@@ -135,6 +146,13 @@ const hooksRoutes = async request => {
 
 		return (await beforePush(id, payload)) ?? new Response(null, { status: 204 });
 	}
+	if (payload.hook_event_name === 'PermissionRequest')
+		return payload.tool_name === 'EnterWorktree' && mayEnter(id, payload.tool_input?.path)
+			? Response.json({
+					hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } },
+				})
+			: new Response(null, { status: 204 });
+	followMove(id, payload);
 	// Compacting: the summary is told what the session settled, and a fabled session's monitor begins the handover
 	// Claude is given as it carries on
 	if (payload.hook_event_name === 'PreCompact') {
@@ -259,13 +277,18 @@ const clashesTold = async (id, event, files) => {
 	if (!session || !['PostToolUse', 'UserPromptSubmit'].includes(event)) return [];
 
 	const editor = briefOf(session);
+	const changed = (event === 'PostToolUse' ? files : []).map(file => path.resolve(session.cwd, file));
 	const now = await Promise.all(
-		(event === 'PostToolUse' ? files : [])
-			.map(file => path.resolve(session.cwd, file))
-			.map(async file => clashNotice({ editor, file, others: await othersChanging(id, file) })),
+		changed.map(async file =>
+			clashNotice({
+				editor,
+				file,
+				others: (await othersChanging(id, file)).filter(other => !leftBetween(id, other.id, file)),
+			}),
+		),
 	);
 
-	return [...now.filter(Boolean), ...takeNotes(id)];
+	return [...now, leftNotice(id, session.cwd, changed), ...takeNotes(id)].filter(Boolean);
 };
 
 // What an arcade's Claude reads of who is here with the prompt or answer that brought it back, when that has changed

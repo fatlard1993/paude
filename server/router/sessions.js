@@ -5,6 +5,7 @@ import { forkSession } from '@anthropic-ai/claude-agent-sdk';
 
 import { requestMatch } from '@vanilla-bean/components/app';
 
+import { delay } from '@vanilla-bean/components/utils/data';
 import {
 	activitySummary,
 	forgetProjectWatches,
@@ -34,12 +35,8 @@ import { meterOf } from '../cacheMeter';
 import { catchUp } from '../catchUp';
 import { sessionDecisions } from '../decisions';
 import { findHome, localCandidates } from '../promptHome';
-import { delay } from '@vanilla-bean/components/utils/data';
 
 import { askClaude, cancelAsk } from '../claudeInbox';
-
-// Given Claude Code to close a question turned away (Escape) before the words that follow it are typed in
-const DISMISS_SETTLE_MS = 500;
 import {
 	ArcadeError,
 	adoptArcade,
@@ -96,7 +93,8 @@ import {
 } from '../projects';
 import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
-import { GitError } from '../git';
+import { GitError, headCommit } from '../git';
+import { isMoving, letOneHaveIt, split } from '../clashSettle';
 import { builtInNamed, builtInWatches, pullRequestWatch } from '../watch';
 import { newWatchBrief } from '../newWatch';
 import { BUILT_IN, WATCH_WORDS, watchOfSession } from '../watchSessions';
@@ -123,6 +121,7 @@ import {
 	checkoutsOf,
 	createWorktree,
 	joinWorktree,
+	listWorktrees,
 	pullRequestStartFiles,
 	startFilesWarning,
 	startingPoint,
@@ -131,10 +130,13 @@ import {
 } from '../worktrees';
 import { markProjectLink, projectLinks } from '../links';
 import { projectArtifacts } from '../artifacts';
-import { universe } from '../universe';
+import { briefOf, clashingFiles, universe } from '../universe';
 import { serverName } from '../serverSettings';
 import { ClaudeLoggedOut, assertClaudeLoggedIn } from '../claudeLogin';
 import { placeFolder, placeMark, placeMatch, placeMissing } from './place';
+
+// Given Claude Code to close a question turned away (Escape) before the words that follow it are typed in
+const DISMISS_SETTLE_MS = 500;
 
 // How long a request relayed to another paude's session may take: a file dropped on its terminal goes this way too
 const RELAY_MS = 60_000;
@@ -241,7 +243,7 @@ const setBuiltIn = async (identity, watch, { on, ignore }) => {
 	return watch.watchState();
 };
 
-const creatingSession = (create, text, how) => {
+const streaming = (work, { failed }) => {
 	const encoder = new TextEncoder();
 	let open = true;
 	let heartbeat;
@@ -262,22 +264,13 @@ const creatingSession = (create, text, how) => {
 				heartbeat = setInterval(() => send({ waiting: true }), HEARTBEAT_MS);
 
 				try {
-					const { folder, files = [] } = await create(output => output && send({ output }));
-
-					if (files.length) send({ id: null, worktree: folder, files, warning: startFilesWarning(files) });
-					else {
-						// Started whether or not anyone is still reading
-						const id = await startWith(folder, text, how);
-
-						await how.started?.(id, folder);
-						if (open) send({ id });
-					}
+					await work(send);
 				} catch (error) {
 					const told =
 						error instanceof WorktreeError || error instanceof ArcadeError || error instanceof ClaudeLoggedOut;
 
-					if (!told) console.error('A session could not be made', error);
-					send({ error: told ? error.message : 'The session could not be made.' });
+					if (!told) console.error(failed, error);
+					send({ error: told ? error.message : failed });
 				}
 
 				clearInterval(heartbeat);
@@ -289,6 +282,73 @@ const creatingSession = (create, text, how) => {
 			},
 		}),
 		{ headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-cache' } },
+	);
+};
+
+const creatingSession = (create, text, how) =>
+	streaming(
+		async send => {
+			const { folder, files = [] } = await create(output => output && send({ output }));
+
+			if (files.length) return send({ id: null, worktree: folder, files, warning: startFilesWarning(files) });
+
+			// Started whether or not anyone is still reading
+			const id = await startWith(folder, text, how);
+
+			await how.started?.(id, folder);
+			send({ id });
+		},
+		{ failed: 'The session could not be made.' },
+	);
+
+// A clash the person settles: `id` leaves the files it and `other` are both changing to it, or moves to a worktree of
+// its own, streamed as a session's making is since a worktree can take minutes
+const settleClash = async (id, { with: other, how }) => {
+	if (!['leave', 'split'].includes(how)) return new Response('Leave it or split?', { status: 400 });
+
+	const [mine, theirs] = [id, other].map(each => typeof each === 'string' && runningSession(each));
+
+	if (!mine || !theirs || id === other)
+		return new Response('Both sessions have to be running to settle it', { status: 409 });
+
+	if (isMoving(id) || isMoving(other))
+		return new Response('They are being split already: one is moving to its own worktree', { status: 409 });
+
+	const files = await clashingFiles(id, other);
+
+	if (!files.length) return new Response("They're no longer changing the same file", { status: 409 });
+	if (how === 'leave') {
+		await letOneHaveIt({ keeper: briefOf(theirs), leaver: briefOf(mine), files, ask: askClaude });
+
+		return new Response(null, { status: 204 });
+	}
+
+	const project = projectOf(mine.cwd);
+
+	if (!project) return new Response("They're in no project to make a worktree in", { status: 409 });
+
+	return streaming(
+		async send => {
+			const { worktree } = await split({
+				mover: briefOf(mine),
+				stayer: briefOf(theirs),
+				files,
+				ask: askClaude,
+				make: async () => {
+					// Apart from any branch left by an earlier one of the same name
+					const name = `${worktreeNameFor(briefOf(mine).title)}-${crypto.randomUUID().slice(0, 4)}`;
+					const made = await createWorktree(projectPath(project), project, name, {
+						base: await headCommit(mine.cwd),
+						onOutput: output => output && send({ output }),
+					});
+
+					return { path: made, branch: (await listWorktrees(made)).find(each => each.path === made)?.branch };
+				},
+			});
+
+			send({ id, worktree });
+		},
+		{ failed: 'They could not be split.' },
 	);
 };
 
@@ -1563,6 +1623,15 @@ const sessionsRoutes = async (request, server) => {
 		await setArchived(ids, archived);
 
 		return new Response(null, { status: 204 });
+	}
+
+	// Two sessions changing the same file, settled by the owner: { with: the other, how: 'leave' or 'split' }, this one
+	// the one that leaves the file or moves
+	match = requestMatch('POST', '/api/sessions/:id/clash', request);
+	if (match) {
+		if (!identity.owner) return new Response('Only the owner settles a clash', { status: 403 });
+
+		return settleClash(match.id, await request.json().catch(() => ({})));
 	}
 
 	// An empty name goes back to the automatic one

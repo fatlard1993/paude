@@ -986,6 +986,87 @@ test(
 );
 
 test(
+	'two sessions changing one file are settled from the card of the spark between them, the file going to the one picked',
+	async () => {
+		const server = await startServer();
+		const { browser, page } = await openBrowser('dom');
+		const file = `${server.project}/shared.txt`;
+		const at = new Date(Date.now() + 1000).toISOString();
+
+		try {
+			await Bun.write(file, 'both');
+
+			const ids = [await server.newSession(), await server.newSession()];
+
+			for (const id of ids) {
+				await server.writeTranscript(id, [
+					{ type: 'user', uuid: `u-${id}`, timestamp: at, message: { role: 'user', content: 'go' } },
+					{
+						type: 'assistant',
+						timestamp: at,
+						message: { content: [{ type: 'tool_use', id: 'edit', name: 'Edit', input: { file_path: file } }] },
+					},
+					{
+						type: 'user',
+						timestamp: at,
+						message: { content: [{ type: 'tool_result', tool_use_id: 'edit', content: 'ok' }] },
+					},
+				]);
+				await server.hook(id, { hook_event_name: 'UserPromptSubmit', prompt: 'go' });
+			}
+			await page.setViewport({ width: 1600, height: 1000 });
+			await page.goto(await server.loginLink(''));
+			await page.waitForSelector('textarea');
+			await page.evaluate(() => (window.location.hash = '#/universe'));
+			await page.waitForSelector('.focus-card', { timeout: 20_000 });
+
+			// The spark is drawn, not an element: the pointer swept, in the page, over where the crew of a
+			// ship with one project sits in a window this size, until its card says so
+			let spark = null;
+
+			await eventually(async () => {
+				spark = await page.evaluate(() => {
+					const canvas = document.querySelector('canvas');
+					const tip = document.querySelector('.tip');
+
+					for (let y = 240; y < 360; y += 6)
+						for (let x = 380; x < 660; x += 6) {
+							canvas.dispatchEvent(
+								new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }),
+							);
+							if (tip.style.display !== 'none' && /settle/i.test(tip.innerText)) return { x, y };
+						}
+
+					return null;
+				});
+				expect(spark).not.toBeNull();
+			}, 30_000);
+			await page.mouse.click(spark.x, spark.y);
+			await page.waitForFunction(() => document.querySelector('.focus-card')?.innerText.includes('Let one have it'));
+			if (process.env.CLASH_SHOTS) await page.screenshot({ path: `${process.env.CLASH_SHOTS}/clash.png` });
+
+			const clashes = async () =>
+				(await (await server.api('/api/universe')).json()).sessions.flatMap(session => session.clashes ?? []);
+
+			expect((await clashes()).length).toBeGreaterThan(0);
+			await page.keyboard.press('l');
+			await page.waitForSelector('[role=menu] li');
+			if (process.env.CLASH_SHOTS) await page.screenshot({ path: `${process.env.CLASH_SHOTS}/clash-menu.png` });
+
+			const choice = await centerOf(page, '[role=menu] li button, [role=menu] [role=menuitem]');
+
+			await page.mouse.click(choice.x, choice.y);
+			await page.waitForFunction(() => document.body.innerText.includes("is told when it's free"));
+			await eventually(async () => expect(await clashes()).toEqual([]));
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS,
+);
+
+test(
 	"a phone turned on its side has the universe's panel framed beside the ship, and turned back has it in the drawer again",
 	async () => {
 		const server = await startServer();

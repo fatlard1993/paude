@@ -773,6 +773,18 @@ export const linksOf = ({ session, checkout, bay, engine }, { cargo, workers, ba
 	return [];
 };
 
+// Two sessions picked that are changing the same file, as the arc between them has it: { one, other, files, state };
+// null for any other group
+export const clashOf = ([one, other, ...more]) => {
+	if (more.length || !other || one.session.engine.key !== other.session.engine.key) return null;
+
+	const clash = (one.session.clashes ?? []).find(each => each.with === other.session.id);
+
+	return clash
+		? { one, other, files: clash.files, state: clashState(clash, [one.session, other.session], Date.now()) }
+		: null;
+};
+
 // Each pair of seated greys whose sessions are editing the same still-changed file, once: [one, other, clash], the
 // clash as the first of them has it
 export const clashPairs = workers => {

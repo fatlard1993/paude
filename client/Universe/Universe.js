@@ -9,6 +9,7 @@ import {
 	sendRemotePrompt,
 	getRemoteUniverse,
 	getUniverse,
+	leaveClash,
 	markRemoteSeen,
 	markSeen,
 	openRemote,
@@ -18,6 +19,7 @@ import {
 	setWatching,
 	sessionElsewhere,
 	setCabinetWatched,
+	splitClash,
 	tidyMachine,
 	tidyProject,
 	tidyRemote,
@@ -88,6 +90,7 @@ import Ship, {
 	BRIDGE,
 	LOUNGE,
 	ZOOMS,
+	clashOf,
 	remoteOfBay,
 	sessionKey,
 	triage,
@@ -180,6 +183,8 @@ const groupOf = group => ({
 	title: `${group.length} sessions`,
 	about: 'Shift-click to add or take one away',
 });
+
+const titleOf = ({ session }) => session.title || session.project || 'A new session';
 
 // The longest the ship stays sealed waiting for other paudes to answer
 const OPEN_AFTER_MS = 6000;
@@ -1420,6 +1425,59 @@ export default class Universe extends View {
 	async unwatchAll(group) {
 		await Promise.all(group.map(worker => this.watch(worker, false)));
 		this.select(null);
+	}
+
+	// Which of two clashing sessions has the file, or which moves, picked from a menu by the pressed button
+	settleMenu([one, other], how, event) {
+		const box = this.focus.getBoundingClientRect();
+		const at = event?.clientX ? { x: event.clientX, y: event.clientY } : { x: box.left, y: box.bottom };
+
+		openMenu(at, [
+			{ heading: how === 'leave' ? 'Who has the file?' : 'Who moves to a worktree?' },
+			...[
+				[one, other],
+				[other, one],
+			].map(([picked, rest]) => ({
+				label: titleOf(picked),
+				detail:
+					how === 'leave'
+						? `${titleOf(rest)} leaves it until the change is committed`
+						: `${titleOf(rest)} stays where it is`,
+				onPress: () => (how === 'leave' ? this.leave(rest, picked) : this.splitOff(picked, rest)),
+			})),
+		]);
+	}
+
+	async leave(leaver, keeper) {
+		const { response, body } = await leaveClash(
+			leaver.session.id,
+			keeper.session.id,
+			leaver.session.engine.remote?.url,
+		);
+
+		// A paude too old to know how answers with its page
+		if (response?.status !== 204)
+			return new Notify({ intent: 'danger', content: refusal("Couldn't settle it", response?.ok ? '' : body) });
+		new Notify({
+			intent: 'success',
+			content: `${titleOf(keeper)} has the file. ${titleOf(leaver)} is told when it's free.`,
+		});
+		this.select(null);
+		this.poll();
+	}
+
+	async splitOff(mover, stayer) {
+		new Notify({
+			intent: 'info',
+			content: `Making a worktree for ${titleOf(mover)}: a repo's own setup can take a while.`,
+		});
+
+		const { error } = await splitClash(mover.session.id, stayer.session.id, mover.session.engine.remote?.url);
+
+		if (error) return new Notify({ intent: 'danger', content: `Couldn't split them: ${error}`, timeout: 10_000 });
+		new Notify({ intent: 'success', content: `${titleOf(mover)} is moving its changes to a worktree of its own.` });
+		this.select(null);
+		this.poll();
 	}
 
 	// Each of a group picked together deleted, asked once for all of them
@@ -2821,6 +2879,34 @@ export default class Universe extends View {
 		}
 		if (kind === 'group') {
 			const { group } = focus;
+			const clash = clashOf(group);
+
+			if (clash) {
+				const card = flyoutOf({ kind: 'clash', ...clash }, aboard);
+
+				return {
+					...card,
+					hint: undefined,
+					crew: this.pressableCrew(card.crew),
+					commands: [
+						...owned(
+							{
+								label: 'Let one have it',
+								hotkey: 'l',
+								about: 'The other leaves the file, and picks it up again once the change there is done',
+								run: event => this.settleMenu(group, 'leave', event),
+							},
+							{
+								label: 'Split them',
+								hotkey: 's',
+								about: 'One moves to a worktree of its own, with its changes',
+								run: event => this.settleMenu(group, 'split', event),
+							},
+						),
+						{ label: 'Clear', hotkey: 'c', run: () => this.select(null) },
+					],
+				};
+			}
 
 			return {
 				title: `${group.length} sessions picked`,

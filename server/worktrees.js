@@ -186,7 +186,7 @@ const createWithCommand = async (project, command, name, onOutput) => {
 
 // A plain worktree in .paude/worktrees on a new branch of the same name, or on that branch if it exists and is free.
 // One that's moved onto a start of its own begins detached, so no branch is made only to be left behind.
-const createWithGit = async (project, name, onOutput, { detached = false } = {}) => {
+const createWithGit = async (project, name, onOutput, { detached = false, base } = {}) => {
 	const path = join(project, WORKTREES_DIR, name);
 
 	if (await Bun.file(join(path, '.git')).exists())
@@ -202,7 +202,7 @@ const createWithGit = async (project, name, onOutput, { detached = false } = {})
 		return path;
 	}
 
-	const created = await git(['worktree', 'add', '-b', name, path], project);
+	const created = await git(['worktree', 'add', '-b', name, path, ...(base ? [base] : [])], project);
 
 	if (created.ok) {
 		onOutput(created.err ? `${created.err}\n` : '');
@@ -318,8 +318,10 @@ const checkOutRef = async (path, ref, onOutput) => {
 const checkOutStart = (path, start, onOutput) =>
 	start.pr ? checkOutPullRequest(path, start.pr, onOutput) : checkOutRef(path, start.ref, onOutput);
 
-// `start`, from startingPoint, puts the new worktree on someone's branch or pull request rather than a branch of its own
-export const createWorktree = async (projectDir, projectName, name, { start, onOutput = () => {} } = {}) => {
+// `start`, from startingPoint, puts the new worktree on someone's branch or pull request rather than a branch of its own;
+// `base`, a commit, is where its own branch begins, rather than the main checkout's (a repo's own create command decides
+// that for itself)
+export const createWorktree = async (projectDir, projectName, name, { start, base, onOutput = () => {} } = {}) => {
 	if (!validWorktreeName(name))
 		throw new WorktreeError('Name it with letters, digits, dots, dashes and underscores (up to 64).');
 
@@ -331,7 +333,7 @@ export const createWorktree = async (projectDir, projectName, name, { start, onO
 	const { create, remove } = await worktreeSettings(project);
 	const path = create
 		? await createWithCommand(project, create, name, onOutput)
-		: await createWithGit(project, name, onOutput, { detached: Boolean(start) });
+		: await createWithGit(project, name, onOutput, { detached: Boolean(start), base });
 
 	if (start) {
 		try {

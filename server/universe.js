@@ -48,6 +48,7 @@ import { reposWithin } from './repos';
 import { brandFields } from './brand';
 import { listProjects, projectOf, projectPath } from './projects';
 import { isMarkup } from './sessions/history';
+import { leftBetween } from './clashSettle';
 import { toldAt } from './clashTalk';
 import { bornOf } from './sessions/transcript';
 import { serverName } from './serverSettings';
@@ -569,6 +570,30 @@ export const othersChanging = async (id, file) => {
 	return changing.filter(Boolean).map(briefOf);
 };
 
+// Whether a running session still has an uncommitted change of its own in `file` (absolute); null when it can't be told
+export const isChanging = async (id, file) => {
+	const session = runningSession(id);
+
+	if (!session) return false;
+
+	const tested = await testedOf(session).catch(() => null);
+
+	return tested ? tested.touching.includes(file) : null;
+};
+
+// The files (absolute) two running sessions are both changing, less any one of them left to the other
+export const clashingFiles = async (one, other) => {
+	const [first, second] = await Promise.all(
+		[one, other].map(async id => {
+			const session = runningSession(id);
+
+			return (session && (await testedOf(session).catch(() => null))?.touching) ?? [];
+		}),
+	);
+
+	return first.filter(file => second.includes(file) && !leftBetween(one, other, file));
+};
+
 // Who a running session is, as another session is told of it: { id, title, project, cwd }
 export const briefOf = session => ({
 	id: session.id,
@@ -591,7 +616,8 @@ export const clashesOf = sessions => {
 
 			for (const file of touching)
 				for (const other of editors.get(file))
-					if (other !== id) others.set(other, [...(others.get(other) ?? []), fileName(file, cwd)]);
+					if (other !== id && !leftBetween(id, other, file))
+						others.set(other, [...(others.get(other) ?? []), fileName(file, cwd)]);
 
 			return [id, [...others].map(([other, files]) => ({ with: other, files }))];
 		}),

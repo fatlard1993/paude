@@ -35,7 +35,7 @@ test('the settings post every event to a per-session address, and never fail the
 	const { hooks } = JSON.parse(hookSettings());
 
 	expect(Object.keys(hooks).sort()).toEqual(
-		[...Object.keys(HOOK_EVENTS), 'PreToolUse', 'PreCompact', 'SessionStart'].sort(),
+		[...Object.keys(HOOK_EVENTS), 'PermissionRequest', 'PreToolUse', 'PreCompact', 'SessionStart'].sort(),
 	);
 	// Before a tool runs, only the edits report, so the page can show what Claude proposes
 	expect(hooks.PreToolUse[0].matcher).toBe('Edit|MultiEdit|Write');
@@ -86,7 +86,10 @@ test("a session's own settings go in beside paude's hooks, and the sound address
 	const settings = JSON.parse(hookSettings(extra));
 
 	expect(settings.permissions).toEqual(extra.permissions);
-	expect(settings.hooks.PermissionRequest).toEqual(extra.hooks.PermissionRequest);
+	expect(settings.hooks.PermissionRequest).toEqual([
+		...extra.hooks.PermissionRequest,
+		expect.objectContaining({ matcher: 'EnterWorktree' }),
+	]);
 	expect(settings.hooks.Stop).toBeDefined();
 	expect(JSON.parse(hookSettings()).permissions).toBeUndefined();
 	expect(soundsAddress('s1')).toMatch(/^http:\/\/127\.0\.0\.1:8044\/api\/sounds\/s1\/[\w-]{32}$/);

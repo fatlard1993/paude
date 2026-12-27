@@ -14,6 +14,12 @@ const nameOf = ({ title, project }) => `"${title || 'Untitled'}" (another sessio
 // When `a` and `b` were last told they're changing the same file, or null if never
 export const toldAt = (a, b) => told.get(pairOf(a, b)) ?? null;
 
+// The file is news to the two again: the last clash over it was settled
+export const forgetTold = (a, b, file) => {
+	toldFiles.delete(`${pairOf(a, b)}\n${file}`);
+	told.delete(pairOf(a, b));
+};
+
 // `editor` has just edited `file` (absolute), which each of `others` has changed too and not committed; each is
 // { id, title, project, cwd }. What the editor is to read now, or null when there's nothing new to tell; each of the
 // others is held a note of its own for its next hook.
