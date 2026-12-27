@@ -24,14 +24,14 @@ It brings back one list:
 | ---------- | ------------------------------------------------------------------------------------------------------- |
 | **done**   | what's done                                                                                             |
 | **close**  | finished there, handed back to its own session with `paude ask`, or a question quoted for you to answer |
-| **bigger** | written down where it will be found, or given a session of its own with `paude start`                   |
+| **bigger** | started: its own session carries on, or a new one takes it with `paude start`; never filed as an issue  |
 | **stays**  | what stays                                                                                              |
 
 See [A session starting another](starting-sessions.md) for `paude ask` and `paude start`.
 
 ## What it deletes
 
-It deletes only what you agree to, and a session with open items only once each one is carried somewhere or you said to drop it.
+It deletes only what you agree to, and a session with open items only once each one is done, taken on by another session, or you said to drop it.
 
 paude won't delete a session that is working, asking, or has someone attached unless the delete is forced. The page's and picker's deletes, which you confirm, force it.
 

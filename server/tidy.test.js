@@ -72,6 +72,16 @@ describe('tidyBrief', () => {
 		expect(brief).toContain('never pass --force');
 	});
 
+	test('has bigger work started on, never filed as an issue', () => {
+		const brief = tidyBrief({ project: 'shop', cwd: '/p/shop', sessions: [session('a')], checkouts: null });
+		const bigger = brief.split('\n').find(line => line.includes('- Bigger:'));
+
+		expect(bigger).toContain('`paude start`');
+		expect(bigger).toContain('`paude ask`');
+		expect(bigger).toContain('Never file it as a GitHub issue');
+		expect(brief).not.toContain('drafted here for me to approve');
+	});
+
 	test('lists the newest sessions only, and says how many more there are', () => {
 		const many = Array.from({ length: LISTED + 3 }, (_, at) => session(`s${at}`));
 		const brief = tidyBrief({ project: 'shop', cwd: '/p/shop', sessions: many, checkouts: null });
