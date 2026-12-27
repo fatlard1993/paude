@@ -513,7 +513,7 @@ export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pendi
 	drawScreen(ctx, { x: x - 15, y: y - 29, w: 15, h: 11 }, { ...screen, time, seed });
 	if (frost) drawFrost(ctx, { x: x - 17, y: y - 31, w: 19, h: 15 });
 	drawPending(ctx, { x: x - 15, y: y - 18 }, pending);
-	if (antenna) drawAntenna(ctx, { x: x - 1, y: y - SCREEN_RISE }, antenna, antennaLit);
+	if (antenna) drawAntenna(ctx, { x: x + 2, y: y - SCREEN_RISE }, antenna, antennaLit);
 };
 
 // A lamp lit up, pulsing with `beat` (0 to 1): a halo of `hue` round (x, y)
@@ -526,15 +526,15 @@ export const drawBeacon = (ctx, { x, y }, hue, beat) => {
 	ctx.fillRect(x - 11, y - 11, 22, 22);
 };
 
-// A terminal's antenna, as a session started by another has on its screen: a mast up from the screen's top corner at
-// `at`, its lamp lit in the color of the session that started it, the one whose comm unit is that color; lit up
-// (`lit`, { hue, beat }) while its lineage is pointed at, the lamp bright in a pulsing halo
+// A terminal's antenna, as a session started by another has on its screen: a mast clipped to the screen's side at
+// its top corner, `at`, its lamp just over the screen; the lamp lit in the color of the session that started it, the one
+// whose comm unit is that color; lit up (`lit`, { hue, beat }) while its lineage is pointed at, bright in a pulsing halo
 export const drawAntenna = (ctx, { x, y }, color, lit) => {
-	rect(ctx, x - 1, y - 1, 3, 1, PALETTE.k);
-	rect(ctx, x, y - 4, 1, 3, PALETTE.l);
-	rect(ctx, x - 1, y - 7, 4, 4, PALETTE.k);
-	rect(ctx, x, y - 6, 2, 2, lit ? hsl(lit.hue, 85, 75) : color);
-	if (lit) drawBeacon(ctx, { x: x + 1, y: y - 5 }, lit.hue, lit.beat);
+	rect(ctx, x, y + 1, 3, 5, PALETTE.k);
+	rect(ctx, x + 1, y + 1, 1, 4, PALETTE.l);
+	rect(ctx, x, y - 3, 4, 4, PALETTE.k);
+	rect(ctx, x + 1, y - 2, 2, 2, lit ? hsl(lit.hue, 85, 75) : color);
+	if (lit) drawBeacon(ctx, { x: x + 2, y: y - 1 }, lit.hue, lit.beat);
 };
 
 // What its checkout hasn't shipped, as lamps along the screen's bezel under it: amber while files are changed and not
