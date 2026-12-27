@@ -41,7 +41,12 @@ const record = sessionId => {
 	return activity[sessionId];
 };
 
-export const onActivity = listener => listeners.add(listener);
+// Answers how to stop listening
+export const onActivity = listener => {
+	listeners.add(listener);
+
+	return () => listeners.delete(listener);
+};
 
 const announce = sessionId => listeners.forEach(listener => listener(sessionId));
 

@@ -1,7 +1,8 @@
 import { Notify, Tabs } from '@vanilla-bean/components';
 
 import { relativeTime } from '@vanilla-bean/components/utils/date';
-import { DESKTOP_KEY, desktopNotificationsOn, remember } from '../storage';
+import { toggleNotifications } from '../notify';
+import { desktopNotificationsOn } from '../storage';
 import confirmDialog from '../confirmDialog';
 
 import { anchorPlace, attachCommentText, attachCommentsText } from '../../shared/attachText';
@@ -122,7 +123,7 @@ export default class NotesPanel extends Panel {
 		this.showTab('chat');
 	}
 
-	// Desktop notifications for when this tab is in the background; asking permission needs a click, so it's here
+	// Notifications on this device; asking permission needs a click, so it's here
 	// The owner goes by the server's name for them, a guest by their invite's
 	whoYouAre() {
 		const label = element('div', 'guest-name');
@@ -137,17 +138,17 @@ export default class NotesPanel extends Panel {
 		const show = () => {
 			bell.replaceChildren(icon(desktopNotificationsOn() ? 'bell' : 'bell-slash'));
 			bell.title = desktopNotificationsOn()
-				? 'Desktop notifications on (while this tab is in the background)'
-				: 'Desktop notifications off';
+				? 'Notifications on: what your watched sessions need reaches this device'
+				: 'Notifications off';
 		};
 
 		bell.addEventListener('click', async () => {
-			if (!('Notification' in window)) return;
+			bell.disabled = true;
 
-			if (desktopNotificationsOn()) remember(DESKTOP_KEY, '');
-			else if ((await Notification.requestPermission()) === 'granted') remember(DESKTOP_KEY, 'yes');
+			const { on, why } = await toggleNotifications().finally(() => (bell.disabled = false));
 
 			show();
+			if (why) new Notify({ intent: on ? 'info' : 'warning', content: why, timeout: 12_000 });
 		});
 		show();
 

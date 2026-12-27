@@ -17,12 +17,13 @@ import { initNames } from './names';
 import { initSessionStarts } from './sessionStarts';
 import { initNotes } from './notes';
 import { initReviews } from './reviews';
+import { initPush } from './push';
 import { initProjects, setProjectsRoot } from './projects';
 import { initMotherHub } from './motherHub';
 import { sweepCredentials } from './sessions/attachSocket';
 import { sweepSideShells } from './sessions/sideShell';
 import { setHolderFolder } from './sessions/holder';
-import { adoptHeldSessions, runningSession, setClaudePath } from './sessions/running';
+import { adoptHeldSessions, allRunning, runningSession, setClaudePath } from './sessions/running';
 import { startPreview } from './preview';
 import { initShares, onSharesChange, watchShares } from './shares';
 import { initSounds } from './sounds';
@@ -56,7 +57,7 @@ import { initSweep, sweep, SWEEP_READ_WITHIN_MS } from './sweep';
 import { initWatches } from './watch';
 import { initDefinedWatches } from './definedWatches';
 import { openWorkOf } from './openWork';
-import { listAllSessions } from './sessions/stored';
+import { listAllSessions, toSummary } from './sessions/stored';
 import { meterOf } from './cacheMeter';
 import removeSession from './removeSession';
 import { sessionRecord } from './sessions/record';
@@ -177,6 +178,16 @@ lastRun.stops.push(
 			return record ? meterOf(id, record.cwd) : null;
 		},
 		remove: id => removeSession(id, { by: 'brief' }),
+	}),
+);
+lastRun.stops.push(
+	await initPush(options.data, {
+		summary: async id => {
+			const record = await sessionRecord(id);
+
+			return record && toSummary({ owner: true })({ sessionId: id, ...record.stored, cwd: record.cwd });
+		},
+		running: [...allRunning()].map(({ id }) => id),
 	}),
 );
 lastRun.stops.push(

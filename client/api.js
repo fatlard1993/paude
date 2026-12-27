@@ -363,6 +363,10 @@ export const splitClash = async (id, other, remote) => {
 	return readProgress(response, () => {});
 };
 
+// The key a browser's push subscription is made with: { key }
+export const getPushKey = async () => await GET('/api/push', { invalidateAfter: 0 });
+export const addPush = async subscription => await POST('/api/push', { body: subscription });
+
 // Out of the lists, or back in: several at once
 export const archiveSessions = async (ids, archived) =>
 	await POST('/api/sessions/archive', { body: { ids, archived } });

@@ -91,6 +91,7 @@ import {
 	projectActivity,
 	removeProject,
 } from '../projects';
+import { isSubscription, pushKey, subscribe } from '../push';
 import { sessionRecord } from '../sessions/record';
 import { acceptTrust } from '../sessions/trust';
 import { GitError, headCommit } from '../git';
@@ -730,6 +731,22 @@ const sessionsRoutes = async (request, server) => {
 		console.error(
 			`The universe view could not draw a frame: ${String(message).slice(0, 500)}\n${String(stack ?? '').slice(0, 4000)}`,
 		);
+
+		return new Response(null, { status: 204 });
+	}
+
+	// Alerts to a browser with no page open: the key its subscription is made with, and that subscription left here. One
+	// the browser ends is forgotten when its push service says so. The owner's: a guest's alerts come from their open page
+	if (pathname === '/api/push') {
+		if (!identity.owner) return new Response("Push alerts are the owner's", { status: 403 });
+		if (request.method === 'GET') return Response.json({ key: pushKey() });
+
+		const given = await request.json().catch(() => null);
+
+		if (request.method !== 'POST' || !isSubscription(given))
+			return new Response("That isn't a subscription at a push service paude knows", { status: 400 });
+
+		await subscribe(given, credentialOf(request));
 
 		return new Response(null, { status: 204 });
 	}

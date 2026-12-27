@@ -63,6 +63,18 @@ When a watched session starts waiting on you or has news, you get a notification
 - in the browser, once the bell in the chat panel is on (the tab title also counts the sessions waiting on you)
 - in the terminal, through kitty, iTerm2, WezTerm and others that show them
 
+#### On a phone, with paude closed
+
+Turn on the bell in the chat panel on the phone. From then on what your watched sessions need reaches it with paude closed: a question of Claude's with its words, or how much is new. Pressing one opens the session. It works the same in a computer's browser.
+
+- **What it needs.** paude opened over HTTPS with a certificate the phone trusts. On an iPhone or iPad, add paude to the Home Screen (Share, then **Add to Home Screen**) and turn the bell on there. If alerts can't come with paude closed, the bell says why.
+- **When it comes.** About ten seconds after it happens, so a question answered at once at your desk doesn't buzz the phone. News in a session you have open somewhere counts as seen; a question comes either way.
+- **Which sessions.** Those on the paude you turned it on at. For another machine's, open that paude on the phone and turn on its bell.
+- **Who sees it.** The alert goes through the push service of the browser's maker (Google, Apple, Mozilla or Microsoft), encrypted for the phone, so the service sees that something was sent and when, and not what it says.
+- **When it ends.** With the bell turned off, or with the phone's login: logged out, or its password changed. Opening paude on the phone while logged in keeps it going.
+
+These alerts are the owner's. A guest's come while their page is open.
+
 ## How long a session lasts
 
 A session's bar shows how long it lasts by name, as does the start of its title in session lists, and its menu changes that whenever:
