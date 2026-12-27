@@ -4511,6 +4511,76 @@ test(
 );
 
 test(
+	'a watch follows a session chosen in its row, and a turn ending there brings what its check found to the watch',
+	async () => {
+		const server = await startServer({});
+
+		await server.defineWatch('helper', {
+			'watch.json': JSON.stringify({
+				title: 'Helper',
+				checks: { stuck: { sessions: { on: ['turn'] }, prompt: 'stuck.md' } },
+			}),
+			'stuck.md': 'Is it stuck?',
+		});
+
+		const { browser, page } = await openBrowser('dom');
+		const helper = async () => (await (await server.api('/api/watches')).json()).find(({ name }) => name === 'helper');
+		const press = async (selector, text) => {
+			const where = await centerOf(page, selector, text);
+
+			await page.mouse.click(where.x, where.y);
+		};
+
+		try {
+			const id = await server.newSession();
+			const other = await server.newSession();
+
+			await page.goto(await server.loginLink(''));
+			await press('button[title^="Watches"]');
+			await page.waitForSelector('.watch');
+			await press('.watch .opener', 'Helper');
+			await page.waitForSelector(`select[aria-label="Session to follow"] option[value="${id}"]`);
+			await page.select('select[aria-label="Session to follow"]', id);
+			await eventually(async () => expect((await helper()).follows.map(each => each.id)).toEqual([id]));
+			await page.waitForSelector('button[title^="Stop following"]');
+
+			expect((await server.paude('watch', 'helper', 'on')).code).toBe(0);
+
+			const own = (await helper()).session;
+			const refused = await server.paude('watch', 'helper', 'follow', own);
+
+			expect(refused.code).not.toBe(0);
+			expect(refused.err).toContain("a watch's own session");
+
+			await server.hook(other, { hook_event_name: 'Stop' });
+			await server.hook(id, { hook_event_name: 'Stop' });
+			await eventually(async () =>
+				expect((await helper()).checks.stuck.open).toMatchObject([{ line: 'going in circles', session: { id } }]),
+			);
+			// The list reads itself again only every half minute
+			await page.reload();
+			await page.waitForSelector('.watch');
+			await press('.watch .opener', 'Helper');
+			await eventually(async () =>
+				expect(await page.$$eval('.watch', rows => rows.map(row => row.innerText).join())).toContain(
+					'going in circles',
+				),
+			);
+			if (process.env.WATCH_SHOTS) await page.screenshot({ path: `${process.env.WATCH_SHOTS}/follow.png` });
+
+			await press('button[title^="Stop following"]');
+			await eventually(async () =>
+				expect(await helper()).toMatchObject({ follows: [], checks: { stuck: { open: [] } } }),
+			);
+		} finally {
+			await browser.close();
+			await server.stop();
+		}
+	},
+	TIMEOUT_MS * 2,
+);
+
+test(
 	'a watch described in the list, or with `paude watch new`, starts a session told how to write it, and turns nothing on',
 	async () => {
 		const server = await watchServer();

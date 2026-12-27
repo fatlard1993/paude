@@ -10,6 +10,8 @@ test('a watch of your own is shown, turned, set and run by name', () => {
 		body: { set: { key: 'AFTER_HOURS_NAME', value: 'Sam Lee' } },
 	});
 	expect(parseDefined(['oncall', 'run', 'day-sweep'])).toEqual({ name: 'oncall', body: { run: 'day-sweep' } });
+	expect(parseDefined(['helper', 'follow', 's1'])).toEqual({ name: 'helper', body: { follow: 's1' } });
+	expect(parseDefined(['helper', 'unfollow', 's1'])).toEqual({ name: 'helper', body: { unfollow: 's1' } });
 	expect(parseDefined(['oncall', 'set', 'ME']).error).toContain('"set ME" isn\'t one of those');
 });
 
@@ -39,6 +41,29 @@ test("a watch's checks show their last run, a failure in full, and what each lef
 	expect(text).toContain('Values not set yet: AFTER_HOURS_NAME');
 	expect(text).toContain('  day-sweep (4,34 6-17 * * 1-5): ran 0m ago, 1 open\n    a: alarm');
 	expect(text).toContain('off-hours (7,37 0-5,18-23 * * *): failed 0m ago: it could not look');
+});
+
+test('a check that follows sessions says which, and each open item the session it is in', () => {
+	const text = formatDefined({
+		name: 'helper',
+		title: 'Helper',
+		on: true,
+		session: 's1',
+		follows: [{ id: 's2', title: 'Fix the login' }],
+		waiting: 0,
+		checks: {
+			stuck: {
+				follows: 'sessions chosen by hand, on turn',
+				run: null,
+				open: [{ key: 'loop', line: 'going in circles', session: { id: 's2', title: 'Fix the login' } }],
+			},
+		},
+	});
+
+	expect(text).toContain(
+		'  stuck (sessions chosen by hand, on turn): not run yet\n    "Fix the login", loop: going in circles',
+	);
+	expect(text).toContain('Followed by hand: "Fix the login" (s2).');
 });
 
 const builtIn = { name: 'pull-requests', title: 'Pull requests', builtIn: true, items: [{}], ignore: [], waiting: 0 };

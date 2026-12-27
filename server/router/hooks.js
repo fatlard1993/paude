@@ -14,6 +14,7 @@ import { HANDOVER_WAIT_SECONDS, HOOK_EVENTS, hookSecret } from '../hookSettings'
 import { claudeActive, pingTurn } from '../keepWarm';
 import { commandEnded, commandStarting, commandsSettled, noteChanged } from '../commandEdits';
 import { beginHandover, summaryNotes, takeHandover } from '../compaction';
+import { noteHeard, sessionEvent } from '../followedSessions';
 import { keepGoing } from '../keepGoing';
 import { lookBack } from '../lookBack';
 import { limitHook } from '../usageLimit';
@@ -134,6 +135,7 @@ const hooksRoutes = async request => {
 
 	if (typeof id !== 'string' || !runningSession(id)) return new Response(null, { status: 204 });
 	trackProposals(id, payload);
+	noteHeard(id);
 	// What it has out in the background, from its transcript, which can be a moment behind the hook
 	for (const wait of BACKGROUND_READS_MS)
 		setTimeout(() => runningSession(id) && backgroundOf(runningSession(id)).catch(() => {}), wait);
@@ -217,6 +219,13 @@ const hooksRoutes = async request => {
 	// A keep-warm ping's turn isn't news, and edits nothing
 	if (claudeActive(id, payload)) return new Response(null, { status: 204 });
 	noteHook(runningSession(id), payload);
+
+	const happened =
+		{ Stop: 'turn', StopFailure: 'error' }[payload.hook_event_name] ?? (status === 'waiting' && 'question');
+
+	// Not waited for: Claude waits on its hook
+	if (happened)
+		sessionEvent(id, happened).catch(error => console.error('Waking the watches that follow a session failed:', error));
 	if (['PostToolUse', 'PostToolUseFailure'].includes(payload.hook_event_name)) {
 		await noteTool(
 			runningSession(id),

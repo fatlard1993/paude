@@ -99,13 +99,14 @@ import { isMoving, letOneHaveIt, split } from '../clashSettle';
 import { builtInNamed, builtInWatches, pullRequestWatch } from '../watch';
 import { newWatchBrief } from '../newWatch';
 import { BUILT_IN, WATCH_WORDS, watchOfSession } from '../watchSessions';
+import { runNow } from '../followedSessions';
 import {
 	definedOff,
 	definedOn,
 	definedState,
 	definitionsFolder,
 	listDefinitions,
-	runCheck,
+	setFollowing,
 	setValue,
 } from '../definedWatches';
 import { forgetStoredSessions, listAllSessions, listProjectSessions, toSummary } from '../sessions/stored';
@@ -1293,20 +1294,36 @@ const sessionsRoutes = async (request, server) => {
 	if (match) {
 		if (!identity.owner) return new Response('Only the owner sets the watches', { status: 403 });
 
-		const { on, set, run, ignore } = await request.json();
+		const { on, set, run, ignore, follow, unfollow } = await request.json();
 		const { name } = match;
 		const own = builtInNamed(name);
 
-		if (own && (set || run))
-			return new Response(`The ${name} watch is built in: it has no values to set or checks to run`, { status: 400 });
+		if (own && (set || run || follow || unfollow))
+			return new Response(
+				`The ${name} watch is built in: it has no values to set, checks to run or sessions to follow`,
+				{
+					status: 400,
+				},
+			);
 
 		try {
 			if (own) return Response.json(await setBuiltIn(identity, own, { on, ignore }));
 			if (set) await setValue(name, set.key, String(set.value ?? ''));
 			if (run) {
-				const ran = await runCheck(name, run);
+				const ran = await runNow(name, run);
 
 				if (ran.busy) return new Response(`The ${run} check of the ${name} watch is running already`, { status: 409 });
+			}
+			if (follow || unfollow) {
+				const id = String(follow ?? unfollow);
+
+				if (follow && !(await sessionRecord(id))) return new Response(`No session here is ${id}`, { status: 404 });
+				if (follow && watchOfSession(id))
+					return new Response("That's a watch's own session: following it would wake the watch without end", {
+						status: 400,
+					});
+
+				return Response.json(await setFollowing(name, id, Boolean(follow)));
 			}
 			if (on === false) return Response.json(await definedOff(name));
 			if (on === true)

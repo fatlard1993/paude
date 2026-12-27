@@ -6,11 +6,13 @@ import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { recordChange, setWatching } from './activity';
 import { parseCron } from './cron';
+import { readRule, ruleWords } from './followRule';
 import { typeWhenIdle } from './keepWarm';
 import { addChat } from './notes';
 import { configFile } from './serverSettings';
 import { BUILT_IN, WATCH_WORDS, setWatchSession } from './watchSessions';
 import { sessionEnvironment } from './sessions/PtySession';
+import { sessionRecord } from './sessions/record';
 import { claudeCommand, openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 
 // Watches defined outside paude, one folder each in ~/.config/paude/watches/<name>, its watch.json naming its rules,
@@ -20,7 +22,8 @@ import { claudeCommand, openSession, runningSession, startFailureOf, stopSession
 // saw and compares: only an item new or changed since reaches the session, typed in for its Claude to look into with
 // the person or said in its chat, and one that turns urgent reaches the person once through the notify command. A run
 // that finds nothing new reaches no one. paude tells each run when the last one that worked began, and what it left
-// open, so a check keeps no files of its own.
+// open, so a check keeps no files of its own. A check can follow sessions instead of a schedule (followedSessions.js): a
+// run then looks at one of them, and what it left open is kept apart for each.
 
 const CHECK_TIMEOUT_MS = 10 * 60 * 1000;
 const NOTIFY_TIMEOUT_MS = 20 * 1000;
@@ -31,18 +34,30 @@ export const MARK = 'watch from paude, not the person:';
 // How far back the first run of a check looks
 export const FIRST_LOOK_MS = 35 * 60 * 1000;
 export const DEFAULT_MODEL = 'sonnet';
+// A check on sessions runs as often as they end a turn
+export const FOLLOW_MODEL = 'haiku';
 const RECENT = 100;
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export const definitionsFolder = () => configFile('watches');
 
 let dataDir;
-// { [name]: state }, a state each: { on, session, vars, checks: { [check]: { since, run, items } }, waiting, recent }
+// { [name]: state }, a state each: { on, session, vars, follows: [session followed by hand], checks: { [check]: { since,
+// run, items } }, waiting, recent }; a check that follows sessions keeps { run, sessions: { [id]: { title, since, items } } }
 const states = new Map();
 const running = new Set();
 let timers = [];
 
-const EMPTY = () => ({ on: false, session: null, vars: {}, checks: {}, waiting: [], recent: [], error: null });
+const EMPTY = () => ({
+	on: false,
+	session: null,
+	vars: {},
+	follows: [],
+	checks: {},
+	waiting: [],
+	recent: [],
+	error: null,
+});
 const stateFile = name => path.join(dataDir, 'defined-watches', `${name}.json`);
 const stateOf = name => {
 	if (!states.has(name)) states.set(name, EMPTY());
@@ -50,6 +65,10 @@ const stateOf = name => {
 	return states.get(name);
 };
 const save = name => dataDir && writeJsonFile(stateFile(name), () => stateOf(name));
+
+export const isOn = name => stateOf(name).on;
+export const anyOn = () => [...states.values()].some(({ on }) => on);
+export const followsOf = name => stateOf(name).follows;
 
 // {{NAME}} filled from the watch's values, and {{WATCH_DIR}} with its folder; a name with no value is left as it is,
 // for `unfilled` to find
@@ -59,7 +78,8 @@ export const fill = (text, vars) =>
 export const unfilled = text => [...new Set([...String(text).matchAll(/\{\{([A-Z0-9_]+)\}\}/g)].map(([, key]) => key))];
 
 // A definition as its folder has it, its files read: { name, folder, title, rules, brief, allow, deny, settingSources,
-// notify, checks: { [check]: { cron, schedule, prompt, model } } }, or { name, error }
+// notify, checks: { [check]: { cron, schedule, prompt, model } } }, or { name, error }; a check that follows sessions has
+// `sessions` (followRule's) in place of cron and schedule
 export const readDefinition = async (name, folder = path.join(definitionsFolder(), name)) => {
 	try {
 		if (!NAME.test(name)) throw new Error('a watch is named in lower case letters, digits and dashes');
@@ -75,9 +95,14 @@ export const readDefinition = async (name, folder = path.join(definitionsFolder(
 		const text = file => (file ? Bun.file(path.join(folder, file)).text() : '');
 		const checks = {};
 
-		for (const [check, { cron, prompt, model = DEFAULT_MODEL }] of Object.entries(spec.checks ?? {})) {
+		for (const [check, { cron, sessions, prompt, model }] of Object.entries(spec.checks ?? {})) {
 			if (!NAME.test(check)) throw new Error(`check "${check}": named in lower case letters, digits and dashes`);
-			checks[check] = { cron, schedule: parseCron(cron), prompt: await text(prompt), model };
+			if (cron !== undefined && sessions !== undefined)
+				throw new Error(`check "${check}": it runs on a schedule (cron) or follows sessions, not both`);
+			checks[check] =
+				sessions === undefined
+					? { cron, schedule: parseCron(cron), prompt: await text(prompt), model: model ?? DEFAULT_MODEL }
+					: { sessions: readRule(sessions), prompt: await text(prompt), model: model ?? FOLLOW_MODEL };
 		}
 
 		return {
@@ -152,9 +177,10 @@ export const setupOf = (definition, vars) => ({
 
 // What a check's Claude is told around the check's own prompt: since when to look, what its last run left open, and
 // the answer paude reads
-export const checkPrompt = (definition, check, { since, open, vars, now = new Date() }) =>
+export const checkPrompt = (definition, check, { since, open, vars, followed, now = new Date() }) =>
 	[
 		fill(definition.checks[check].prompt, vars),
+		...(followed ? [followed.words(since)] : []),
 		`It is ${now.toString()}. Look at what happened since ${new Date(since).toISOString()} (${new Date(since).toString()}): the last run of this check that worked began then.`,
 		open.length
 			? `Still open from the last run, each under its key, with when it was first seen (check each again; one still open keeps its key):\n${open.map(item => `- ${item.key} (since ${item.firstSeen}): ${item.line}`).join('\n')}`
@@ -298,14 +324,31 @@ const lineOf = (check, { kind, item }) =>
 // which watch and check want the person
 export const pushOf = (definition, check, item) => item.push || `${definition.title}: the ${check} check needs you`;
 
+const newCheck = () => ({ since: null, run: null, items: {} });
+
+// Where a check keeps what it last saw: the check's own, or apart for each session it follows
+const seenBy = (state, check, followed) => {
+	const checkState = (state.checks[check] ??= newCheck());
+
+	if (!followed) return checkState;
+
+	const seen = ((checkState.sessions ??= {})[followed.id] ??= { since: null, items: {} });
+
+	seen.title = followed.title;
+
+	return seen;
+};
+
 // What a run found, compared with the last: each change said, typed in, or sent to the notify command
-export const applyRun = async (definition, check, found, { at, notify = notifyRun } = {}) => {
+// `followed`: the session it looked at, when it follows sessions
+export const applyRun = async (definition, check, found, { at, notify = notifyRun, followed } = {}) => {
 	const { name } = definition;
 	const state = stateOf(name);
-	const checkState = (state.checks[check] ??= { since: null, run: null, items: {} });
-	const { items, events } = compareItems(checkState.items, found, at);
+	const seen = seenBy(state, check, followed);
+	const { items, events } = compareItems(seen.items, found, at);
+	const from = followed ? `${check}, "${followed.title}" (${followed.id})` : check;
 
-	checkState.items = items;
+	seen.items = items;
 	for (const event of events) {
 		const { item } = event;
 
@@ -320,11 +363,12 @@ export const applyRun = async (definition, check, found, { at, notify = notifyRu
 			continue;
 		}
 		if (event.kind === 'settled' && !item.look && !item.urgent) continue;
-		if (event.kind !== 'settled' && item.look) state.waiting.push({ check, ...event, at });
-		else await say(name, lineOf(check, event));
+		if (event.kind !== 'settled' && item.look)
+			state.waiting.push({ check: from, ...event, at, ...(followed && { followed: followed.id }) });
+		else await say(name, lineOf(from, event));
 		state.recent = [
 			...state.recent,
-			{ check, kind: event.kind, key: item.key, line: item.line, at, look: item.look, urgent: item.urgent },
+			{ check: from, kind: event.kind, key: item.key, line: item.line, at, look: item.look, urgent: item.urgent },
 		].slice(-RECENT);
 	}
 
@@ -336,9 +380,9 @@ export const applyRun = async (definition, check, found, { at, notify = notifyRu
 export const runCheck = async (
 	name,
 	check,
-	{ run = spawnRun, notify, definitionOf = readDefinition, now = new Date() } = {},
+	{ run = spawnRun, notify, definitionOf = readDefinition, now = new Date(), followed } = {},
 ) => {
-	const key = `${name}/${check}`;
+	const key = [name, check, followed?.id].filter(Boolean).join('/');
 
 	if (running.has(key)) return { busy: true };
 	running.add(key);
@@ -349,17 +393,22 @@ export const runCheck = async (
 		if (!definition.checks[check]) throw new Error(`The ${name} watch has no check called ${check}`);
 
 		const state = stateOf(name);
-		const checkState = (state.checks[check] ??= { since: null, run: null, items: {} });
+		const checkState = (state.checks[check] ??= newCheck());
+		const seen = seenBy(state, check, followed);
 		const vars = { ...state.vars, WATCH_DIR: definition.folder };
-		const since = checkState.since ?? new Date(now.getTime() - FIRST_LOOK_MS).toISOString();
+		const since = seen.since ?? new Date(now.getTime() - FIRST_LOOK_MS).toISOString();
 		const prompt = checkPrompt(definition, check, {
 			since,
-			open: Object.values(checkState.items),
+			open: Object.values(seen.items),
 			vars,
 			now,
+			followed,
 		});
+		// Not the whole prompt: a followed session's words may hold a {{NAME}} of their own
 		const missing = unfilled(
-			[prompt, ...definition.allow, ...definition.deny].map(text => fill(text, vars)).join('\n'),
+			[definition.checks[check].prompt, ...definition.allow, ...definition.deny]
+				.map(text => fill(text, vars))
+				.join('\n'),
 		);
 		const at = now.toISOString();
 
@@ -370,14 +419,14 @@ export const runCheck = async (
 			const { answer, cost, turns } = answerOf(
 				await run(runCheckCommand(definition, check, prompt, vars), os.homedir()),
 			);
-			const events = await applyRun(definition, check, itemsOf(answer), { at, notify });
+			const events = await applyRun(definition, check, itemsOf(answer), { at, notify, followed });
 
 			if (checkState.run?.error) await say(name, `paude's ${check} check of the ${name} watch works again.`);
-			checkState.since = at;
+			seen.since = at;
 			checkState.run = {
 				at,
 				error: null,
-				found: Object.keys(checkState.items).length,
+				found: openOf(checkState).length,
 				changes: events.length,
 				cost,
 				turns,
@@ -420,13 +469,21 @@ export const deliver = async (name, { open = openSession, type = typeWhenIdle } 
 	await save(name);
 };
 
+// What a check left open, in each session it follows when it does: a session's items with the session they're of
+const openOf = checkState => [
+	...Object.values(checkState?.items ?? {}),
+	...Object.entries(checkState?.sessions ?? {}).flatMap(([id, { title, items }]) =>
+		Object.values(items).map(item => ({ ...item, session: { id, title } })),
+	),
+];
+
 // The checks due this minute, on every watch that's on
 export const dueChecks = (definitions, at, isOn = name => stateOf(name).on) =>
 	definitions
 		.filter(definition => !definition.error && isOn(definition.name))
 		.flatMap(definition =>
 			Object.entries(definition.checks)
-				.filter(([, { schedule }]) => schedule.matches(at))
+				.filter(([, { schedule }]) => schedule?.matches(at))
 				.map(([check]) => ({ name: definition.name, check })),
 		);
 
@@ -491,6 +548,7 @@ export const definedState = async name => {
 		on: state.on,
 		session: state.session,
 		vars: state.vars,
+		follows: await Promise.all(state.follows.map(async id => ({ id, title: (await sessionRecord(id))?.title || id }))),
 		missing: definition.error
 			? []
 			: unfilled(
@@ -500,14 +558,15 @@ export const definedState = async name => {
 				).filter(key => !(key in state.vars) && key !== 'NAME' && key !== 'WATCH_DIR'),
 		waiting: state.waiting.length,
 		checks: Object.fromEntries(
-			Object.entries(definition.checks ?? {}).map(([check, { cron, model }]) => [
+			Object.entries(definition.checks ?? {}).map(([check, { cron, sessions, model }]) => [
 				check,
 				{
 					cron,
+					...(sessions && { sessions, follows: ruleWords(sessions) }),
 					model,
 					since: state.checks[check]?.since ?? null,
 					run: state.checks[check]?.run ?? null,
-					open: Object.values(state.checks[check]?.items ?? {}),
+					open: openOf(state.checks[check]),
 				},
 			]),
 		),
@@ -525,6 +584,38 @@ export const setValue = async (name, key, value) => {
 	await save(name);
 
 	return definedState(name);
+};
+
+const forgetSeen = (state, id) => {
+	for (const { sessions } of Object.values(state.checks)) delete sessions?.[id];
+	state.waiting = state.waiting.filter(({ followed }) => followed !== id);
+};
+
+// A session followed by hand, or no longer, by every check of the watch that follows sessions
+export const setFollowing = async (name, id, following) => {
+	const definition = await readDefinition(name);
+
+	if (definition.error) throw new Error(definition.error);
+	if (!Object.values(definition.checks).some(({ sessions }) => sessions))
+		throw new Error(`The ${name} watch has no check that follows sessions ("sessions" in its watch.json)`);
+
+	const state = stateOf(name);
+
+	state.follows = [...state.follows.filter(each => each !== id), ...(following ? [id] : [])];
+	if (!following) forgetSeen(state, id);
+	await save(name);
+
+	return definedState(name);
+};
+
+// Deleted, a session is followed by none, and what was left open in it goes with it
+export const unfollowDeleted = async id => {
+	for (const [name, state] of states) {
+		if (!state.follows.includes(id) && !Object.values(state.checks).some(({ sessions }) => sessions?.[id])) continue;
+		state.follows = state.follows.filter(each => each !== id);
+		forgetSeen(state, id);
+		await save(name);
+	}
 };
 
 // On: a session of the machine's own, told the watch's rules and started on its brief, or the one it had started again

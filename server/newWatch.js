@@ -1,3 +1,5 @@
+import { EVENTS, SILENCE_MINUTES } from './followRule';
+
 // A watch made from a description: the opening prompt of a session that writes its folder with the person, tries a
 // check, and leaves turning it on to them
 
@@ -37,6 +39,13 @@ export const newWatchBrief = (description, { folder, taken }) =>
 			"- `rules` is what the watch's session is told, and `brief` what it starts on. The session is read only too.",
 			'- `model` is sonnet unless the check says; haiku does for a simple look. Run it no more often than it needs: each run is a Claude turn on my usage.',
 			"- `{{NAME}}`, in capitals, is a value of this machine's, set with `paude watch <name> set NAME value`. `{{WATCH_DIR}}` is the watch's folder. Put no password or token in any of it.",
+		].join('\n'),
+		[
+			"A check can follow this machine's Claude sessions in place of a schedule. In `checks`, give it `sessions` instead of `cron`:",
+			'```\n"stuck": { "sessions": { "project": "app", "on": ["turn", "question"] }, "prompt": "stuck.md" }\n```',
+			`- \`project\`, \`title\` and \`branch\` each take a name or a list, \`*\` standing for anything, and all that are given must match. With none of them (\`{}\`) it follows only the sessions I choose by hand, with \`paude watch <name> follow <session>\` or in the Watches list.`,
+			`- \`on\` is any of ${EVENTS.join(', ')} (all of them unless it says), and \`silence\` how many minutes without a word from one at work or waiting count as one (${SILENCE_MINUTES} unless it says).`,
+			"- Each run looks at one session, and paude gives it what came in that session since the check last looked, so the prompt says only what to look for. It's haiku unless `model` says. The watch reports; it sends the sessions nothing unless I say yes to a `paude ask` of its session's.",
 		].join('\n'),
 		[
 			'Do this:',

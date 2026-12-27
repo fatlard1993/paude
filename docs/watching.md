@@ -249,13 +249,13 @@ A short-lived session is ended and deleted (transcript, chat and comments, and i
 
 ## The list of watches
 
-A watch looks at something for you on a schedule and brings what it finds to a session of its own. paude has two built in, one on [your pull requests](#watching-your-pull-requests) and one on [the reviews asked of you](#watching-for-reviews-asked-of-you), and lists [the ones you define](#watches-of-your-own) beside them. Each has a switch and a session of its own.
+A watch looks at something for you, on a schedule or as your sessions go on, and brings what it finds to a session of its own. paude has two built in, one on [your pull requests](#watching-your-pull-requests) and one on [the reviews asked of you](#watching-for-reviews-asked-of-you), and lists [the ones you define](#watches-of-your-own) beside them. Each has a switch and a session of its own.
 
 The binoculars on the home page's bar open the list. In the universe it's the **Watches** tab at the ship's side, from the bridge's menu or **w**. Opening it turns nothing on. The box under it [makes a new watch from a description](#describing-one).
 
 Opened from a machine logged into your other paudes, it lists each machine's watches under the machine's name, and what you press acts on that machine: a watch runs, and its session starts, where you turned it on. Watching the same thing on two machines tells you of it twice. In the universe a reactor's **Watches** (**w**) shows its machine's alone.
 
-Each watch's row says whether it's on, what it holds (or, off, what turning it on would do) and anything that stops it working, with a button to turn it on or off and one to open its session. If a watch is on but its session was deleted, **New session** starts another. Pressing the row opens what the watch found and its settings: the pull request watch's ignored logins, or the values a watch of your own still needs.
+Each watch's row says whether it's on, what it holds (or, off, what turning it on would do) and anything that stops it working, with a button to turn it on or off and one to open its session. If a watch is on but its session was deleted, **New session** starts another. Pressing the row opens what the watch found and its settings: the pull request watch's ignored logins, or the values a watch of your own still needs and the sessions it [follows by hand](#following-sessions).
 
 ## Watching your pull requests
 
@@ -355,7 +355,7 @@ It works as the pull request watch does: the same reads every five minutes, the 
 
 ## Watches of your own
 
-A watch of your own runs checks you write, each on a schedule of its own, and brings what they find to a session of the machine's own, kept warm when it starts, as the pull request watch does. An on-call week is the kind of thing it's for: sweeps of the alert channels every half hour, a quieter watch for pages overnight, a check on ship days, a brief each morning.
+A watch of your own runs checks you write, each on a schedule of its own or [as sessions go on](#following-sessions), and brings what they find to a session of the machine's own, kept warm when it starts, as the pull request watch does. An on-call week is the kind of thing it's for: sweeps of the alert channels every half hour, a quieter watch for pages overnight, a check on ship days, a brief each morning.
 
 ### Describing one
 
@@ -388,7 +388,7 @@ Each watch is a folder in `~/.config/paude/watches/`, named in lower case letter
 
 | Field | What it is |
 | --- | --- |
-| `checks` | Each check's schedule, as cron writes it in this machine's local time, its prompt's file, and its model (Sonnet unless it says) |
+| `checks` | Each check's schedule, as cron writes it in this machine's local time, or [the sessions it follows](#following-sessions), its prompt's file, and its model (Sonnet unless it says) |
 | `rules` | What the watch's session is told, added to Claude's own rules |
 | `brief` | What the session starts on when the watch is turned on: a read-in, say |
 | `allow`, `deny` | What the checks and the session may and may not do, as Claude Code's permission rules have them |
@@ -410,13 +410,42 @@ paude compares the answer with the last one:
 
 A run that fails (Claude Code failing, an answer paude can't read, or a check that says it couldn't look because a tool was refused) is said in the session once, and its recovery once. The next run looks again from where the last good one began, so nothing between is missed.
 
+### Following sessions
+
+A check can look at your Claude sessions instead of the world outside: which one is stuck, going in circles, about to do something you said not to, or done and waiting for the next thing. Give it `sessions` in place of `cron`, and a prompt that says what to look for:
+
+```json
+"checks": {
+	"stuck": {
+		"sessions": { "project": ["app", "api-*"], "on": ["turn", "question", "silence"], "silence": 20 },
+		"prompt": "stuck.md"
+	}
+}
+```
+
+| Field | What it is |
+| --- | --- |
+| `project`, `title`, `branch` | The rule: a name or a list of them, `*` standing for anything. A session has to match each one given |
+| `on` | What wakes the check: `turn` (a turn ended), `question` (Claude asks you something), `error` (a turn stopped on one), `silence`. All four unless it says |
+| `silence` | How many minutes without a word, from a session at work or waiting on you, count as a silence: 30 unless it says, 5 at least |
+
+With no rule (`"sessions": {}`) it follows only the sessions you choose by hand: from the watch's row or panel, or with `paude watch <name> follow <session>`. Ones chosen by hand are followed beside any the rule takes in, by every check of the watch that follows sessions.
+
+Each run looks at one session, on Haiku unless the check's `model` says. paude gives it what came in that session since the check last looked there: the prompts, what Claude did and said, and what it's asking. What it answers is compared, and told, as any check's is, with the session's name, and what it left open is kept apart for each session.
+
+- A run starts a few seconds after what woke it, and a session's turns wake a check at most once in two minutes. Every run is a Claude turn on your usage, so a rule that takes in busy sessions costs more than one that names a few.
+- A question you answer within those seconds wakes nothing, and a silence is told once.
+- Only running sessions of this machine's paude are followed, and never a watch's own session.
+- The watch only reports. Its session sends a followed one nothing unless you say yes to a `paude ask` it proposes.
+
 ### From the command line
 
 - `paude watch list` shows every watch, those built in too, with each check's last run and what it left open.
 - `paude watch <name>` shows one, and `--json` gives it for a script or a Claude.
 - `paude watch <name> on` starts its session on the watch's brief and runs its checks on their schedules. `off` stops the checks and leaves the session.
 - `paude watch <name> set NAME value` sets a value.
-- `paude watch <name> run <check>` runs a check now, which is how to try one. It exits non-zero if the check failed.
+- `paude watch <name> follow <session>` follows a session by hand, given its id, and `unfollow` stops.
+- `paude watch <name> run <check>` runs a check now, which is how to try one. A check that follows sessions looks at each running one it follows. It exits non-zero if the check failed.
 
 Inside the watch's session, its Claude sets the watch's values with `paude watch set NAME value`, through the session's own `$PAUDE_START`, so it holds no login. The on-call brief uses this to record who is on call after hours once it has found out. The session may hand work on with `paude ask` and `paude start` as the pull request watch's does, asking you first, and is never allowed to edit a file.
 

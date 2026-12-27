@@ -62,9 +62,9 @@ paude watch reviews [on|off]
                          watch for reviews asked of you, in a session of its own
 paude watch new "<what to watch>"
                          describe a watch: a session writes it with you, and it stays off until you turn it on
-paude watch <name> [on|off|set <NAME> <value>|run <check>]
-                         a watch defined in ~/.config/paude/watches/<name>: its checks run on their schedules, what's new
-                         reaches its session; "paude watch list" shows every watch
+paude watch <name> [on|off|set <NAME> <value>|run <check>|follow <session>|unfollow <session>]
+                         a watch defined in ~/.config/paude/watches/<name>: its checks run on their schedules, or as
+                         the sessions it follows go on, what's new reaches its session; "paude watch list" shows every watch
 paude tailscale [off]    put this machine's paude on your tailnet with HTTPS, as https://<machine>.<tailnet>.ts.net; --preview-port <port> for shares when 8444 isn't allowed
 paude serve              run this machine's paude in the foreground instead (--projects, --host, --port, --data, --claude)
 

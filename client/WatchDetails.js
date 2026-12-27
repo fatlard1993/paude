@@ -1,15 +1,16 @@
 import { Component, List, Notify, styled } from '@vanilla-bean/components';
 import { relativeTime } from '@vanilla-bean/components/utils/date';
 
-import { getWatches, setWatch } from './api';
+import { getRecentSessions, getRemoteSessions, getWatches, setWatch } from './api';
 import { button, element, literal } from './dom';
-import { PULL_REQUESTS, changeWords, needsYou, pullRequestName } from './watchWords';
+import { PULL_REQUESTS, canFollow, changeWords, needsYou, pullRequestName } from './watchWords';
 
 // What a watch found and what it's set to, the same in the list of watches and beside the watch's session:
 // `show(watch)` draws it. `changed` is told once a setting is saved; `remote`
 // is the address of the paude it's on, when that's another.
 
 const LATELY = 8;
+const TO_CHOOSE_FROM = 50;
 
 const Sheet = styled(
 	Component,
@@ -175,15 +176,16 @@ const gitHubSections = watch => [
 ];
 
 const checkSections = watch =>
-	Object.entries(watch.checks ?? {}).flatMap(([check, { cron, run, open }]) =>
+	Object.entries(watch.checks ?? {}).flatMap(([check, { cron, follows, run, open }]) =>
 		section(check, [
 			[
 				run?.error
 					? element('span', 'warn', `failed ${relativeTime(run.at)}: ${run.error}`)
-					: element('span', 'quiet', `${run ? `ran ${relativeTime(run.at)}` : 'not run yet'} · ${cron}`),
+					: element('span', 'quiet', `${run ? `ran ${relativeTime(run.at)}` : 'not run yet'} · ${follows ?? cron}`),
 			],
 			...open.map(item => [
 				element('span', '', item.line),
+				...(item.session ? [element('span', 'quiet', item.session.title)] : []),
 				...(item.urgent ? [element('span', 'warn', 'urgent')] : []),
 			]),
 		]),
@@ -214,13 +216,15 @@ export default class WatchDetails extends Sheet {
 
 	show(watch) {
 		const found = watch.builtIn ? gitHubSections(watch) : checkSections(watch);
-		const set = JSON.stringify([watch.ignore, watch.missing]);
+		const set = JSON.stringify([watch.ignore, watch.missing, watch.follows]);
 
 		this.found.replaceChildren(...(found.length ? found : [element('span', 'quiet', 'Nothing found yet.')]));
 		// Left as they are until a setting changes, so what's being typed in one isn't lost to a reading
 		if (set === this.set) return;
 		this.set = set;
-		this.settings.replaceChildren(...(watch.name === PULL_REQUESTS ? this.ignored(watch) : this.values(watch)));
+		this.settings.replaceChildren(
+			...(watch.name === PULL_REQUESTS ? this.ignored(watch) : [...this.values(watch), ...this.followed(watch)]),
+		);
 	}
 
 	async saved(answer) {
@@ -268,6 +272,42 @@ export default class WatchDetails extends Sheet {
 		const { ignore } = read.body.find(({ name }) => name === PULL_REQUESTS);
 
 		return this.saved(await setWatch(PULL_REQUESTS, { ignore: change(ignore) }, remote));
+	}
+
+	// The sessions chosen by hand, and the others here to choose from, read when the list is opened
+	followed(watch) {
+		if (!canFollow(watch)) return [];
+
+		const { remote } = this.options;
+		const follows = watch.follows ?? [];
+		const chosen = element('div', 'logins');
+		const choice = element('select');
+		const follow = async body => this.saved(await setWatch(watch.name, body, remote));
+
+		chosen.append(
+			...follows.map(({ id, title }) =>
+				button(`${title} ×`, () => follow({ unfollow: id }), { title: `Stop following ${title}` }),
+			),
+		);
+		choice.setAttribute('aria-label', 'Session to follow');
+		choice.append(new Option('Follow a session...', ''));
+		choice.addEventListener('change', () => choice.value && follow({ follow: choice.value }));
+
+		const options = { searchParameters: { limit: TO_CHOOSE_FROM } };
+
+		(remote ? getRemoteSessions(remote, options) : getRecentSessions(options)).then(({ body, response }) => {
+			if (!response?.ok) return choice.append(new Option("The sessions there couldn't be read", ''));
+
+			const taken = new Set([watch.session, ...follows.map(({ id }) => id)]);
+
+			choice.append(
+				...body
+					.filter(({ id }) => !taken.has(id))
+					.map(({ id, title, project }) => new Option(project ? `${title} (${project})` : title, id)),
+			);
+		});
+
+		return [element('h3', '', 'Sessions followed by hand'), ...(follows.length ? [chosen] : []), choice];
 	}
 
 	values({ name, missing = [] }) {

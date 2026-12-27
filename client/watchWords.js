@@ -10,14 +10,25 @@ export const needsYou = item =>
 
 const openItems = watch => Object.values(watch.checks ?? {}).flatMap(({ open }) => open);
 
-// What turning it on sets going, said on the row of one that's off
-const wouldDo = watch => {
-	const checks = Object.keys(watch.checks ?? {});
+const followsSessions = ({ follows }) => Boolean(follows);
 
-	return watch.builtIn
-		? `reads GitHub every 5 minutes for ${watch.name === PULL_REQUESTS ? 'your pull requests' : 'reviews waiting on you'}`
-		: `runs ${checks.join(', ') || 'no checks yet'}${checks.length ? ' on schedule' : ''}`;
+// Whether sessions can be chosen for it by hand
+export const canFollow = watch => Object.values(watch.checks ?? {}).some(followsSessions);
+
+const whenRun = checks => {
+	const following = checks.filter(followsSessions).length;
+
+	if (!checks.length) return '';
+	if (!following) return ' on schedule';
+
+	return `${following < checks.length ? ' on schedule or' : ''} as the sessions it follows go on`;
 };
+
+// What turning it on sets going, said on the row of one that's off
+const wouldDo = watch =>
+	watch.builtIn
+		? `reads GitHub every 5 minutes for ${watch.name === PULL_REQUESTS ? 'your pull requests' : 'reviews waiting on you'}`
+		: `runs ${Object.keys(watch.checks ?? {}).join(', ') || 'no checks yet'}${whenRun(Object.values(watch.checks ?? {}))}`;
 
 export const summaryOf = watch => {
 	if (!watch.on) return `Off. Turned on, it ${wouldDo(watch)} and starts a Claude session.`;

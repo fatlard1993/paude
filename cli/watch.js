@@ -51,9 +51,15 @@ export const formatDefined = state =>
 		state.missing?.length
 			? `Values not set yet: ${state.missing.join(', ')} (\`paude watch ${state.name} set <NAME> <value>\`); a check that needs one fails until then.`
 			: null,
-		...Object.entries(state.checks ?? {}).map(([check, { cron, run, open }]) =>
-			[`  ${check} (${cron}): ${ran(run)}`, ...open.map(item => `    ${item.key}: ${item.line}`)].join('\n'),
+		...Object.entries(state.checks ?? {}).map(([check, { cron, follows, run, open }]) =>
+			[
+				`  ${check} (${follows ?? cron}): ${ran(run)}`,
+				...open.map(item => `    ${item.session ? `"${item.session.title}", ` : ''}${item.key}: ${item.line}`),
+			].join('\n'),
 		),
+		state.follows?.length
+			? `Followed by hand: ${state.follows.map(({ id, title }) => `"${title}" (${id})`).join(', ')}.`
+			: null,
 		state.waiting ? `${state.waiting} changes wait for the session to be idle.` : null,
 	]
 		.filter(Boolean)
@@ -99,10 +105,11 @@ export const parseDefined = ([name, verb, ...rest]) => {
 	if (verb === 'on' || verb === 'off') return { name, body: { on: verb === 'on' } };
 	if (verb === 'set' && rest.length >= 2)
 		return { name, body: { set: { key: rest[0], value: rest.slice(1).join(' ') } } };
+	if ((verb === 'follow' || verb === 'unfollow') && rest.length === 1) return { name, body: { [verb]: rest[0] } };
 	if (verb === 'run' && rest.length === 1) return { name, body: { run: rest[0] } };
 
 	return {
-		error: `paude watch ${name} [on|off|set <NAME> <value>|run <check>] [--json]: "${[verb, ...rest].join(' ')}" isn't one of those.`,
+		error: `paude watch ${name} [on|off|set <NAME> <value>|run <check>|follow <session>|unfollow <session>] [--json]: "${[verb, ...rest].join(' ')}" isn't one of those.`,
 	};
 };
 

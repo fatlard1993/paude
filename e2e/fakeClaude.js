@@ -48,12 +48,17 @@ if (process.argv[2] === 'auth') {
 // claude -p: reads its prompt, answers once: a tour, what to open, links described (as the Links panel asks Haiku), or a commit
 // message
 if (process.argv.includes('-p')) {
-	const prompt = await Bun.stdin.text();
+	const prompt = (await Bun.stdin.text()) || process.argv.at(-1);
 
 	if (process.env.PAUDE_E2E_FAKE_LOG)
 		(await import('fs')).appendFileSync(process.env.PAUDE_E2E_FAKE_LOG, `-p ${prompt.slice(0, 4000)}\n---\n`);
 	const links = [...prompt.matchAll(/^(\d+)\. (\S+)/gm)];
 
+	// A watch's check on a session: one item, that session's
+	if (prompt.includes('This run looks at one Claude session')) {
+		write(JSON.stringify({ result: '{"items": [{"key": "loop", "line": "going in circles"}]}' }));
+		process.exit(0);
+	}
 	if (prompt.includes('as a guided tour')) {
 		write(tourOf(prompt));
 		process.exit(0);

@@ -4,6 +4,8 @@ import { forgetActivity, statusOf } from './activity';
 import { forgetArcadeMode } from './arcadeMode';
 import { keepSession } from './briefSessions';
 import { forgetInbox } from './claudeInbox';
+import { unfollowDeleted } from './definedWatches';
+import { forgetFollowed } from './followedSessions';
 import { forgetDecisionsOf } from './decisions';
 import { stopKeepingWarm } from './keepWarm';
 import { forgetLifetime } from './lifetime';
@@ -83,6 +85,7 @@ const removeSession = async (id, { force = false, by = 'person' } = {}) => {
 	await pinName(id, '');
 	await forgetActivity(id);
 	forgetBackground(id);
+	forgetFollowed(id);
 	await forgetSessionShares(id);
 	await forgetCommandEdits(id);
 	await setArchived([id], false);
@@ -95,6 +98,7 @@ const removeSession = async (id, { force = false, by = 'person' } = {}) => {
 		forgetLinkMarks(id),
 		forgetArcadeMode(id),
 		forgetInbox(id),
+		unfollowDeleted(id),
 		forgetLookedBack(id),
 	]);
 
