@@ -975,7 +975,8 @@ const islandAt = (bridge, point) =>
 // The ways from `point` on the bridge out to its row's walkway: from a seat, behind its island's console, past the
 // others sat there, to either end (the aft one first) and round it; from anywhere else, straight down to it
 const waysToWalkway = (bridge, point) => {
-	const walkway = walkwayOf(bridge, point.y);
+	// At the bridge's foot, where its stations stand, there's no row under them to walk before: along its near edge
+	const walkway = Math.min(walkwayOf(bridge, point.y), bridge.y + bridge.d - 0.3);
 	const island = islandAt(bridge, point);
 
 	if (!island) return [[{ x: point.x, y: walkway }]];
@@ -991,6 +992,13 @@ const waysToWalkway = (bridge, point) => {
 
 // Out to the walkway by the aft end: the way off the bridge
 const toWalkway = (bridge, point) => waysToWalkway(bridge, point)[0];
+
+// The island or short-lived spot a seat is at, by its key
+const placeKeyOf = seat => (seat?.island ?? seat?.spot)?.key;
+
+// Whether `point` is on the floor of `room`
+const inRoom = (room, { x, y }) =>
+	Boolean(room) && x >= room.x && x <= room.x + room.w && y >= room.y && y <= room.y + room.d;
 
 // Whether `box` ({ left, right, top, bottom }) has `point` in it
 const contains = (box, { x, y }) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
@@ -2082,25 +2090,52 @@ export default class Ship {
 
 	// A way to walk, checked against the floor's map: kept as it is while every leg of it is over open floor and
 	// through no wall (so those who keep to the halls' lanes and the bridge's aisles still do); where any leg isn't,
-	// the way across the floor is taken in its place, round whatever stands in it and by the doorways. Either end may
-	// be under something (a seat at a console): the way is to the open floor beside it, and then into place.
+	// the way across the floor is taken in its place, round whatever stands in it and by the doorways. The step out of
+	// a seat to behind its island, and the one back in, are over its console whichever way is taken: they're kept, and
+	// only the way between them looked at. Either end may be under something else: the way is to the open floor beside
+	// it, and then into place.
 	overFloor(from, path, to) {
 		if (!this.layout?.building || !path.length || from?.x === undefined) return path;
 
-		const { floor } = this;
+		const { floor, bridge } = this;
+		const seated = point => Boolean(bridge && islandAt(bridge, point));
 		const onFloor = point => nearestOpen(floor, point, 0.75) ?? point;
 		const way = [from, ...path];
+		const [first, last] = [seated(from) ? 1 : 0, way.length - (seated(to) ? 2 : 1)];
 
-		if (way.every((point, index) => !way[index + 1] || clearBetween(floor, onFloor(point), onFloor(way[index + 1]))))
+		if (last <= first) return path;
+
+		const between = way.slice(first, last + 1);
+
+		if (
+			between.every(
+				(point, index) => !between[index + 1] || clearBetween(floor, onFloor(point), onFloor(between[index + 1])),
+			)
+		)
 			return path;
 
-		const found = pathAcross(floor, from, to);
+		const [start, end] = [between[0], between.at(-1)];
+		const found = pathAcross(floor, start, end);
 
 		if (!found) return path;
 
-		const last = found.at(-1) ?? from;
+		return unrepeated([
+			...way.slice(1, first + 1),
+			...(floor.open(start) ? [] : [onFloor(start)]),
+			...found,
+			end,
+			...way.slice(last + 1),
+		]);
+	}
 
-		return Math.hypot(last.x - to.x, last.y - to.y) > 1e-6 ? [...found, to] : found;
+	// From wherever someone already on their way is to `to`, in `room`, without going back to a door to start again
+	wayFrom(from, to, room) {
+		if (this.bridge && inRoom(this.bridge, from) && (room === this.bridge || room?.within === this.bridge))
+			return this.overFloor(from, this.acrossBridge(from, to), to);
+
+		const island = this.bridge && islandAt(this.bridge, to);
+
+		return this.overFloor(from, [...(island ? [{ x: to.x, y: island.y - BEHIND_CONSOLE }] : []), to], to);
 	}
 
 	laneRoute(from, was, to, bound, lane = this.layout.halls[0]?.lane) {
@@ -2828,13 +2863,25 @@ export default class Ship {
 		if (this.floorFor !== this.layout || this.floorMade !== made) {
 			this.floorFor = this.layout;
 			this.floorMade = made;
-			// The lounge's couches and the step before them are kept off: nobody cuts through those resting
+			// The lounge's couches and the step before them are kept off, and the islands: nobody cuts through those
+			// resting, nor walks over the screens of those at work
 			const box = this.lounge?.count ? this.loungeBox() : null;
 
 			this.floorMap = floorOf(
 				this.layout,
 				footprintsOf(this.layout, { couches: this.couches, pods: this.cargo?.length ?? 0, terminals, racks }),
-				{ quiet: box ? [{ x: box.left, y: box.top, w: box.right - box.left, d: box.bottom - box.top }] : [] },
+				{
+					quiet: [
+						...(box ? [{ x: box.left, y: box.top, w: box.right - box.left, d: box.bottom - box.top }] : []),
+						// From an island's screens to its console's foot, but for the line behind it and the ways round its ends
+						...(this.bridge?.islands ?? []).map(island => ({
+							x: island.x - ROUND_ISLAND + CELL,
+							y: island.y - BEHIND_CONSOLE + CELL,
+							w: islandEnd(island) - island.x + (ROUND_ISLAND - CELL) * 2,
+							d: BEHIND_CONSOLE - CELL + CONSOLE_FOOT,
+						})),
+					],
+				},
 			);
 		}
 

@@ -3810,6 +3810,42 @@ test('those sat at an island that has to move get up and walk to where it has go
 	expect(made.islandRise('paude#0')).toBe(2);
 });
 
+test('a grey crossing to its seat goes round every island, stepping over a console only out of a seat or into one', () => {
+	const projects = ['one', 'two', 'three', 'four'];
+	const at = resting => [
+		answer(
+			'here',
+			projects.flatMap(project =>
+				[0, 1, 2].map(each =>
+					session({
+						id: `${project}${each}`,
+						project,
+						...(resting && each === 1 && { status: 'stopped', tool: null, stoppedAgo: 1000 }),
+					}),
+				),
+			),
+			{ projects },
+		),
+	];
+	const made = shipWith(at(true));
+	let steps = 0;
+
+	run(made, 12);
+	made.update(at(false));
+	for (let step = 0; step < 60 * 14; step++) {
+		const before = new Map([...made.workers].map(([key, { x }]) => [key, x]));
+
+		made.step(1 / 60, false);
+		for (const [key, worker] of made.workers) {
+			if (!made.walking(worker) || Math.abs(worker.x - before.get(key)) < 1e-6) continue;
+			steps++;
+			for (const { x, y, w } of made.bridge.islands)
+				expect(worker.x > x && worker.x < x + w && worker.y > y - 1 && worker.y < y + 0.3).toBe(false);
+		}
+	}
+	expect(steps).toBeGreaterThan(100);
+});
+
 // A surface that notes each sprite drawn on it; sprites are drawn through canvases the art makes, stood in for here.
 // `done` once drawn with
 const spriteSurface = () => {
