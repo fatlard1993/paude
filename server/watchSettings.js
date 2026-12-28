@@ -70,7 +70,7 @@ export const watchSettings = {
 			...reads(['git log', 'git diff', 'git show', 'git status', 'git fetch', 'git -C']),
 			...reads(['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'jq']),
 			// Handing work on: paude asks the person first, save for a prompt to a session this one started
-			...reads(['paude ask', 'paude start']),
+			...reads(['paude ask', 'paude answer', 'paude start']),
 			'Bash(paude lineage)',
 		],
 		deny: [

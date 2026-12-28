@@ -22,6 +22,7 @@ import { arcadeModeOf, setArcadeMode } from '../arcadeMode';
 import { TO_GO_HOURS, keepWarm, keptOf, toGoOf } from '../keepWarm';
 import { MODEL_NAMES } from '../../shared/models';
 import { initSessionStarts, originPrompt, recordStart, recordStartElsewhere, startToken } from '../sessionStarts';
+import { setLandingWaits } from '../promptLanding';
 import { readAnswers } from '../../cli/sessionStart';
 import { forget, saveToken } from '../../shared/credentials';
 import { readProgress } from '../../shared/progress';
@@ -67,6 +68,8 @@ beforeAll(async () => {
 	await initServerId(data);
 	setHookAddress({ host: '127.0.0.1', port: 1 });
 	setClaudePath(FAKE_CLAUDE);
+	// The stand-in Claude draws no prompt box, so a prompt sent to it is held as one still opening is
+	setLandingWaits({ openingMs: 300 });
 
 	session = startSession(path.join(base, 'projects', 'app'));
 	other = startSession(path.join(base, 'projects', 'app'));
@@ -666,7 +669,7 @@ test('a session asks to send another a prompt, its people are asked, and a yes t
 	let last;
 
 	for await (const line of answers) last = line;
-	expect(last.sent).toMatchObject({ id: other.id });
+	expect(last).toMatchObject({ held: { why: 'opening' }, session: { id: other.id } });
 
 	// Waiting in its inbox to be typed in once its prompt box is free (the stand-in Claude draws none)
 	expect(waitingToAsk(other.id)).toBe(true);
@@ -697,7 +700,7 @@ test('a prompt to a session this one started, or the one it was started from, go
 
 		for await (const line of readAnswers((await ask(from, { ask: to.id, prompt: 'carry on' })).body)) lines.push(line);
 		expect(lines).not.toContainEqual({ asked: true });
-		expect(lines.at(-1).sent).toMatchObject({ id: to.id });
+		expect(lines.at(-1).session).toMatchObject({ id: to.id });
 
 		const sent = waitingMessages(to.id).at(-1);
 
@@ -729,6 +732,181 @@ test("a session reads another's screen as it is now, asking no one and leaving i
 	expect((await look('')).status).toBe(400);
 	expect((await look('nobody')).status).toBe(404);
 });
+
+// `paude` as a session's Claude runs it, with that session's own address
+const paude = async (from, ...args) => {
+	const run = Bun.spawn(['bun', path.join(import.meta.dir, '..', '..', 'bin', 'paude.js'), ...args], {
+		env: {
+			...process.env,
+			PAUDE_START: `${server.url}api/session-starts/${from.id}/${startToken(hookSecret, from.id)}`,
+		},
+		stdin: 'ignore',
+		stdout: 'pipe',
+		stderr: 'pipe',
+		timeout: 12_000,
+	});
+	const [out, err, code] = await Promise.all([
+		new Response(run.stdout).text(),
+		new Response(run.stderr).text(),
+		run.exited,
+	]);
+
+	return { out, err, code };
+};
+
+// What paude asks the people in a session, once it does, answered by its owner
+const answered = async (id, key) => {
+	for (let look = 0; look < 100; look += 1) {
+		const { asking } = await (await call(`/api/sessions/${id}/asking`, { token: tokens.owner })).json();
+
+		if (asking?.paude) {
+			const body = { question: asking.question, key };
+
+			expect((await call(`/api/sessions/${id}/answer`, { token: tokens.owner, method: 'POST', body })).status).toBe(
+				204,
+			);
+
+			return asking;
+		}
+		await Bun.sleep(50);
+	}
+	throw new Error('Nothing was asked');
+};
+
+// A stopped session that asks how to resume when it's opened: its id, what its stand-in Claude hears, and how to end it
+const stoppedLongAgo = async id => {
+	const app = path.join(base, 'projects', 'app');
+	const heard = path.join(base, `${id}.txt`);
+
+	await Bun.write(
+		path.join(base, 'claude', 'projects', app.replace(/[^a-zA-Z0-9]/g, '-'), `${id}.jsonl`),
+		`${JSON.stringify({ type: 'user', sessionId: id, cwd: app, message: { role: 'user', content: 'build the site' } })}\n`,
+	);
+	await initClaudeInbox(path.join(base, 'data'));
+	process.env.PAUDE_FAKE_HEARD = heard;
+	setClaudePath(path.join(import.meta.dir, '..', 'sessions', 'fixtures', 'resuming-claude.js'));
+	setLandingWaits({ openingMs: 10_000 });
+
+	return {
+		heard: async () => ((await Bun.file(heard).exists()) ? Bun.file(heard).text() : ''),
+		done: async () => {
+			delete process.env.PAUDE_FAKE_HEARD;
+			setClaudePath(FAKE_CLAUDE);
+			setLandingWaits({ openingMs: 300 });
+			await stopSession(id);
+			forgetStoredSessions();
+		},
+	};
+};
+
+test('a session reopened at the question on resuming holds the prompt, its asker chooses, and the prompt goes in once', async () => {
+	const child = '00000000-0000-4000-8000-0000000000b2';
+	const { heard, done } = await stoppedLongAgo(child);
+
+	await recordStart(child, { from: session.id, fromTitle: 'parent', fromProject: 'app', by: 'Owner' });
+	// `other` is left with no lineage to the child, or to anything
+
+	try {
+		const first = await paude(session, 'ask', child, '--', 'rerun the suite');
+
+		expect(first.code).toBe(2);
+		expect(first.err).toContain('opening it');
+		expect(first.out).not.toContain('Sent');
+		expect(first.out).toContain('This session is 10h 26m old and 366k tokens.');
+		expect(first.out).toContain("3. Don't ask again (the person's to choose)");
+		expect(first.out).toContain(`\`paude answer ${child} 1\` or \`paude answer ${child} 2\``);
+		expect(first.out).toContain("don't send it again");
+
+		// Waiting, to the page and to lineage; and the page can answer it as any question
+		expect(statusOf(child)).toBe('waiting');
+		expect((await (await call(`/api/sessions/${child}/asking`, { token: tokens.owner })).json()).asking).toMatchObject({
+			details: ['This session is 10h 26m old and 366k tokens.'],
+			options: [{ key: '1' }, { key: '2' }, { key: '3' }],
+		});
+		expect((await paude(session, 'lineage')).out).toContain(`in app, waiting`);
+
+		// Sent again all the same, it's the one prompt still
+		expect((await paude(session, 'ask', child, '--', 'rerun the suite')).code).toBe(2);
+		expect(waitingMessages(child)).toHaveLength(1);
+
+		const lasting = await paude(session, 'answer', child, '3');
+
+		expect(lasting.code).toBe(1);
+		expect(lasting.err).toContain("is the person's to choose");
+		expect((await paude(session, 'answer', child)).out).toContain('2. Resume full session as-is');
+
+		// A session with no lineage to it is put to its own people first
+		const stranger = paude(other, 'answer', child, '1');
+
+		const asking = await answered(other.id, '2');
+
+		expect(asking.question).toStartWith('Choose "Resume from summary (instant, recommended)" for "');
+		expect(asking.details).toContain('This session is 10h 26m old and 366k tokens.');
+
+		const turnedDown = await stranger;
+
+		expect(turnedDown.code).toBe(1);
+		expect(turnedDown.out).toContain('nothing was chosen');
+		expect(await heard()).toBe('');
+
+		const chosen = await paude(session, 'answer', child, '2');
+
+		expect(chosen.code).toBe(0);
+		expect(chosen.out).toStartWith('Chose "Resume full session as-is".\nSent:');
+		await Bun.sleep(1500);
+
+		const all = await heard();
+
+		expect(all).toStartWith('chose Resume full session as-is\n');
+		expect(all.match(/^prompt /gm)).toHaveLength(1);
+		expect(all).toContain('rerun the suite');
+		expect(statusOf(child)).toBe('ready');
+		// Nothing left to choose, and a prompt to it now goes straight in
+		expect((await paude(session, 'answer', child, '1')).err).toContain('nothing to choose');
+		const next = await paude(session, 'ask', child, 'and push');
+
+		expect(next.code).toBe(0);
+		expect(next.out).toStartWith('Sent:');
+	} finally {
+		await done();
+	}
+}, 30_000);
+
+test('across two paudes a prompt held at the question on resuming says so, and the choice goes there on a yes here', async () => {
+	const there = '00000000-0000-4000-8000-0000000000b3';
+	const { heard, done } = await stoppedLongAgo(there);
+	const here = server.url.href.replace(/\/$/, '');
+
+	await saveToken(here, tokens.owner, 'far', { makeDefault: false });
+
+	try {
+		const sending = paude(session, 'ask', `far:${there}`, 'rerun the suite');
+
+		await answered(session.id, '1');
+
+		const held = await sending;
+
+		expect(held.code).toBe(2);
+		expect(held.out).toContain(`\`paude answer far:${there} 2\``);
+		expect((await paude(session, 'answer', `far:${there}`)).out).toContain(
+			'This session is 10h 26m old and 366k tokens.',
+		);
+		expect((await paude(session, 'answer', `far:${there}`, '3')).err).toContain("is the person's to choose");
+
+		const choosing = paude(session, 'answer', `far:${there}`, '1');
+
+		expect((await answered(session.id, '1')).question).toContain(' on far, as this session asks?');
+
+		const chosen = await choosing;
+
+		expect(chosen.code).toBe(0);
+		expect(chosen.out).toContain('\nSent');
+		expect(await heard()).toStartWith('chose Resume from summary (instant, recommended)\nprompt ');
+	} finally {
+		await done();
+		await forget(here);
+	}
+}, 30_000);
 
 test("a session starts one in a project on another paude, and sends it a prompt, on this paude's login there", async () => {
 	const at = `/api/session-starts/${session.id}/${startToken(hookSecret, session.id)}`;
@@ -856,7 +1034,7 @@ test("a session starts one in a project on another paude, and sends it a prompt,
 
 		await sending.next();
 		expect((await sayYes()).question).toContain('on far, as this session asks?');
-		expect((await lastOf(sending)).sent).toMatchObject({ id: started.id, server: 'far' });
+		expect((await lastOf(sending)).session).toMatchObject({ id: started.id, server: 'far' });
 
 		const [sent] = waitingMessages(started.id);
 

@@ -1,0 +1,13 @@
+✻ Churned for 8m 28s · done 1:37 AM
+
+● Background shell command didn't finish before the previous session ended
+
+  This session is 10h 26m old and 366k tokens.
+
+  Resuming the full session uses a lot of your usage limits. Resuming from a summary uses less.
+
+  ❯ 1. Resume from summary (instant, recommended)
+    2. Resume full session as-is
+    3. Don't ask again
+
+  enter to confirm · esc to cancel

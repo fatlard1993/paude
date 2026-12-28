@@ -1,6 +1,6 @@
 # A session starting another
 
-Claude in one session can start another, for work that should go on beside it rather than inside it (a separate concern, another project, a long job of its own), with `paude start`. This page covers `paude start` and its flags, starting a session on another paude, how sessions find each other with `paude lineage`, seeing what one shows with `paude screen`, and sending one a prompt with `paude ask`.
+Claude in one session can start another, for work that should go on beside it rather than inside it (a separate concern, another project, a long job of its own), with `paude start`. This page covers `paude start` and its flags, starting a session on another paude, how sessions find each other with `paude lineage`, seeing what one shows with `paude screen`, sending one a prompt with `paude ask`, and choosing how one resumes with `paude answer`.
 
 ## paude start
 
@@ -81,6 +81,30 @@ What one needs to know of the other is in the other's work and transcript. Sendi
 - A stopped session is opened to take it.
 - A working one takes it when its turn ends.
 
+It says "Sent" once the prompt is in. Until then it says "Not delivered yet" and what holds it up, and exits with 2 (0 is sent, 1 is refused, turned down or failed):
+
+- Claude Code is asking how to resume the session (below)
+- the session waits on something only the person can answer
+- someone's own words are in its prompt box
+- it's still opening
+
+paude keeps a prompt held up this way and types it in once that's settled, even after `paude ask` has exited, so it isn't to be sent again. The same words sent again meanwhile are still the one prompt. Only a session that ends first takes its prompt with it.
+
 One on another paude is named `<paude>:<id>`, or by its id alone when the asking session started it or was started from it. It's sent the prompt by this paude on its login there.
 
-A tidy-up uses it to hand a loose end back to the session that has the context for it, such as pushing what it left unpushed. See [Tidying up](tidying-up.md).
+### When Claude Code asks how to resume
+
+Opening an old, large session, Claude Code may ask whether to resume it from a summary or in full, which uses more of the usage limits, before it takes anything. The session shows as waiting, on its page and in `paude lineage`, and the question can be answered on the page like any other.
+
+The session that sent the prompt is shown the question as Claude Code words it, with the session's age and size, and can choose:
+
+```sh
+paude answer <session-id>     # what it asks
+paude answer <session-id> 2   # choose, then wait for the prompt to go in
+```
+
+Who may choose follows `paude ask`: at once for the session it was started from or one it started, on the same paude, and otherwise on a yes from the people in the asking session. Nothing is chosen unless someone, or some session, chooses it.
+
+It reaches that question only. "Don't ask again" is left to the person, since it changes a setting that lasts, and so is everything else a session asks: a permission, or a question Claude puts to the person, is never another session's to answer.
+
+A tidy-up uses `paude ask` to hand a loose end back to the session that has the context for it, such as pushing what it left unpushed. See [Tidying up](tidying-up.md).

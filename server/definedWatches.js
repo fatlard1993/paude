@@ -148,6 +148,7 @@ export const sessionSettings = (definition, vars = {}) => ({
 			...definition.allow.map(rule => fill(rule, vars)),
 			'Bash(paude watch set *)',
 			'Bash(paude ask *)',
+			'Bash(paude answer *)',
 			'Bash(paude start *)',
 		],
 		deny: ['Edit', 'Write', 'NotebookEdit', ...definition.deny.map(rule => fill(rule, vars))],

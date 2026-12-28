@@ -20,7 +20,7 @@ import openLocally from '../cli/openLocally';
 import { readHidden } from '../cli/screen';
 import { certificatesFile, needsRestartForCertificates } from '../shared/certificates';
 import { serverName, setServerName } from '../server/serverSettings';
-import { START_USAGE, askFromSession, lineage, startFromSession, toGo } from '../cli/sessionStart';
+import { START_USAGE, answerFromSession, askFromSession, lineage, startFromSession, toGo } from '../cli/sessionStart';
 import { SCREEN_USAGE, showScreen } from '../cli/sessionScreen';
 import { showSignals } from '../cli/signals';
 import { showWatch } from '../cli/watch';
@@ -368,6 +368,7 @@ try {
 	else if (command === 'web') await web(target);
 	else if (command === 'start') await startFromSession(process.argv.slice(3));
 	else if (command === 'ask') await askFromSession(process.argv.slice(3));
+	else if (command === 'answer') await answerFromSession(process.argv.slice(3));
 	else if (command === 'lineage') await lineage();
 	else if (command === 'screen') await showScreen(process.argv.slice(3));
 	else if (command === 'to-go') await toGo();

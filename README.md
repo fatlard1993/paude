@@ -131,7 +131,7 @@ Every page, also as a site at [fatlard1993.github.io/paude](https://fatlard1993.
 - [Who can do what](docs/people.md): the owner, invites and their roles, and other servers.
 - [Sharing](docs/sharing.md): services, files and sites a session shares, and who can open them.
 - [Worktrees](docs/worktrees.md): where a new session works, worktrees from a branch or a pull request, and a repo's own worktree tool.
-- [A session starting another](docs/starting-sessions.md): `paude start`, `paude lineage`, `paude screen` and `paude ask`.
+- [A session starting another](docs/starting-sessions.md): `paude start`, `paude lineage`, `paude screen`, `paude ask` and `paude answer`.
 - [Tidying up](docs/tidying-up.md): the tidy-up, the daily sweep, and the signals deleted sessions leave.
 - [Arcade](docs/arcade.md): building a game by tapping and talking, its voice, and hosting its games.
 

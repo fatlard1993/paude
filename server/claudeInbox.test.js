@@ -146,3 +146,21 @@ test("a message waiting for Claude's prompt box is handed on to the next server,
 	await initClaudeInbox(dir, () => undefined);
 	expect(await inboxFile(dir)).toEqual({});
 });
+
+test('nothing is typed into a session still opening, though its prompt box shows', async () => {
+	const { initActivity } = await import('./activity');
+	const dir = mkdtempSync(path.join(os.tmpdir(), 'inbox-'));
+
+	await initActivity(dir);
+	const typed = [];
+	let opening = true;
+	const session = { promptDraft: () => '', typeIn: data => typed.push(data), stillOpening: () => opening };
+
+	await initClaudeInbox(dir, id => (id === 'opened' ? session : undefined));
+	expect(await askClaude('opened', { prompt: 'go on' })).toEqual(expect.any(String));
+	expect(typed).toEqual([]);
+	opening = false;
+	await Bun.sleep(1500);
+	expect(typed.filter(data => data !== '\r')).toEqual(['\x1b[200~go on\x1b[201~']);
+	await initClaudeInbox(dir, () => undefined);
+});

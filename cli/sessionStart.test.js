@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { parseAsk, parseStart, readAnswers, shown } from './sessionStart';
+import { outcome, parseAsk, parseStart, readAnswers, shown } from './sessionStart';
 
 test("paude start's words are the prompt, its options where and how, and -- ends the options", () => {
 	expect(parseStart(['write', 'the', 'notes'])).toEqual({ prompt: 'write the notes' });
@@ -58,4 +58,32 @@ test('a session on another paude shows as <paude>:<id>, as paude ask takes it, a
 	expect(shown({ id: 'def', title: 'Notes', project: 'shop', status: 'ready', page: 'p', transcript: null })).toBe(
 		['Notes (def) in shop, ready', '  page:       p', '  transcript: none yet'].join('\n'),
 	);
+});
+
+test('what came of a prompt: in, or held with what by, and never "Sent" while it is held', () => {
+	const session = { id: 'abc', title: 'Site', project: 'shop', status: 'waiting', page: 'p', transcript: null };
+	const asking = {
+		details: ['This session is 10h 26m old and 366k tokens.'],
+		question: 'Resuming the full session uses a lot.',
+		options: [
+			{ key: '1', label: 'Resume from summary', yours: true },
+			{ key: '3', label: "Don't ask again", yours: false },
+		],
+	};
+	const held = outcome({ session: { ...session, server: 'vps', asking }, held: { why: 'resume', asking } });
+
+	expect(outcome({ sent: session, by: 'Chase' })).toStartWith("Sent, on Chase's yes:\nSite (abc)");
+	expect(held).toStartWith('Not delivered yet:');
+	expect(held).toContain("Resuming the full session uses a lot.\n  1. Resume from summary\n  3. Don't ask again (the");
+	expect(held).toContain('Choose with `paude answer vps:abc 1`, or');
+	for (const why of ['question', 'draft', 'opening']) {
+		const said = outcome({ session, held: { why } });
+
+		expect(said).not.toContain('Sent');
+		expect(said).not.toContain('undefined');
+		expect(said).toContain("don't send it again");
+	}
+	expect(outcome({ session, chose: 'Resume from summary' })).toStartWith('Chose "Resume from summary".\nSite');
+	// In lineage, a session at the question says so
+	expect(shown({ ...session, asking })).toContain('366k tokens. `paude answer abc` shows the choices.');
 });

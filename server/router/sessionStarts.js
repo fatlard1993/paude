@@ -9,9 +9,10 @@ import { hookSecret, serverAddress } from '../hookSettings';
 import { projectOf, projectPath } from '../projects';
 import { remoteCall, remoteNamed, remoteServer, remoteWithId } from '../remotes';
 import { serverName, serverSettings } from '../serverSettings';
-import { askClaude } from '../claudeInbox';
+import { askClaude, waitingMessages } from '../claudeInbox';
 import { keepToGo } from '../keepWarm';
 import { setValue, watchOfSession } from '../definedWatches';
+import { promptLanding, resumeAsked } from '../promptLanding';
 import {
 	askToStart,
 	inLineage,
@@ -26,7 +27,7 @@ import {
 	withdrawStart,
 } from '../sessionStarts';
 import { sessionRecord } from '../sessions/record';
-import { openSession, runningSession } from '../sessions/running';
+import { openSession, runningSession, startFailureOf } from '../sessions/running';
 import { transcriptFile } from '../sessions/transcript';
 import { WorktreeError, createWorktree, startingPoint, validWorktreeName } from '../worktrees';
 import { MODEL_NAMES } from '../../shared/models';
@@ -59,6 +60,7 @@ const described = async id => {
 		status: record.running ? statusOf(id) : 'stopped',
 		transcript: (await transcriptFile(id, record.cwd).catch(() => null))?.name ?? null,
 		page: await pageOf(id),
+		asking: resumeAsked(id) ?? undefined,
 	};
 };
 
@@ -74,7 +76,7 @@ const reachFailed = (name, server, error) =>
 	`${name} (${server.url}) can't be reached: ${error.name === 'TimeoutError' ? 'not answering' : error.message}`;
 
 // Asked of the other paude before anyone here is: whether it would take this, so a yes here isn't wasted on a refusal
-// there. { title } for a send, {} for a start, or { refused }.
+// there. Its answer ({ title } for a send, { title, asking, label } for a choice), or { refused }.
 const checkThere = async ({ server, name }, body) => {
 	let response;
 
@@ -96,7 +98,7 @@ const checkThere = async ({ server, name }, body) => {
 	if (!response.ok || !answer?.ready)
 		return { refused: `${name}'s paude is too old to take a start or a send from another paude; update it first` };
 
-	return { title: answer.title };
+	return answer;
 };
 
 // A login there by a name ("far"), or by an address this machine reaches it at: { server, name } or { refused }
@@ -146,31 +148,77 @@ const sessionElsewhere = async (given, parent) => {
 	return null;
 };
 
-// What a session asking to send another a prompt sends: { ask: its id, prompt }. Any session paude has but the asking
-// one, running or not: one stopped is opened to take it, one working takes it when its turn ends. One on another
-// paude is named "<paude>:<id>", or found from this session's lineage.
-const sendRequestOf = async (body, parent, prompt) => {
-	if (typeof body.ask !== 'string' || !body.ask.trim()) return { refused: 'Say which session to send it to' };
+// The session a request names, any paude has but the asking one: { id, title }, { id, login } for one on another paude
+// (named "<paude>:<id>", or found from this session's lineage), or { refused }
+const targetOf = async (named, parent) => {
+	const given = typeof named === 'string' ? named.trim() : '';
 
-	const given = body.ask.trim();
-
+	if (!given) return { refused: 'Say which session' };
 	if (given === parent.id) return { refused: 'That is this session' };
 
 	const target = await sessionRecord(given);
 
-	if (target) return { ask: given, title: target.title, prompt };
+	if (target) return { id: given, title: target.title };
 
 	const elsewhere = await sessionElsewhere(given, parent);
 
 	if (elsewhere?.refused) return elsewhere;
 	if (!elsewhere) return { refused: `No session here is ${given} (one on another paude is named <paude>:<id>)` };
-	if (!elsewhere.remote) return sendRequestOf({ ask: elsewhere.id }, parent, prompt);
 
-	const checked = await checkThere(elsewhere.remote, { ask: elsewhere.id, prompt });
+	return elsewhere.remote ? { id: elsewhere.id, login: elsewhere.remote } : targetOf(elsewhere.id, parent);
+};
 
-	if (checked.refused) return checked;
+// What a session asking to send another a prompt sends: { ask: its id, prompt }. One stopped is opened to take it, one
+// working takes it when its turn ends.
+const sendRequestOf = async (body, parent, prompt) => {
+	const { refused, id, title, login } = await targetOf(body.ask, parent);
 
-	return { ask: elsewhere.id, title: checked.title, prompt, remote: remoteOf(elsewhere.remote) };
+	if (refused) return { refused };
+	if (!login) return { ask: id, title, prompt };
+
+	const checked = await checkThere(login, { ask: id, prompt });
+
+	return checked.refused ? checked : { ask: id, title: checked.title, prompt, remote: remoteOf(login) };
+};
+
+// A choice at Claude Code's question on resuming in a session here, by its number: { asking, label }, without a number
+// only { asking }, or { refused }. That question alone, and not its "Don't ask again": a permission, or a question
+// Claude puts to the person, is never another session's to answer.
+export const choiceOf = (id, key) => {
+	const asking = resumeAsked(id);
+
+	if (!asking)
+		return {
+			refused:
+				runningSession(id) && statusOf(id) === 'waiting'
+					? `${id} is waiting on something only the person can answer, on its page`
+					: `${id} isn't at Claude Code's question on resuming: there is nothing to choose`,
+		};
+	if (key === undefined) return { asking };
+
+	const option = asking.options.find(offered => offered.key === String(key));
+
+	if (!option) return { refused: `Choose one of ${asking.options.map(offered => offered.key).join(', ')}` };
+	if (!option.yours) return { refused: `"${option.label}" is the person's to choose, on the session's page` };
+
+	return { asking, label: option.label };
+};
+
+// What a session choosing at another's question on resuming sends: { answer: its id, key }, or no key to be shown it
+const choiceRequestOf = async (body, parent) => {
+	const { refused, id, title, login } = await targetOf(body.answer, parent);
+
+	if (refused) return { refused };
+
+	const choice = login
+		? await checkThere(login, { answer: id, ...(body.key !== undefined && { key: body.key }) })
+		: { title, ...choiceOf(id, body.key) };
+
+	if (choice.refused) return choice;
+
+	const { asking, label } = choice;
+
+	return { answer: id, title: choice.title, key: body.key, label, asking, ...(login && { remote: remoteOf(login) }) };
 };
 
 // Only its address and name ride along with the request: the login itself is looked up again to send it
@@ -199,6 +247,8 @@ export const howOf = body => {
 // another paude), worktree (a new one's name), model }, or to send one a prompt, { ask, prompt }; the reason it can't
 // be, or the request
 const requestOf = async (body, parent) => {
+	if (body.answer !== undefined) return choiceRequestOf(body, parent);
+
 	const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, MAX_PROMPT) : '';
 
 	if (body.ask !== undefined)
@@ -272,25 +322,49 @@ const forward = async (request, origin, send) => {
 		for await (const line of readAnswers(response.body)) {
 			if (line.output) send({ output: line.output });
 			else if (line.error) send({ error: `On ${name}: ${line.error}` });
+			else if (line.opening) send(line);
 			else if (line.started) {
 				await recordStartElsewhere(origin.id, { id: line.started.id, server: server.url, name });
 				send({ started: atRemote(line.started, { server, name }), by: origin.by });
-			} else if (line.sent) send({ sent: atRemote(line.sent, { server, name }), by: origin.by });
+			} else if (line.sent) send({ ...line, sent: atRemote(line.sent, { server, name }), by: origin.by });
+			else if (line.session) send({ ...line, session: atRemote(line.session, { server, name }), by: origin.by });
 		}
 	} catch (error) {
 		send({ error: `${name} stopped answering: ${error.message}` });
 	}
 };
 
-// A start or a send someone said yes to, done here (or forwarded to the paude it's for), its outcome sent as lines.
-// origin: the asking session, { id, title, project, by }, and { server } when it's on another paude.
-const carryOut = async (request, origin, send) => {
-	if (request.remote) return forward(request, origin, send);
+// Whether a prompt went in, once that's known: { sent: the session } or { held, session }, held with what holds it up
+// while paude keeps it to type in after
+const sendLanding = async (id, message, { by, ...said }, send) => {
+	const { held, ended } = await promptLanding(id, message);
 
-	if (request.ask) {
-		if (!(await openSession(request.ask))) return send({ error: `${request.ask} could not be opened to take it.` });
+	if (ended) return send({ error: `${id} ended before the prompt went in, and the prompt with it.` });
 
-		await askClaude(request.ask, {
+	const session = await described(id);
+
+	return send({ ...(held ? { held, session } : { sent: session }), ...said, by });
+};
+
+const sendPrompt = async (request, origin, send) => {
+	if (!runningSession(request.ask)) send({ opening: true });
+
+	const opened = await openSession(request.ask);
+
+	if (!opened) {
+		const why = startFailureOf(request.ask);
+
+		return send({ error: `${request.ask} could not be opened to take it${why ? `: ${why}` : ''}.` });
+	}
+
+	// The same words sent again while the first are still held are the same prompt, not a second one
+	const held = waitingMessages(opened.id).find(
+		({ from, prompt }) => from === origin.id && prompt.endsWith(`:\n\n${request.prompt}`),
+	);
+	const message =
+		held?.id ??
+		(await askClaude(opened.id, {
+			from: origin.id,
 			prompt: sentPrompt({
 				fromTitle: origin.title,
 				from: origin.id,
@@ -298,10 +372,28 @@ const carryOut = async (request, origin, send) => {
 				by: origin.by,
 				prompt: request.prompt,
 			}),
-		});
+		}));
 
-		return send({ sent: await described(request.ask), by: origin.by });
-	}
+	return sendLanding(opened.id, message, { by: origin.by }, send);
+};
+
+const makeChoice = async ({ answer: id, label }, origin, send) => {
+	if (!(await runningSession(id)?.chooseResume(label)))
+		return send({ error: `"${label}" did not take: \`paude answer ${id}\` shows what it asks now.` });
+
+	const waiting = waitingMessages(id).findLast(({ from }) => from === origin.id);
+
+	if (!waiting) return send({ session: await described(id), chose: label, by: origin.by });
+
+	return sendLanding(id, waiting.id, { chose: label, by: origin.by }, send);
+};
+
+// A start, a send or a choice someone said yes to, done here (or forwarded to the paude it's for), its outcome sent as
+// lines. origin: the asking session, { id, title, project, by }, and { server } when it's on another paude.
+const carryOut = async (request, origin, send) => {
+	if (request.remote) return forward(request, origin, send);
+	if (request.answer) return makeChoice(request, origin, send);
+	if (request.ask) return sendPrompt(request, origin, send);
 
 	try {
 		const folder = request.worktree
@@ -332,10 +424,11 @@ const carryOut = async (request, origin, send) => {
 	}
 };
 
-// Lines of JSON as they're sent, then closed: { send } to write with, and the Response
+// Lines of JSON as they're sent, with a heartbeat between them, then closed: { send } to write with, and the Response
 const lineStream = (run, cancel) => {
 	const encoder = new TextEncoder();
 	let open = true;
+	let heartbeat;
 
 	return new Response(
 		new ReadableStream({
@@ -350,12 +443,18 @@ const lineStream = (run, cancel) => {
 					}
 				};
 
-				await run(send);
+				heartbeat = setInterval(() => send({ waiting: true }), HEARTBEAT_MS);
+				try {
+					await run(send);
+				} finally {
+					clearInterval(heartbeat);
+				}
 				if (open) controller.close();
 				open = false;
 			},
 			cancel() {
 				open = false;
+				clearInterval(heartbeat);
 				cancel?.();
 			},
 		}),
@@ -363,37 +462,26 @@ const lineStream = (run, cancel) => {
 	);
 };
 
-// The request waits on someone in the asking session; the answer streams back as lines of JSON, a heartbeat
-// meanwhile, and the request is withdrawn if the asker stops listening
-const asked = (parent, request) => {
-	let heartbeat;
-
-	return lineStream(
+// The request waits on someone in the asking session; the answer streams back as lines of JSON, and the request is
+// withdrawn if the asker stops listening
+const asked = (parent, request) =>
+	lineStream(
 		async send => {
 			send({ asked: true });
-			heartbeat = setInterval(() => send({ waiting: true }), HEARTBEAT_MS);
 
 			const answer = await askToStart(parent.id, request);
 
-			clearInterval(heartbeat);
 			if (answer.busy) send({ error: 'This session is already asking something of paude; wait for that answer first' });
 			else if (answer.declined) send({ declined: true, by: answer.by });
-			else if (!answer.withdrawn) {
-				heartbeat = setInterval(() => send({ waiting: true }), HEARTBEAT_MS);
+			else if (!answer.withdrawn)
 				await carryOut(
 					request,
 					{ id: parent.id, title: parent.title, project: projectOf(parent.cwd), by: answer.by },
 					send,
 				);
-				clearInterval(heartbeat);
-			}
 		},
-		() => {
-			clearInterval(heartbeat);
-			withdrawStart(parent.id);
-		},
+		() => withdrawStart(parent.id),
 	);
-};
 
 const text = (value, max = 200) => (typeof value === 'string' ? value.slice(0, max) : '');
 
@@ -436,8 +524,16 @@ const forwardedRoutes = async request => {
 	const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, MAX_PROMPT) : '';
 	let wanted;
 
-	if (!prompt) return new Response('Say what to do', { status: 400 });
-	if (body.ask !== undefined) {
+	if (body.answer !== undefined) {
+		const target =
+			typeof body.answer === 'string' && /^[\w-]+$/.test(body.answer) && (await sessionRecord(body.answer));
+		const choice = target ? choiceOf(body.answer, body.key) : { refused: `No session here is ${body.answer}` };
+
+		if (choice.refused) return new Response(choice.refused, { status: 400 });
+		if (!body.check && !choice.label) return new Response('Say which to choose', { status: 400 });
+		wanted = { answer: body.answer, title: target.title, ...choice };
+	} else if (!prompt) return new Response('Say what to do', { status: 400 });
+	else if (body.ask !== undefined) {
 		const target = typeof body.ask === 'string' && /^[\w-]+$/.test(body.ask) && (await sessionRecord(body.ask));
 
 		if (!target) return new Response(`No session here is ${body.ask}`, { status: 400 });
@@ -452,7 +548,8 @@ const forwardedRoutes = async request => {
 		wanted = { prompt, project, ...how };
 	}
 
-	if (body.check) return Response.json({ ready: true, ...(wanted.title !== undefined && { title: wanted.title }) });
+	if (body.check)
+		return Response.json({ ready: true, title: wanted.title, asking: wanted.asking, label: wanted.label });
 
 	const origin = originOf(body.from);
 
@@ -659,7 +756,8 @@ const sessionStartsRoutes = async request => {
 	const wanted = await requestOf(await request.json().catch(() => ({})), parent);
 
 	if (wanted.refused) return new Response(wanted.refused, { status: 400 });
-	if (wanted.ask && !wanted.remote && inLineage(parent.id, wanted.ask))
+	if (wanted.answer && !wanted.label) return Response.json({ asking: wanted.asking });
+	if ((wanted.ask || wanted.answer) && !wanted.remote && inLineage(parent.id, wanted.ask ?? wanted.answer))
 		return lineStream(send =>
 			carryOut(wanted, { id: parent.id, title: parent.title, project: projectOf(parent.cwd) }, send),
 		);

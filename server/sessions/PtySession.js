@@ -22,6 +22,7 @@ import untilCompact from './untilCompact';
 import answerInWords from './answerInWords';
 import readDialog from './dialog';
 import readPromptDraft from './promptBox';
+import { chooseResume, readResumeQuestion } from './resumeQuestion';
 import { continueHeld, endHeld, heldCommand, heldModes, holdFolder, holdModes, releaseHeld } from './holder';
 
 const { Terminal } = xtermHeadless;
@@ -37,6 +38,11 @@ const BUSY_RECHECK_MS = 10 * 60 * 1000;
 // How long the size is off by a row when a session taken back is asked to redraw, and how soon after
 const REDRAW_NUDGE_MS = 300;
 const SCROLLBACK_LINES = 5000;
+// How soon after Claude draws the screen is looked at for its question on resuming, which no hook reports
+const LOOK_MS = 200;
+// How long a resumed session's prompt box has to have been up before anything is typed in: that question can follow it,
+// and an Enter meant for the box would choose its first option
+const BOX_SETTLE_MS = 1500;
 // Someone who follows the feed instead of attaching is here while they keep reading it; this long without a read,
 // they've gone
 const READER_GONE_MS = 20 * 1000;
@@ -101,6 +107,8 @@ export default class PtySession {
 	title = '';
 	modes = new Map();
 	ended = false;
+	atResumeQuestion = false;
+	boxSince = null;
 	startedAt = Date.now();
 
 	constructor({ id, cwd, resume, prompt, model, claudePath, onExit, adopt = false, title = '', setup = null }) {
@@ -109,6 +117,7 @@ export default class PtySession {
 		// What it was called when saved, until Claude names it again (it does only when the name changes)
 		this.title = title;
 		this.onExit = onExit;
+		this.resuming = Boolean(resume);
 		this.cols = 100;
 		this.rows = 30;
 		this.decoder = new TextDecoder();
@@ -220,6 +229,22 @@ export default class PtySession {
 
 		this.mirror.write(data);
 		this.trackModes(data);
+		this.look ??= setTimeout(() => {
+			this.look = null;
+			if (!this.ended) this.mirror.write('', () => !this.ended && this.noticeResumeQuestion());
+		}, LOOK_MS);
+	}
+
+	// Waiting for as long as the question is up, whatever is typed at it; closed, Claude is ready, and no hook says so.
+	// Answers with the question, so whoever is told of it finds the session waiting.
+	noticeResumeQuestion() {
+		const asked = this.resumeQuestion();
+
+		if (asked) setStatus(this.id, 'waiting');
+		else if (this.atResumeQuestion) setStatus(this.id, 'ready');
+		this.atResumeQuestion = Boolean(asked);
+
+		return asked;
 	}
 
 	trackModes(data) {
@@ -388,6 +413,33 @@ export default class PtySession {
 		return readPromptDraft(this.mirror.buffer.active);
 	}
 
+	resumeQuestion() {
+		return this.ended ? null : readResumeQuestion(this.mirror.buffer.active);
+	}
+
+	// Not to be typed into yet, whatever its prompt box shows
+	stillOpening() {
+		if (this.resumeQuestion()) return true;
+		if (!this.resuming) return false;
+		if (this.promptDraft() === null) this.boxSince = null;
+		else this.boxSince ??= Date.now();
+		if (this.boxSince && Date.now() - this.boxSince >= BOX_SETTLE_MS) this.resuming = false;
+
+		return this.resuming;
+	}
+
+	// One of its options by its label, chosen once at a time; resolves to whether it took
+	async chooseResume(label) {
+		if (this.choosing) return false;
+		this.choosing = true;
+
+		try {
+			return await chooseResume(this, label);
+		} finally {
+			this.choosing = false;
+		}
+	}
+
 	// What Claude is asking, while it waits on someone: its dialog, read from the screen (null for nothing asked)
 	// What's asked of the people in the session: paude's own question while Claude asks to start another session (its
 	// command waits on the answer), else the dialog Claude draws
@@ -395,6 +447,14 @@ export default class PtySession {
 		const starting = startAsking(this.id);
 
 		if (starting) return starting;
+
+		const resuming = this.resumeQuestion();
+
+		if (resuming) {
+			const { on, ...asked } = resuming;
+
+			return asked;
+		}
 		if (statusOf(this.id) !== 'waiting' || this.promptDraft() !== null) return null;
 
 		return readDialog(this.mirror.buffer.active, this.cols);
@@ -410,6 +470,14 @@ export default class PtySession {
 		const offered = asked?.options.some(option => option.key === key) || (text && asked?.typing === key);
 
 		if (asked?.question !== question || !offered) return false;
+
+		if (asked.resume) {
+			this.chooseResume(asked.options.find(option => option.key === key).label).then(went => {
+				if (!went) console.error(`An answer to Claude Code's question on resuming did not take on ${this.id}`);
+			});
+
+			return true;
+		}
 
 		setStatus(this.id, 'working');
 		if (text) {
@@ -513,8 +581,14 @@ export default class PtySession {
 
 	resetIdle(delay = IDLE_EXIT_MS) {
 		clearTimeout(this.idleTimer);
-		this.idleTimer = setTimeout(() => {
-			if (this.busy || statusOf(this.id) === 'working' || warmUntil(this.id)) this.resetIdle(BUSY_RECHECK_MS);
+		this.idleTimer = setTimeout(async () => {
+			// Imported here, not above: the inbox reaches this module through the running sessions
+			const { waitingToAsk } = await import('../claudeInbox');
+
+			if (this.ended || this.clients.size || this.readers.size) return;
+			// Ended with a message still to be typed in, it would take the message with it
+			if (this.busy || statusOf(this.id) === 'working' || warmUntil(this.id) || waitingToAsk(this.id))
+				this.resetIdle(BUSY_RECHECK_MS);
 			else this.end();
 		}, delay);
 		this.idleTimer.unref?.();
@@ -528,6 +602,7 @@ export default class PtySession {
 	exited() {
 		this.ended = true;
 		clearTimeout(this.idleTimer);
+		clearTimeout(this.look);
 
 		for (const { socket } of this.clients) {
 			send(socket, { type: 'exit' });

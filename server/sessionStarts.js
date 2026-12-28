@@ -107,7 +107,27 @@ export const ANSWERS = { yes: '1', no: '2' };
 // One request at a time per session: { asking, request, settle }
 const pending = new Map();
 
-const askingOf = request => (request.ask ? askingToSend(request) : askingToStart(request));
+const askingOf = request => {
+	if (request.answer) return askingToChoose(request);
+
+	return request.ask ? askingToSend(request) : askingToStart(request);
+};
+
+// Choosing at Claude Code's question as another session resumes: what it asks there, and what this one would choose
+const askingToChoose = ({ answer, title, label, asking, remote }) => ({
+	paude: 'answer',
+	title: 'paude',
+	details: [
+		`"${title || 'untitled'}" (${answer})${remote ? ` on ${remote.name}` : ''} asks, as it resumes:`,
+		...asking.details,
+		asking.question,
+	],
+	question: `Choose "${label}" for "${title || 'untitled'}"${remote ? ` on ${remote.name}` : ''}, as this session asks?`,
+	options: [
+		{ key: ANSWERS.yes, label: 'Yes, choose it', detail: '' },
+		{ key: ANSWERS.no, label: "No, don't", detail: '' },
+	],
+});
 
 // Sending a prompt to a session that already is: its words shown, and which session they go to
 const askingToSend = ({ ask, title, prompt, remote }) => ({

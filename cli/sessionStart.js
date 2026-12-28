@@ -17,6 +17,14 @@ paude ask [<paude>:]<session-id> [--] <prompt...>
   started, it goes at once; to any other, once someone in this session says yes on paude's page.
   A session on another paude is named <paude>:<id>, or by its id alone when this session started it or was started
   from it. Waits for the answer, as paude start does. With no prompt words, the prompt is read from stdin.
+  Says "Sent" once the prompt is in. Held up (Claude Code asking how to resume an old session, a question only the
+  person can answer, someone's own words in the prompt box), it says by what and exits 2: paude keeps the prompt and
+  types it in after, so it isn't to be sent again.
+paude answer [<paude>:]<session-id> [<number>]
+  From inside a paude session: what Claude Code asks as that session resumes an old conversation (from its summary or in
+  full, which costs more of the usage limits), and with a number, that option chosen. Asked first as paude ask is: at
+  once for the session this one was started from or one it started, else on a yes. Only that question, and not its
+  "Don't ask again": anything else a session asks is the person's.
 paude lineage
   From inside a paude session: the session it was started from and the sessions it started, on this paude or another,
   with each one's status, transcript and page.
@@ -51,7 +59,7 @@ export const parseStart = args => {
 
 const outside = () =>
 	new Error(
-		'paude start, paude ask, paude lineage, paude screen and paude to-go work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
+		'paude start, paude ask, paude answer, paude lineage, paude screen and paude to-go work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
 	);
 
 export const address = () => {
@@ -81,6 +89,11 @@ export const shown = session => {
 		`${head}, ${session.status}`,
 		`  page:       ${session.page}`,
 		`  transcript: ${session.transcript ? `${session.transcript}${where}` : 'none yet'}`,
+		...(session.asking
+			? [
+					`  asks:       how to resume. ${session.asking.details[0]} \`paude answer ${idOf(session)}\` shows the choices.`,
+				]
+			: []),
 	].join('\n');
 };
 
@@ -160,6 +173,97 @@ export const toGo = async () => {
 	);
 };
 
+const HELD = 2;
+
+const question = ({ details, question: asked, options }) =>
+	[
+		...details,
+		asked,
+		...options.map(({ key, label, yours }) => `  ${key}. ${label}${yours ? '' : " (the person's to choose)"}`),
+	].join('\n');
+
+const KEPT = "paude has kept your prompt and types it in once that's settled: don't send it again.";
+
+const HELD_BY = {
+	question: 'It is waiting on something only the person can answer, on its page.',
+	draft: "Someone's own words are in its prompt box.",
+	opening: 'It is still opening, and has shown no prompt box yet.',
+};
+
+// What came of a prompt sent, or a choice made, and what is left to do
+export const outcome = ({ session, sent, held, chose, by }) => {
+	const on = by ? `, on ${by}'s yes` : '';
+	const choice = chose ? `Chose "${chose}"${on}.\n` : '';
+
+	if (sent) return `${choice}Sent${chose ? '' : on}:\n${shown(sent)}`;
+	if (!held) return `${choice}${shown(session)}`;
+
+	// The question's own words follow, so the line pointing at them is left out
+	const head = `${choice}Not delivered yet${chose ? '' : on}:\n${shown({ ...session, asking: undefined })}`;
+
+	if (held.why === 'unentered')
+		return `${head}\n\nThe prompt was typed in, but something is still in the prompt box: look at its page before sending it again.`;
+	if (held.why !== 'resume') return `${head}\n\n${HELD_BY[held.why]}\n${KEPT}`;
+
+	const yours = held.asking.options
+		.filter(option => option.yours)
+		.map(({ key }) => `\`paude answer ${idOf(session)} ${key}\``);
+
+	return [
+		head,
+		`\nClaude Code asks how to resume it:\n\n${question(held.asking)}\n`,
+		KEPT,
+		yours.length
+			? `Choose with ${yours.join(' or ')}, or leave it to the person on its page.`
+			: "The choice is the person's, on its page.",
+	].join('\n');
+};
+
+// Follows a send or a choice to its end, printing what came of it
+const follow = async (response, declined) => {
+	if (!response.ok) throw await failed(response);
+
+	for await (const answer of readAnswers(response.body)) {
+		if (answer.asked)
+			console.error("Asked in this session: waiting for someone here to say yes or no on paude's page.");
+		else if (answer.opening) console.error('It was stopped: opening it, which can take a minute.');
+		else if (answer.error) throw new Error(answer.error);
+		else if (answer.declined) {
+			console.log(`${answer.by} said no: ${declined}.`);
+			process.exitCode = 1;
+
+			return;
+		} else if (answer.sent || answer.session) {
+			console.log(outcome(answer));
+			if (answer.held) process.exitCode = HELD;
+
+			return;
+		}
+	}
+
+	throw new Error('paude stopped answering before saying what came of it.');
+};
+
+const post = body =>
+	fetch(address(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+export const answerFromSession = async args => {
+	const [to, key, ...rest] = args;
+
+	if (!to || to.startsWith('--') || rest.length || (key !== undefined && !/^\d+$/.test(key)))
+		throw new Error(`Say which session, and the number to choose.\n\n${START_USAGE}`);
+	if (key !== undefined) {
+		console.error('Choosing, then waiting for it to take what paude has kept for it.');
+
+		return follow(await post({ answer: to, key }), 'nothing was chosen');
+	}
+
+	const response = await post({ answer: to });
+
+	if (!response.ok) throw await failed(response);
+	console.log(question((await response.json()).asking));
+};
+
 // { to, prompt } (prompt null when it's to be read from stdin), or { error }
 export const parseAsk = args => {
 	const [to, ...rest] = args;
@@ -176,34 +280,11 @@ export const askFromSession = async args => {
 
 	if (parsed.error) throw new Error(`${parsed.error}\n\n${START_USAGE}`);
 
-	const at = address();
+	address();
+
 	const prompt = parsed.prompt ?? (process.stdin.isTTY ? '' : (await Bun.stdin.text()).trim());
 
 	if (!prompt) throw new Error(`Say what to send the session.\n\n${START_USAGE}`);
 
-	const response = await fetch(at, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ ask: parsed.to, prompt }),
-	});
-
-	if (!response.ok) throw await failed(response);
-
-	for await (const answer of readAnswers(response.body)) {
-		if (answer.asked)
-			console.error("Asked in this session: waiting for someone here to say yes or no on paude's page.");
-		else if (answer.error) throw new Error(answer.error);
-		else if (answer.declined) {
-			console.log(`${answer.by} said no: nothing was sent.`);
-			process.exitCode = 1;
-
-			return;
-		} else if (answer.sent) {
-			console.log(`Sent${answer.by ? `, on ${answer.by}'s yes` : ''}:\n${shown(answer.sent)}`);
-
-			return;
-		}
-	}
-
-	throw new Error('paude stopped answering before saying yes or no.');
+	await follow(await post({ ask: parsed.to, prompt }), 'nothing was sent');
 };
