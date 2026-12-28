@@ -172,6 +172,10 @@ const SLIDE_PIXELS = 3;
 // How far a jettisoned pod falls away under the ship and is left aft of it by the end of its push, in world units, and
 // how much smaller it's gone with the distance
 const JETTISON = { down: 14, aft: 10, shrink: 0.7 };
+// Pods pushed together fall in as a wedge once they're all out under the hull: how far each rank is behind the one
+// before and out to either side of the lead, how far under the ship they start for it, in world units, and how much of
+// the fall they take over it
+const WEDGE = { behind: 1.75, aside: 0.95, under: 1.8, gather: 0.28 };
 // The tug's flight seeing a push off, as parts of it: lifting off its pad, down out through the hangar's belly doors,
 // after the pod until both are gone from sight, away, and back up onto its pad from under the ship
 const TUG_FLIGHT = { lifted: 0.08, below: 0.28, escorting: 0.45, gone: 0.76, home: 1 };
@@ -1106,6 +1110,32 @@ export const slidOf = (slide, index, time) => {
 	return { index: slide.from + (index - slide.from) * eased, lift: Math.sin(t * Math.PI) };
 };
 
+// The wedge pods from `cradles` ([{ x, y }]) fall in as: each one's place in it from its lead, in their order, the
+// aftmost cradle's the lead and the rest in pairs behind it, the upper of each pair above, so few cross on the way
+export const wedgeOf = cradles => {
+	const order = cradles
+		.map((_, index) => index)
+		.sort((a, b) => cradles[a].x - cradles[b].x || cradles[b].y - cradles[a].y);
+	const places = new Array(cradles.length);
+
+	order.forEach((which, nth) => {
+		if (!nth) {
+			places[which] = { x: 0, y: 0 };
+
+			return;
+		}
+
+		const rank = Math.ceil(nth / 2);
+		const mate = order[nth % 2 ? nth + 1 : nth - 1];
+		const above =
+			mate === undefined || cradles[which].y === cradles[mate].y ? nth % 2 : cradles[which].y < cradles[mate].y;
+
+		places[which] = { x: rank * WEDGE.behind, y: (above ? -1 : 1) * rank * WEDGE.aside };
+	});
+
+	return places;
+};
+
 // A pull request's pod in the hangar, by its place in the row
 const deliverySpotAt = (hangar, index) => ({ x: hangar.x + 0.55 + index * 0.6, y: hangar.y + hangar.d - 0.35 });
 
@@ -1905,7 +1935,7 @@ export default class Ship {
 					[...this.workers].map(([key, worker]) => [key, keepingOf(worker.session) === 'fabled']),
 				),
 				brief: Object.fromEntries([...this.workers].map(([key, worker]) => [key, worker.session.lifetime === 'brief'])),
-				checkouts: this.cargo.length,
+				checkouts: this.cradlesHeld(),
 				fleet: this.fleet.length,
 				terminals: this.unseenFleet().length,
 			});
@@ -2317,6 +2347,7 @@ export default class Ship {
 						gone: true,
 					});
 		const pushes = [];
+		const flying = this.haulers.length;
 
 		this.checkouts = new Map();
 		this.repos = [];
@@ -2382,6 +2413,11 @@ export default class Ship {
 			if (manifest && unpushed && !known.has(key) && Array.isArray(answer?.unshipped) && watched)
 				launch(key, unpushed, project, -1);
 		});
+
+		// Those pushed together fly together
+		const wave = this.haulers.slice(flying);
+
+		for (const hauler of wave) hauler.wave = wave.map(({ pod }) => pod);
 		this.deliveries = this.repos.filter(({ pullRequest }) => pullRequest?.state === 'OPEN').slice(0, 3);
 		this.noteRow(
 			'hold',
@@ -2391,6 +2427,12 @@ export default class Ship {
 			'hangar',
 			this.deliveries.map(({ key }) => key),
 		);
+	}
+
+	// How many cradles the hold keeps: one for each pod, and those a push is leaving from till it's away, so the hold
+	// doesn't close up over a pod still dropping out of it
+	cradlesHeld() {
+		return Math.max(this.cargo.length, ...this.haulers.map(({ pod }) => pod + 1));
 	}
 
 	// A row of cradles as it is now, by what's in each: whatever had another cradle last time (one before it gone)
@@ -8330,19 +8372,44 @@ export default class Ship {
 
 	// Where a push's pod is at `time` of it, in world units, and how small it's gone: lifted off its cradle, then dropped
 	// out through the hatch in the belly and falling away under and aft of the ship faster and faster as it's left behind
-	podFlight({ pod }, time) {
-		const from = holdSpotAt(this.layout.hold, pod ?? 0);
+	podFlight({ pod, wave = [pod] }, time) {
+		const { hold, building } = this.layout;
+		const cradleOf = index => holdSpotAt(hold, Math.max(0, index ?? 0));
+		const from = cradleOf(pod);
 
 		if (time < HAUL_LIFT) return { x: from.x, y: from.y - Math.sin((time / HAUL_LIFT) * Math.PI) * 0.12, scale: 1 };
 
 		const falling = (time - HAUL_LIFT) / (1 - HAUL_LIFT);
+		const scale = 1 - JETTISON.shrink * falling ** 2;
+		const fallen = ({ x, y }) => ({ x: x - JETTISON.aft * falling ** 3, y: y + JETTISON.down * falling ** 2 });
+		const alone = fallen(from);
+
+		if (wave.length < 2) return { ...alone, scale, falling };
+
+		const cradles = wave.map(cradleOf);
+		const places = wedgeOf(cradles);
+		const place = places[wave.indexOf(pod)];
+		const mean = of => cradles.reduce((sum, cradle) => sum + cradle[of], 0) / cradles.length;
+		const lead = fallen({ x: mean('x') - Math.max(...places.map(({ x }) => x)) / 2, y: mean('y') });
+		// Out from under the hull first, every one of them, the one from the top tier last
+		const out = Math.sqrt((building.bottom + WEDGE.under - Math.min(...cradles.map(({ y }) => y))) / JETTISON.down);
+		const t = Math.max(0, Math.min(1, (falling - out) / WEDGE.gather));
+		const gathered = t * t * (3 - 2 * t);
+		const toward = (own, wedged) => own + (wedged - own) * gathered;
 
 		return {
-			x: from.x - JETTISON.aft * falling ** 3,
-			y: from.y + JETTISON.down * falling ** 2,
-			scale: 1 - JETTISON.shrink * falling ** 2,
+			x: toward(alone.x, lead.x + place.x * scale),
+			y: toward(alone.y, lead.y + place.y * scale),
+			scale,
 			falling,
 		};
+	}
+
+	// Whether a pod is all the way out through the doors under the hold
+	podOut(hauler) {
+		const { hold, building } = this.layout;
+
+		return !hold || this.podFlight(hauler, hauler.time).y > building.bottom + WEDGE.under;
 	}
 
 	// Where the hangar's tug is through a push's `time`, in world units, which way it faces and how small it's gone; null
@@ -8365,8 +8432,16 @@ export default class Ship {
 			return { x: pad.x, y: pad.y - TUG_HOVER + (under - pad.y + TUG_HOVER) * t * t, scale: 1, diving: true };
 		}
 		if (time < gone) {
-			// Swung round after the pod, closing to just off its nose and keeping there as both are left behind
-			const pod = this.podFlight(hauler, time);
+			// Swung round after the pod, or the last of several, closing to just off its nose and keeping there as all are
+			// left behind
+			const { wave = [hauler.pod] } = hauler;
+			const pods = wave.map(pod => this.podFlight({ pod, wave }, time));
+			const { scale } = pods[0];
+			const pod = {
+				x: Math.max(...pods.map(({ x }) => x)),
+				y: pods.reduce((sum, { y }) => sum + y, 0) / pods.length,
+				scale,
+			};
 			const closing = ease(Math.min(1, (time - below) / (escorting - below)));
 			const beside = { x: pod.x + 1.6 * pod.scale, y: pod.y - 0.4 * pod.scale };
 
@@ -8654,7 +8729,7 @@ export default class Ship {
 		const tug = this.haulers[0] && this.tugFlight(this.haulers[0]);
 		const time = this.haulers[0]?.time ?? 0;
 		const wanted = {
-			hold: this.haulers.some(hauler => hauler.time > HAUL_LIFT * 0.5 && hauler.time < 0.45) ? 1 : 0,
+			hold: this.haulers.some(hauler => hauler.time > HAUL_LIFT * 0.5 && !this.podOut(hauler)) ? 1 : 0,
 			hangar:
 				tug && ((time > TUG_FLIGHT.lifted * 0.6 && time < TUG_FLIGHT.below + 0.05) || time > TUG_FLIGHT.gone + 0.03)
 					? 1

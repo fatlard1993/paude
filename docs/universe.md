@@ -17,7 +17,7 @@ The ship is laid out as one machine.
 - **Each project** is a machine built into its own section of hull, the spine running through it, plated in the project's color with its name on the belly. Idle projects are small sealed sections.
 - **Each session** is a worker jacked into its project's machine at a port above or below the spine, its screen on the machine beside it, whichever machine runs it. Its monitor shows the session's real screen: press it and the terminal opens right there, live, to type into. A terminal that's off opens its last reply beside it instead, under the whole prompt it answered, to read or wake it with, and leaves the view and the card where they were; along its top, its side panel's sections (git, files, tasks and the rest), each opening the panel on it. Cards, hovered or pressed, keep clear of the side panel as of the screen's edge. A hovered one sits below and right of the pointer, and crosses to its other side near the bottom or right edge, so it never covers what's pointed at.
 - **The changes room** is where each checkout's changes and unpushed commits stack.
-- **Shipping** is where a hauler carries a push away, and an open pull request waits as a pod lit by its checks.
+- **Shipping** is where a hauler carries a push away, and an open pull request waits as a pod lit by its checks. Pods pushed together drop out of the hold as they stood in it, then fall in as a wedge once they're clear of the hull.
 - **The bridge** (watching), at the bow, has a scanner sweeping for any paude you're logged into but can't reach.
 
 ## What a desk shows

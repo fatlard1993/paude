@@ -30,6 +30,7 @@ import Ship, {
 	screenOf,
 	tanksOf,
 	triage,
+	wedgeOf,
 } from './scene';
 import {
 	ISLAND_SEATS,
@@ -492,6 +493,84 @@ test('a pod is in the hold only while it holds something; one a push empties lau
 	made.update(working(0, 0));
 	expect(made.cargo).toHaveLength(0);
 	expect(made.haulers).toMatchObject([{ crates: 2, pod: 0, gone: true }]);
+});
+
+const NAMES = ['one', 'two', 'three', 'four', 'five'];
+
+// A ship whose five projects each have a pod in the hold, all pushed at once
+const pushedTogether = () => {
+	const at = unpushed => [
+		{
+			...answer(
+				'here',
+				NAMES.map(project => session({ id: project, project, checkout: `/work/${project}` })),
+				{ projects: NAMES },
+			),
+			checkouts: NAMES.map(project => ({ root: `/work/${project}`, changed: 0, unpushed })),
+		},
+	];
+	const made = shipWith(at(2));
+	const { columns, w } = made.layout.hold;
+
+	made.update(at(0));
+
+	return { made, was: { columns, w } };
+};
+
+test('a push that empties the hold leaves it as it was until its pods are away, so they drop from their own cradles', () => {
+	const { made, was } = pushedTogether();
+
+	expect(made.cargo).toHaveLength(0);
+	expect(made.layout.hold).toMatchObject(was);
+	for (const hauler of made.haulers)
+		for (const time of [0.04, 0.3, 0.9]) {
+			const { x, y } = made.podFlight(hauler, time);
+
+			expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+		}
+	run(made, 7);
+	expect(made.cradlesHeld()).toBe(0);
+});
+
+test('pods pushed together hold their places through the doors, then fall in as a wedge under the hull, none over another', () => {
+	const { made } = pushedTogether();
+	const flightAt = time => made.haulers.map(hauler => made.podFlight(hauler, time));
+	const apart = (pods, index) => ({ x: pods[index].x - pods[0].x, y: pods[index].y - pods[0].y });
+	const cradles = made.haulers.map(({ pod }) => holdSpotAt(made.layout.hold, pod));
+	const { bottom } = made.layout.building;
+
+	expect(made.haulers).toHaveLength(5);
+	for (let time = 0.08; time < 1; time += 0.02) {
+		const pods = flightAt(time);
+
+		if (pods.some(({ y }) => y < bottom))
+			pods.forEach((_, index) => {
+				expect(apart(pods, index).x).toBeCloseTo(apart(cradles, index).x);
+				expect(apart(pods, index).y).toBeCloseTo(apart(cradles, index).y);
+			});
+	}
+
+	const wedge = wedgeOf(cradles);
+	const away = flightAt(0.99);
+
+	away.forEach((pod, index) => {
+		expect((pod.x - away[0].x) / pod.scale).toBeCloseTo(wedge[index].x - wedge[0].x);
+		expect((pod.y - away[0].y) / pod.scale).toBeCloseTo(wedge[index].y - wedge[0].y);
+	});
+	// A pod is 31 art pixels long and 24 tall
+	for (const [index, one] of wedge.entries())
+		for (const other of wedge.slice(index + 1))
+			expect(Math.abs(one.x - other.x) * UNIT.x >= 31 || Math.abs(one.y - other.y) * UNIT.y >= 24).toBe(true);
+});
+
+test('a pod pushed by itself falls away as it always has, straight from its cradle', () => {
+	const { made } = pushedTogether();
+	const [{ pod }] = made.haulers;
+	const from = holdSpotAt(made.layout.hold, pod);
+	const flight = made.podFlight({ pod }, 0.54);
+
+	expect(flight.x).toBeCloseTo(from.x - 10 * 0.5 ** 3);
+	expect(flight.y).toBeCloseTo(from.y + 14 * 0.5 ** 2);
 });
 
 test("a pod no session works in launches when it's pushed and leaves the manifest, not when its project is unwatched or the manifest isn't looked over yet", () => {
