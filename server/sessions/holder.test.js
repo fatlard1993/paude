@@ -82,6 +82,38 @@ test.skipIf(!Bun.which('dtach'))(
 	},
 );
 
+test.skipIf(!Bun.which('dtach'))(
+	"a held session resized by another dtach client is back at paude's size when someone attaches",
+	async () => {
+		const id = crypto.randomUUID();
+		const session = new PtySession({ id, cwd, claudePath: FAKE_CLAUDE });
+		const attach = () =>
+			session.attach({ send: () => {}, close: () => {} }, { kind: 'web', role: 'owner', cols: 120, rows: 40 });
+		const drawnLastAt = size => session.serializer.serialize().split('redrawn at ').at(-1).startsWith(size);
+		let other;
+
+		try {
+			expect(await until(() => session.title === 'Fake session')).toBe(true);
+			attach();
+			expect(await until(() => drawnLastAt('120x40'))).toBe(true);
+
+			other = Bun.spawn(['dtach', '-a', path.join(cwd, 'held', `${id}.sock`), '-E', '-z', '-r', 'winch'], {
+				terminal: { cols: 150, rows: 50, data: () => {} },
+			});
+			expect(await until(() => drawnLastAt('150x50'))).toBe(true);
+			other.kill();
+			await other.exited;
+
+			attach();
+			expect(await until(() => drawnLastAt('120x40'))).toBe(true);
+		} finally {
+			other?.kill();
+			session.end();
+			endHeld(id);
+		}
+	},
+);
+
 const leftHeld = async project => {
 	const id = crypto.randomUUID();
 	const folder = path.join(cwd, 'projects', project);

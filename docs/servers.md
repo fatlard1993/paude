@@ -171,6 +171,8 @@ A session nobody is attached to exits after an hour (later if Claude is still wo
 
 With [dtach](https://github.com/crigler/dtach) installed (`paude doctor` checks), sessions keep running through a server restart or update, and the new server takes them back, even one whose folder has since been deleted. One it can't take back is named in the server's log, and the rest carry on.
 
+Attaching to a held session with `dtach` directly resizes it for everyone, and its screen in paude is garbled from then on. Opening the session in paude again (or reloading its page) gives it back its size.
+
 ## Trusting a local certificate authority on another machine
 
 A paude on your own network behind Caddy's `tls internal` has a certificate from that Caddy's own authority, which nothing trusts yet. On the machine logging in:

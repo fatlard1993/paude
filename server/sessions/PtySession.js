@@ -170,6 +170,8 @@ export default class PtySession {
 			...(starts && { PAUDE_START: starts }),
 		};
 		const held = heldCommand({ id, cwd, env, command: [claudePath, ...args] });
+
+		this.held = Boolean(held);
 		const command = held ?? [claudePath, ...args];
 
 		// Taken back after a restart, it's in whatever state it was left in
@@ -259,6 +261,7 @@ export default class PtySession {
 		if (!this.driver && canSize(client)) this.drive(client);
 		else if (client.kind === 'terminal' && canDrive(client)) this.fitSize();
 
+		this.reclaimSize();
 		this.sendSnapshot(client);
 		this.broadcastPresence();
 
@@ -443,6 +446,12 @@ export default class PtySession {
 		const rows = Math.min(this.driver.rows, ...terminals.map(client => client.rows));
 
 		this.applySize(cols, rows);
+	}
+
+	// dtach gives a session the size of whichever of its clients spoke last, and keeps it when that client leaves. On a
+	// SIGWINCH paude's own client tells it paude's size again, which redraws nothing when it's the size already.
+	reclaimSize() {
+		if (this.held) this.process.kill('SIGWINCH');
 	}
 
 	applySize(cols, rows) {
