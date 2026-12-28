@@ -37,6 +37,8 @@ export const Stage = styled(
 		/* Over the cards: it's where the pointer is, and only there */
 		.tip {
 			position: absolute;
+			top: 0;
+			left: 0;
 			z-index: 3;
 			max-width: min(320px, calc(100% - 32px));
 			padding: ${space.sm} ${space.md};

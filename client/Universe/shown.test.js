@@ -107,11 +107,14 @@ test('a hover card stands below and right of the pointer, and crosses to its oth
 	});
 });
 
-test("a card opens once the pointer rests on what it's for, sooner when one's already open, and closes at once over nothing", () => {
+test("a card opens once the pointer rests on what it's for, sooner when one's open or just closed, and waits as long to close over nothing", () => {
 	expect(tipDelay({ key: 'worker:a', shown: null })).toBe(TIP_REST_MS);
 	expect(tipDelay({ key: 'worker:b', shown: 'worker:a' })).toBe(TIP_SWITCH_MS);
+	expect(tipDelay({ key: 'worker:b', shown: null, warm: true })).toBe(TIP_SWITCH_MS);
 	expect(TIP_SWITCH_MS).toBeLessThan(TIP_REST_MS);
 	// Still on the one open: it follows the pointer
 	expect(tipDelay({ key: 'worker:a', shown: 'worker:a' })).toBe(0);
-	expect(tipDelay({ key: null, shown: 'worker:a' })).toBeNull();
+	// The gap between two things: the card holds as long as it would to switch
+	expect(tipDelay({ key: null, shown: 'worker:a' })).toBe(TIP_SWITCH_MS);
+	expect(tipDelay({ key: null, shown: null })).toBe(0);
 });

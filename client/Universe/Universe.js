@@ -43,7 +43,18 @@ import { recall, remember } from '../storage';
 import { ink, isHue } from '../../shared/hues';
 import { openSessionOn } from '../openSession';
 import { startSessionIn } from '../PromptHome';
-import { LOCAL, cardBeside, fleetBox, panelLeft, placeShips, shipsOf, tipBeside, tipDelay } from './shown';
+import {
+	LOCAL,
+	cardBeside,
+	fleetBox,
+	panelLeft,
+	placeShips,
+	shipsOf,
+	TIP_STILL_PX,
+	TIP_WARM_MS,
+	tipBeside,
+	tipDelay,
+} from './shown';
 import olderPaude from './olderPaude';
 import { checkoutDock, checkoutPlace } from './checkoutDock';
 import { dockCard } from './dock';
@@ -104,6 +115,10 @@ const FRAME = { large: 'tl-clip tr-2-clip-x br-clip bl-2-clip-y border', small: 
 
 const POLL_MS = 2000;
 const HOLD_MS = 550;
+// How often a hover card the pointer moves over is drawn again, for readings that changed under it, in ms
+const TIP_REDRAW_MS = 500;
+// Of a thing pointed at, what says where it's drawn this frame rather than what it is
+const PLACED = new Set(['x', 'y', 'r', 'area']);
 const REMOTES_MS = 60_000;
 // How much of the ship a card beside a dock still leaves to be seen at the least, else it waits for the dock to close
 const SHIP_BESIDE = 240;
@@ -813,6 +828,7 @@ export default class Universe extends View {
 		const tick = now => {
 			// The next asked for first, so a frame that throws costs that frame, not every one after it
 			frame = requestAnimationFrame(tick);
+			this.laidOut = null;
 			// No more often than FRAME_MS: drawn each refresh, a 120Hz screen drew it four times as often as it needs
 			if (now - last < this.frameMs() - 1) return;
 
@@ -880,7 +896,7 @@ export default class Universe extends View {
 	// zoom, and neither of them taps or holds, so a second finger landing on a pan never opens anything
 	watchPointer() {
 		const at = event => {
-			const box = this.canvas.getBoundingClientRect();
+			const box = this.layout().canvas;
 
 			return { x: event.clientX - box.left, y: event.clientY - box.top };
 		};
@@ -1057,22 +1073,56 @@ export default class Universe extends View {
 		});
 	}
 
-	// What the mouse is over: the pointer says at once whether it can be pressed; its card opens once it rests there
+	// What the mouse is over: the pointer says at once whether it can be pressed; its card opens once it rests there.
+	// The rest is timed from when the pointer came to it, not from its last twitch on it
 	hover(target, point, { rest = true } = {}) {
-		const key = target && this.tipKeyOf(target);
-		const delay = tipDelay({ key, shown: this.tipShown });
+		const card = target && this.cardOf(target);
+		const key = card ? this.tipKeyOf(target, card) : null;
+		const delay = rest ? tipDelay({ key, shown: this.tipShown, warm: performance.now() < this.tipWarm }) : 0;
+
+		this.pointing(target);
+		if (!delay) return this.showTip(target, point, card);
+
+		const pending = this.tipPending;
+		const resting =
+			pending?.key === key && (!key || Math.hypot(point.x - pending.from.x, point.y - pending.from.y) < TIP_STILL_PX);
+
+		if (resting) return Object.assign(pending, { target, point });
 
 		clearTimeout(this.tipTimer);
-		this.pointing(target);
-		if (delay === null) return this.showTip(null);
-		if (!delay || !rest) return this.showTip(target, point);
+		this.tipPending = { key, from: point, target, point };
+		this.tipTimer = setTimeout(() => this.showTip(this.tipPending.target, this.tipPending.point), delay);
+	}
 
-		this.tipTimer = setTimeout(() => this.showTip(target, point), delay);
+	// The card a hover is over, worked out again only once it may have changed: while the pointer moves over the same
+	// thing it's the one worked out last, for as long as the card it opened is drawn
+	cardOf(target) {
+		const of = [
+			target.over,
+			target.kind,
+			...Object.entries(target)
+				.filter(([name, value]) => !PLACED.has(name) && value && typeof value === 'object')
+				.map(([, value]) => value),
+		];
+		const last = this.tipCard;
+		const same =
+			last &&
+			performance.now() - last.at < TIP_REDRAW_MS &&
+			last.of.length === of.length &&
+			last.of.every((value, index) => value === of[index]);
+
+		if (same) return last.card;
+
+		const card = flyoutOf(target, this.ships.get(target.over) ?? this.aboard);
+
+		this.tipCard = { of, card, at: performance.now() };
+
+		return card;
 	}
 
 	// Which card `target` shows, to tell the pointer moving onto another thing from it moving over the same one
-	tipKeyOf(target) {
-		return `${target.over ?? ''}|${target.kind}|${flyoutOf(target, this.ships.get(target.over) ?? this.aboard).title}`;
+	tipKeyOf(target, card) {
+		return `${target.over ?? ''}|${target.kind}|${card.title}`;
 	}
 
 	pointing(target) {
@@ -1102,18 +1152,30 @@ export default class Universe extends View {
 		);
 	}
 
-	showTip(target, { x, y } = {}) {
+	showTip(target, { x, y } = {}, card = target && this.cardOf(target)) {
+		const key = card ? this.tipKeyOf(target, card) : null;
+		const now = performance.now();
+		// The one open, followed by the pointer: moved, and drawn again only once its readings may have changed
+		const fresh = key && key === this.tipShown && now - this.tipDrawn < TIP_REDRAW_MS;
+
 		clearTimeout(this.tipTimer);
+		this.tipPending = null;
+		if (this.tipShown && !key) this.tipWarm = now + TIP_WARM_MS;
 		this.pointedAt = target?.over ? null : target;
-		this.tipShown = target ? this.tipKeyOf(target) : null;
+		this.tipShown = key;
 		this.pointing(target);
 		if (!target) {
 			this.tip.style.display = 'none';
 
 			return;
 		}
+		if (!fresh) this.paintTip(card);
 
-		const card = flyoutOf(target, this.ships.get(target.over) ?? this.aboard);
+		this.placeTip({ x, y });
+	}
+
+	paintTip(card) {
+		this.tipDrawn = performance.now();
 		const { title, rows = [], hint, hue, titleHue, glance } = card;
 		const heading = element('strong', '', title);
 		// A glance: the instruments, and of the rows only those it names
@@ -1127,16 +1189,19 @@ export default class Universe extends View {
 			...(hint ? [element('div', 'about', hint)] : []),
 		);
 		this.tip.style.display = '';
+		this.tipSize = { width: this.tip.offsetWidth, height: this.tip.offsetHeight };
+	}
 
-		const { height } = this.stage.elem.getBoundingClientRect();
-		const tip = this.tip.getBoundingClientRect();
+	placeTip({ x, y }) {
+		const { height } = this.layout().canvas;
+		const tip = this.tipSize;
 		// The stage ends where the side panel begins
-		const width = this.besideDock();
+		const width = this.layout().beside;
 
 		const { left, top } = tipBeside({ point: { x, y }, tip, stage: { width, height } });
 
-		this.tip.style.left = `${left}px`;
-		this.tip.style.top = `${top}px`;
+		// Moved by a transform, which leaves the page's layout as it was: the next move reads it without laying it out again
+		this.tip.style.transform = `translate(${left}px, ${top}px)`;
 	}
 
 	// A worker shows its card, its monitor opens its terminal; the materializer opens a new prompt; a room, a deck or an engine
@@ -3124,6 +3189,14 @@ export default class Universe extends View {
 	}
 
 	// How much of the stage's width the dock leaves at its left, the whole stage with none open
+	// Where the canvas is on the page and where the side panel begins, read once a frame: read on each move of the
+	// pointer, after its card moved, it lays the whole page out again for every event the mouse sends
+	layout() {
+		this.laidOut ??= { canvas: this.canvas.getBoundingClientRect(), beside: this.besideDock() };
+
+		return this.laidOut;
+	}
+
 	besideDock() {
 		const { width } = this.stageSize ?? this.stage.elem.getBoundingClientRect();
 

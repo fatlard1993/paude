@@ -87,17 +87,22 @@ export const panelLeft = ({ bridge, room, nose, stage, panel }) =>
 const TIP_GAP = 14;
 
 // How long the pointer rests on something before its card opens, in ms: from none open, so passing over things on the
-// way somewhere opens nothing; and from one already open, so moving along a row of them still reads each in turn
+// way somewhere opens nothing; and from one open or just closed, so moving along a row of them still reads each in turn
 export const TIP_REST_MS = 400;
 export const TIP_SWITCH_MS = 150;
+// How long after a card closes the next still opens as quickly as from one open, in ms
+export const TIP_WARM_MS = 600;
+// How far the pointer can wander on one thing and still be resting there, in pixels: a hand held still isn't
+export const TIP_STILL_PX = 6;
 
-// When to show the card for what the pointer is on (`key`, or nothing): null to close it now, 0 to show it now (it's
-// the one open, which follows the pointer), or after how long a rest
-export const tipDelay = ({ key, shown }) => {
-	if (!key) return null;
+// When the card follows what the pointer is on (`key`, or nothing), in ms: 0 for now (it's on the one open, which
+// follows the pointer, or on nothing with nothing open), else after a rest. Off the open card onto nothing waits as long
+// as onto another, so the gap between two things doesn't close one card to open the next
+export const tipDelay = ({ key, shown, warm = false }) => {
 	if (key === shown) return 0;
+	if (shown || warm) return TIP_SWITCH_MS;
 
-	return shown ? TIP_SWITCH_MS : TIP_REST_MS;
+	return key ? TIP_REST_MS : 0;
 };
 
 const besidePointer = (at, size, room, margin) => {
