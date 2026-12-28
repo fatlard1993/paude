@@ -30,6 +30,7 @@ import {
 	corners,
 	floor,
 	loungeSeatAt,
+	televisionAt,
 	pixelEllipse,
 	propParts,
 	rect,
@@ -2037,7 +2038,7 @@ export const drawLounge = (ctx, art, label, lounge, { time, lifted = [], gone = 
 
 	const width = Math.round(COUCH_SEAT * UNIT.x * 2);
 	const fabric = ['hsl(14 38% 34%)', 'hsl(14 38% 42%)', 'hsl(14 38% 26%)'];
-	const television = { x: lounge.x + lounge.w / 2 - 0.3, y: lounge.y + lounge.d - 0.15 };
+	const television = televisionAt(lounge);
 
 	return [
 		...walls(ctx, art, label, lounge, { name: lounge.name, color: 'hsl(14 55% 72%)' }),

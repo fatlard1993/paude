@@ -1,5 +1,5 @@
 import { clonerAt, holdSpotAt, navAt, padAt, systemFootOf } from './plan';
-import { CABINET_W, COUCH_SEAT, DOOR, FACE, cabinetAt, housingOf, loungeSeatAt } from './station';
+import { CABINET_W, COUCH_SEAT, DOOR, FACE, cabinetAt, housingOf, loungeSeatAt, televisionAt } from './station';
 
 // The floor of a ship as one map, read by whatever needs to know what stands where: a grid of cells over the hull, each
 // open floor or not, made from the layout's rooms and halls and from a footprint for each thing that stands on the
@@ -98,7 +98,7 @@ export const footprintsOf = (layout, { couches = 0, pods = 0, terminals = [], ra
 		found.push(footprint('nav', { left: nav.x - 0.5, right: nav.x + 0.5, y: nav.y }));
 	}
 	if (lounge) {
-		const middle = lounge.x + lounge.w / 2 - 0.3;
+		const television = televisionAt(lounge);
 
 		for (let couch = 0; couch < Math.max(1, couches); couch++) {
 			const seat = loungeSeatAt(lounge, couch * 2);
@@ -111,7 +111,7 @@ export const footprintsOf = (layout, { couches = 0, pods = 0, terminals = [], ra
 				),
 			);
 		}
-		found.push(footprint('television', { left: middle - 0.6, right: middle + 0.6, y: lounge.y + lounge.d - 0.15 }));
+		found.push(footprint('television', { left: television.x - 0.6, right: television.x + 0.6, y: television.y }));
 		(lounge.cabinets ?? []).forEach((cabinet, index) => {
 			const at = cabinetAt(lounge, index);
 

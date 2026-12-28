@@ -411,21 +411,8 @@ const PAPER = ['kkkkkkk', 'kwwwwwk', 'klllllk', 'kkkkkkk'];
 const CRATE = ['kkkkkkkk', 'koooooOk', 'kokkkkOk', 'koOooOOk', 'kokkkkOk', 'kOOOOOOk', 'kkkkkkkk'];
 const CANISTER = ['.kkk.', 'kccck', 'kcWck', 'kccck', 'kccck', '.kkk.'];
 
-// What stands in a bay's back corner: a potted plant, a locker with its stripe in the project's color, a rack of
+// What stands in a bay's back corner: a locker with its stripe in the project's color, a rack of
 // drives blinking
-const PLANT = [
-	'..G.g...',
-	'.gGgG.g.',
-	'gGgGgGg.',
-	'.GgGgGgG',
-	'gGgTgGg.',
-	'.gTgTg..',
-	'..kTk...',
-	'.kooOk..',
-	'.koOOk..',
-	'.kOOOk..',
-	'..kkk...',
-].map(row => row.replaceAll('g', 't').replaceAll('G', 'T'));
 const LOCKER = [
 	'kkkkkkkkk',
 	'kllllwlmk',
@@ -488,52 +475,14 @@ const TALL_PLANT = [
 	'...kkkk...',
 ];
 
-// The lounge's vending machine, its window of snacks and its lit panel; and a water cooler
-const VENDING = [
-	'kkkkkkkkkk',
-	'krrrrrrrrk',
-	'kkkkkkkkkk',
-	'kbbbbbbkmk',
-	'kbybobkkwk',
-	'kbbbbbbkmk',
-	'kbtbybkkmk',
-	'kbbbbbbkmk',
-	'kbobtbkkmk',
-	'kbbbbbbkmk',
-	'kkkkkkkkmk',
-	'kmmmmmmkmk',
-	'kmkkkkmkmk',
-	'kmmmmmmkmk',
-	'kddddddddk',
-	'kkkkkkkkkk',
-];
-const COOLER = [
-	'.kkkk.',
-	'kbbBBk',
-	'kbWbBk',
-	'kbbbBk',
-	'.kkkk.',
-	'kwwwwk',
-	'kwkkwk',
-	'kwwwwk',
-	'kwwwwk',
-	'kllllk',
-	'kllllk',
-	'kmmmmk',
-	'kkkkkk',
-];
-
 const SPRITES = {
 	suitBack: SUIT_BACK,
 	suitSmall: SUIT_SMALL,
 	suitSmallStep: SUIT_SMALL_STEP,
 	suitPlay: SUIT_PLAY,
 	camera: CAMERA,
-	vending: VENDING,
-	cooler: COOLER,
 	cabinet: CABINET,
 	tallPlant: TALL_PLANT,
-	plant: PLANT,
 	locker: LOCKER,
 	rack: RACK,
 	...Object.fromEntries(

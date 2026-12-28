@@ -202,7 +202,8 @@ export const tvStandAt = (lounge, index) => {
 	const out = Math.floor(index / 2);
 
 	return {
-		x: lounge.x + lounge.w / 2 - 0.3 + side * (0.75 + out * 0.6),
+		// The first before its plant, the rest past it
+		x: televisionAt(lounge).x + side * (out ? PLANT_ASIDE + out * 0.6 : 0.75),
 		y: lounge.y + lounge.d - 0.75 - (out % 2) * 0.3,
 	};
 };
@@ -217,38 +218,17 @@ export const couchEndOf = (lounge, index) => {
 	return { side, seat: loungeSeatAt(lounge, index - column + (side < 0 ? 0 : columns - 1)) };
 };
 
-const PROP_SPACING = { x: 1.3, y: 1.1 };
-// What stands about the lounge
-const LOUNGE_PROPS = ['vending', 'cooler', 'plant', 'tallPlant', 'plant'];
+// The lounge's TV, against the near wall, a little aft of the middle so its light falls on the couches
+export const televisionAt = lounge => ({ x: lounge.x + lounge.w / 2 - 0.3, y: lounge.y + lounge.d - 0.15 });
 
-const within = (point, box) => point.x > box.x && point.x < box.x + box.w && point.y > box.y && point.y < box.y + box.d;
+// How far either side of the TV its plants stand: clear of the first to stand by it, and short of any cabinet
+const PLANT_ASIDE = 1.2;
 
-// The lounge furnished where it's free: on a grid over its floor, about every other spot, against a wall, clear of its
-// door and of its TV and couches
-export const furnish = room => {
-	const mix = LOUNGE_PROPS;
-	const wall = room.y + (room.hull.top ? HULL_FACE : FACE);
-	const reserved = { x: room.x + 0.3, y: room.y, w: room.w - 0.6, d: room.d - 0.4 };
-	const props = [];
+// What stands about the lounge: a pair of plants, one either side of its TV, the same two in every lounge
+export const furnish = lounge => {
+	const { x, y } = televisionAt(lounge);
 
-	for (let y = room.y + 0.6; y < room.y + room.d - 0.15; y += PROP_SPACING.y)
-		for (let x = room.x + 0.5; x < room.x + room.w - 0.4; x += PROP_SPACING.x) {
-			const spot = { x, y };
-			const clear =
-				y - 1 > wall &&
-				y < room.y + room.d - (room.hull.bottom ? 0.1 : 0.3) &&
-				Math.hypot(x - room.door.x, y - room.door.y) > 1.3 &&
-				!within(spot, reserved);
-			const againstWall = y - 1 < wall + 0.8 || x - room.x < 0.9 || room.x + room.w - x < 0.9;
-
-			if (!clear || !againstWall) continue;
-
-			const pick = seeded(`${room.name}|${x.toFixed(2)}|${y.toFixed(2)}`);
-
-			if (pick < 0.7) props.push({ x, y, sprite: mix[Math.floor((pick / 0.7) * mix.length)] });
-		}
-
-	return props;
+	return [-1, 1].map(side => ({ x: x + side * PLANT_ASIDE, y, sprite: 'tallPlant' }));
 };
 
 // Art pixels to a world unit across, deep, and up

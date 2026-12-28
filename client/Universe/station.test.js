@@ -1,7 +1,17 @@
 import { expect, test } from 'bun:test';
 
 import { layOut } from './plan';
-import { UNIT, drawScreen, drawSeat } from './station';
+import {
+	CABINET_W,
+	UNIT,
+	cabinetAt,
+	drawScreen,
+	drawSeat,
+	furnish,
+	loungeDepth,
+	loungeWidth,
+	televisionAt,
+} from './station';
 
 // Every pixel a screen is drawn with, as { x, y, w, h }
 const painted = (area, screen) => {
@@ -46,4 +56,25 @@ test("a started session's terminal at the bridge's first row has its antenna who
 	expect(added.length).toBeGreaterThan(0);
 	// The room's top and the seat's foot are each rounded to a pixel, so may stand one nearer than laid
 	for (const { y } of added) expect(100 - y).toBeLessThanOrEqual(Math.floor(drop * UNIT.y + 1e-9) - 1);
+});
+
+test("the lounge has the same two plants, one either side of its TV, whatever its size and wherever it's laid, clear of its cabinets", () => {
+	for (const count of [1, 3, 8, 12])
+		for (const cabinets of [0, 1, 4, 8, 14])
+			for (const x of [-4, 0.65, 3.3]) {
+				const lounge = { count, x, y: 0, w: loungeWidth(count, cabinets), d: loungeDepth(count, cabinets) };
+				const plants = furnish(lounge);
+				const { x: middle } = televisionAt(lounge);
+
+				expect(plants.map(plant => [plant.sprite, (plant.x - middle).toFixed(2)])).toEqual([
+					['tallPlant', '-1.20'],
+					['tallPlant', '1.20'],
+				]);
+				for (const plant of plants) {
+					expect(plant.x - 0.25).toBeGreaterThan(lounge.x - 0.1);
+					expect(plant.x + 0.25).toBeLessThan(lounge.x + lounge.w);
+					for (let index = 0; index < cabinets; index++)
+						expect(Math.abs(cabinetAt(lounge, index).x - plant.x)).toBeGreaterThan(CABINET_W / 2 + 0.3);
+				}
+			}
 });
