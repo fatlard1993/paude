@@ -475,6 +475,21 @@ export const drawIsland = (ctx, { from, to, y }) => {
 	rect(ctx, from, y - 7, to - from, 4, PALETTE.m);
 };
 
+// An island's outline lit through the floor's plates, in its project's color (`hue`): where it's gone under, is on its
+// way, or is about to rise
+export const drawIslandOutline = (ctx, { from, to, y }, { hue, alpha }) => {
+	const color = isHue(hue) ? hsl(hue, 75, 62) : PALETTE.w;
+	const [left, right, top] = [from - 1, to + 1, y - 9];
+
+	ctx.save();
+	ctx.globalAlpha *= alpha * 0.25;
+	rect(ctx, left, top, right - left, y - top, color);
+	ctx.globalAlpha *= 4;
+	for (const edge of [top, y - 1]) rect(ctx, left, edge, right - left, 1, color);
+	for (const end of [left, right - 1]) rect(ctx, end, top, 1, y - top, color);
+	ctx.restore();
+};
+
 // A grey's seat at its island, `at` its foot: its screen on a stand before it, large enough to read, showing what it's
 // at or what needs you; its todos in lamps along the console's front under it, and a keyboard
 export const drawSeat = (ctx, at, { screen, time, seed, todos = [], frost, pending, antenna, antennaLit }) => {

@@ -3810,6 +3810,78 @@ test('those sat at an island that has to move get up and walk to where it has go
 	expect(made.islandRise('paude#0')).toBe(2);
 });
 
+test('an island that has to move takes its terminals down with it where it stood, runs under the floor to its new place, and comes up there before anyone sits', () => {
+	const projects = ['paude', 'other'];
+	const made = shipWith([answer('here', [session()], { projects })]);
+
+	run(made, 2);
+
+	const worker = made.workers.get('here/a');
+	const alongBridge = x => x - made.bridge.x;
+	const was = { island: alongBridge(made.bridge.islands[0].x), seat: alongBridge(worker.seat.x) };
+
+	made.update([answer('here', [session(), session({ id: 'c', project: 'other' })], { projects })]);
+
+	const island = made.bridge.islands.find(({ name }) => name === 'paude');
+	const shown = () => made.islandsShown.get(island.key);
+	const deskAlong = () => alongBridge(made.deskOn(worker.seat).at.x / UNIT.x);
+	const drawnAt = deskAlong();
+
+	// From the first frame of the new layout its terminal is on its console, both where they were
+	expect(alongBridge(shown().x)).toBeCloseTo(was.island);
+	expect(drawnAt).toBeCloseTo(was.seat, 1);
+
+	let under = 0;
+	let last = shown().x;
+
+	for (let step = 0; step < 60 * 8; step++) {
+		made.step(1 / 60, false);
+
+		const { x, rise, moving } = shown();
+
+		// It only ever shifts along while it's in the floor, a little at a time
+		if (Math.abs(x - last) > 1e-9) {
+			expect(rise).toBe(0);
+			expect(Math.abs(x - last)).toBeLessThan(0.3);
+			under++;
+		}
+		last = x;
+		if (moving || rise < 2) expect(made.walking(worker)).toBe(true);
+	}
+	expect(under).toBeGreaterThan(10);
+	expect(shown().x).toBe(island.x);
+	expect(made.walking(worker)).toBe(false);
+	expect(deskAlong()).toBeCloseTo(alongBridge(worker.seat.x), 1);
+});
+
+test('a grey on its way when the rooms move round goes on from where it is, never put down somewhere else', () => {
+	const projects = ['one', 'two', 'three', 'four', 'five'];
+	const at = count => [
+		answer(
+			'here',
+			projects.slice(0, count).flatMap(project => [0, 1, 2].map(each => session({ id: `${project}${each}`, project }))),
+			{ projects },
+		),
+	];
+	const made = shipWith(at(2));
+
+	run(made, 10);
+	made.update(at(3));
+	run(made, 2.5);
+
+	const afoot = [...made.workers.values()].filter(worker => made.walking(worker));
+	const onBridge = ({ x, y }) => [x - made.bridge.x, y - made.bridge.y];
+	const before = afoot.map(onBridge);
+
+	expect(afoot.length).toBeGreaterThan(0);
+	made.update(at(5));
+	expect(made.moved).toBe(true);
+	afoot.forEach((worker, index) => {
+		expect(made.walking(worker)).toBe(true);
+		onBridge(worker).forEach((measure, which) => expect(measure).toBeCloseTo(before[index][which]));
+	});
+});
+
 test('a grey crossing to its seat goes round every island, stepping over a console only out of a seat or into one', () => {
 	const projects = ['one', 'two', 'three', 'four'];
 	const at = resting => [
@@ -4401,17 +4473,20 @@ test("a fabled session's monitor walks over with its grey when their island has 
 
 	expect(made.watcherStands(worker)).toBe(true);
 
-	const stood = { x: worker.watcher.x, y: worker.watcher.y };
+	// Where it is on the bridge, which another project aboard lays elsewhere in the ship
+	const onBridge = () => [worker.watcher.x - made.bridge.x, worker.watcher.y - made.bridge.y];
+	const stood = onBridge();
 
 	made.update([answer('here', [session({ keeping: 'fabled' }), session({ id: 'c', project: 'other' })], { projects })]);
 	expect(made.walking(worker)).toBe(true);
 	expect(worker.watcher.path.length).toBeGreaterThan(0);
-	expect([worker.watcher.x, worker.watcher.y]).toEqual([stood.x, stood.y]);
+	expect(onBridge()[0]).toBeCloseTo(stood[0]);
+	expect(onBridge()[1]).toBeCloseTo(stood[1]);
 	run(made, 12);
 	expect(made.walking(worker)).toBe(false);
 	expect(worker.watcher.path).toEqual([]);
 	expect(made.watcherStands(worker)).toBe(true);
-	expect([worker.watcher.x, worker.watcher.y]).not.toEqual([stood.x, stood.y]);
+	expect(Math.abs(onBridge()[0] - stood[0])).toBeGreaterThan(0.05);
 });
 
 test("what a session left running in the background is a lone terminal beside it, after its subagents' small greys, nobody at it", () => {

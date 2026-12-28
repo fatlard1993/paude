@@ -73,6 +73,7 @@ import {
 	UNIT,
 	COUCH_SEAT,
 	drawIsland,
+	drawIslandOutline,
 	drawJoystick,
 	drawLaptop,
 	drawScreen,
@@ -146,6 +147,10 @@ const RACK_SLEDS = 4;
 // How fast an island rises out of the floor, and then its terminals out of it, as a part of each a second; how tall
 // its console stands, in art pixels
 const ISLAND_RISE_RATE = 1.8;
+// How much faster an island sinks than it rises, and how long one that's moving takes under the floor, its outline
+// lit through the plates from where it sank to where it rises
+const ISLAND_SINK = 1.5;
+const UNDER_SECONDS = 0.7;
 const CONSOLE_TALL = 14;
 // How far before its seats an island's console reaches, in world units: nobody walks there but to stand before it
 const CONSOLE_FOOT = 0.5;
@@ -959,6 +964,10 @@ export const BEHIND_CONSOLE = 1.4;
 // behind it
 const ROUND_ISLAND = 0.5;
 
+// Whether an island or a short-lived spot now `place` ({ row, along }) has moved from where it `stood`: to another row
+// or along its own, not just with its row as the rows spread or close up
+const movedFrom = (stood, place) => stood.row !== place.row || Math.abs(stood.along - place.along) > 0.05;
+
 // Where an island's room along its row ends: past its desk, and past the floor beyond it where its short-lived
 // sessions sit
 const islandEnd = ({ x, w, seats = [] }) =>
@@ -1015,6 +1024,9 @@ const keepsClear = (from, path, blocks) => {
 		return blocks.every(box => (first && contains(box, at)) || (last && contains(box, to)) || !through(at, to, box));
 	});
 };
+
+// Whether two points are one, to within what gliding leaves
+const samePlace = (one, other) => Math.hypot(one.x - other.x, one.y - other.y) < 0.01;
 
 // `path` without a point repeated on the heels of the one before
 const unrepeated = path =>
@@ -1979,6 +1991,7 @@ export default class Ship {
 			},
 			{ busy: [], lately: {} },
 		);
+		this.carryAlong(this.bridge, this.layout.bridge);
 		this.bridge = this.layout.bridge;
 		this.lounge = this.layout.lounge;
 
@@ -2052,20 +2065,56 @@ export default class Ship {
 				stoodAt: { x: seat.x, y: seat.y },
 			});
 		}
-		// Islands that had to move: those sat at them get up and walk to where they've gone, rather than gliding there
-		const stood = this.islandSpots ?? new Map();
+		// Islands and short-lived spots that had to move: those sat at them get up and walk to where they've gone,
+		// rather than gliding there
+		const stood = this.placesStood ?? new Map();
 
-		this.islandSpots = new Map((this.bridge?.islands ?? []).map(island => [island.key, `${island.row}@${island.at}`]));
+		this.placesStood = new Map(
+			[...(this.bridge?.islands ?? []), ...(this.bridge?.spots ?? [])].map(place => [
+				place.key,
+				{ row: place.row, along: place.x - this.bridge.x },
+			]),
+		);
 
 		const relocated = new Set(
-			[...this.islandSpots].filter(([key, spot]) => stood.has(key) && stood.get(key) !== spot).map(([key]) => key),
+			[...this.placesStood]
+				.filter(([key, place]) => stood.has(key) && movedFrom(stood.get(key), place))
+				.map(([key]) => key),
 		);
 
 		for (const worker of this.workers.values()) this.easeSeats(worker, relocated);
+		this.tendIslands(0);
 		this.send();
 		this.board();
 		this.launch();
 		for (const answer of answers) if (answer.sessions) this.answered.add(answer.key);
+	}
+
+	// The bridge laid somewhere else in the ship (`was` to `now`): what's on it is where it was on the bridge, and goes
+	// on from there, rather than left behind to cross a wall that moved
+	carryAlong(was, now) {
+		if (!was || !now || (was.x === now.x && was.y === now.y)) return;
+
+		const shift = point => {
+			if (point) Object.assign(point, { x: point.x + now.x - was.x, y: point.y + now.y - was.y });
+		};
+		const carry = mover => {
+			if (mover?.x === undefined || !inRoom(was, mover)) return;
+			for (const point of new Set([mover, ...(mover.path ?? []).filter(each => inRoom(was, each))])) shift(point);
+		};
+
+		for (const shown of this.islandsShown?.values() ?? []) {
+			shift(shown);
+			shift(shown.from);
+		}
+		for (const worker of this.workers.values()) {
+			if (worker.seatShown?.bridge) shift(worker.seatShown);
+			shift(worker.homeShown);
+			if (this.walking(worker)) carry(worker);
+			carry(worker.watcher);
+		}
+		for (const { watcher } of this.monitorsGone) carry(watcher);
+		for (const walker of this.walkers.values()) carry(walker);
 	}
 
 	placeOf(worker) {
@@ -2298,19 +2347,17 @@ export default class Ship {
 	}
 
 	// Workers set off: one new from the materializer, one stopped or woken from where it was; and one already on its way
-	// keeps going to wherever its place is now. When the rooms moved round, everyone but the new is put straight in
-	// their place.
+	// goes on from there to wherever its place is now.
 	send() {
 		for (const worker of this.workers.values()) {
 			if (!worker.seat || worker.leaving) continue;
 
-			const place = this.placeOf(worker);
+			const place = this.placeOf({ ...worker, seat: worker.seatGoal ?? worker.seat });
 
 			this.sendWatcher(worker);
 
-			// Where it was walking to is gone with the old plan; a new one still comes out of the materializer, and one
-			// stopped or woken sets off from its old room's door, or from the hall where that room was
-			if (this.moved) worker.path = [];
+			// Laid out anew, a new one still comes out of the materializer, and one stopped or woken sets off from its old
+			// room's door, or from the hall where that room was
 			if (this.moved && worker.trip && !worker.trip.fromSeat) worker.trip = this.tripAfterMoving(worker.trip);
 			if (worker.arriving && this.layout.materializer) {
 				const cloner = clonerAt(this.layout.materializer);
@@ -2324,15 +2371,25 @@ export default class Ship {
 				this.chargedAt = -Infinity;
 			} else if (worker.trip)
 				Object.assign(worker, worker.trip.from, {
-					path: this.route(worker.trip.from, worker.trip.room, place, worker.room),
+					path: this.pathOfTrip(worker.trip, place, worker.room),
 					facing: 1,
 					step: 0,
 				});
-			else if (worker.path.length) {
-				worker.path[worker.path.length - 1] = place;
-			}
+			// On its way as the rooms or its place moved: on from where it is, unless that's no longer aboard
+			else if (worker.path.length && (this.moved || !samePlace(worker.path.at(-1), place)))
+				worker.path = nearestOpen(this.floor, worker, 0.75) ? this.wayFrom(worker, place, worker.room) : [];
 			Object.assign(worker, { arriving: false, trip: null });
 		}
+	}
+
+	// The way of a trip to `place`: up from a seat at an island that's moving, back behind where it stood first, as from
+	// any seat, though the bridge as it's laid now has no island there to go round
+	pathOfTrip({ from, room, fromSeat }, place, toRoom) {
+		if (!fromSeat) return this.route(from, room, place, toRoom);
+
+		const behind = { x: from.x, y: from.y - 0.2 - BEHIND_CONSOLE };
+
+		return unrepeated([behind, ...this.route(behind, room, place, toRoom)]);
 	}
 
 	tripAfterMoving({ room }) {
@@ -2997,8 +3054,8 @@ export default class Ship {
 	}
 
 	// Each person comes aboard by the airlock and walks to where they belong, and walks back out when they go; one
-	// whose place moved walks there. Whoever was aboard when the ship was first seen, or when the rooms moved round,
-	// is put straight in place.
+	// whose place moved walks there. Whoever was aboard when the ship was first seen, or stood off the bridge when the
+	// rooms moved round, is put straight in place.
 	board() {
 		const { airlock } = this;
 		const spots = this.spotsOfPeople();
@@ -3037,6 +3094,8 @@ export default class Ship {
 				const out = this.boarding(walker) || this.inDoorway(walker) ? airlock : walker;
 
 				Object.assign(walker, out, { path: this.route(out, this.bridge, spot, room), room: this.bridge });
+			} else if (this.moved && walker.spot && this.keepsFeet(walker, room)) {
+				walker.path = samePlace(walker, spot) ? [] : this.wayFrom(walker, spot, room);
 			} else if (placed || (this.moved && walker.spot)) Object.assign(walker, spot, { path: [] });
 			else if (walker.x === undefined) {
 				Object.assign(walker, airlock, { path: this.route(airlock, this.bridge, spot, room), room: this.bridge });
@@ -3049,6 +3108,15 @@ export default class Ship {
 			else if (moved) walker.path = this.walkTo(walker, spot, room);
 			Object.assign(walker, { spot, pose, room, stand: facing ?? 1 });
 		}
+	}
+
+	// Whether someone on the bridge as the rooms moved round still stands on its floor, bound for somewhere on it
+	keepsFeet(walker, room) {
+		return (
+			(room === this.bridge || room?.within === this.bridge) &&
+			inRoom(this.bridge, walker) &&
+			Boolean(nearestOpen(this.floor, walker, 0.75))
+		);
 	}
 
 	// The person `key` walks onto the transporter's pad, in a hurry, and beams away in the color of the ship they're off
@@ -3121,7 +3189,7 @@ export default class Ship {
 
 	step(seconds, calm) {
 		this.time += seconds;
-		this.tendLayoutEase(seconds);
+		this.tendLayoutEase(calm ? Infinity : seconds);
 		this.slideCouches(calm ? Infinity : seconds);
 		// Sealed, it comes in out of warp once there's a ship to show, and is opened only once it's arrived
 		if (this.sealed && this.enteredAt === undefined && this.answered.size) {
@@ -3205,7 +3273,14 @@ export default class Ship {
 		}
 		this.tendTravel();
 		for (const worker of this.workers.values()) {
-			if (worker.path?.length && !worker.kick && (calm || this.time - (worker.madeAt ?? -Infinity) >= MAKE_SECONDS))
+			// Its island not up yet: it waits behind where its seat will be
+			if (!calm && worker.path?.length === 1 && worker.seat?.island && !this.deskOn(worker.seat, worker.deskUp).up)
+				worker.step = 0;
+			else if (
+				worker.path?.length &&
+				!worker.kick &&
+				(calm || this.time - (worker.madeAt ?? -Infinity) >= MAKE_SECONDS)
+			)
 				walk(worker, calm ? Infinity : WORKER_SPEED * seconds, seconds);
 			this.walkWatcher(worker, calm, seconds);
 		}
@@ -3734,22 +3809,21 @@ export default class Ship {
 	// jumping: each kept as the layout's, its place where it was shown, eased toward the layout's own each step. On the
 	// bridge only, and only from a place it was shown at; anywhere else, or new, it's there at once.
 	easeSeats(worker, relocated = new Set()) {
-		// Its island moved: up from where it sat, to walk to where its seat has gone
+		// Its island moved, or it's at another now: up from where it sat, to walk to where its seat has gone
+		const elsewhere = (seat, shown) =>
+			relocated.has(placeKeyOf(seat)) || (shown?.place !== undefined && shown.place !== placeKeyOf(seat));
 		const shownSeat = worker.seatShown;
 
 		if (
-			relocated.has(worker.seat?.island?.key) &&
+			elsewhere(worker.seat, shownSeat) &&
 			shownSeat?.bridge &&
 			worker.room === this.bridge &&
 			!worker.lounging &&
 			!this.walking(worker)
 		) {
-			worker.trip = { from: { x: shownSeat.x + 0.3, y: shownSeat.y + 0.2 }, room: this.bridge, fromSeat: true };
-			worker.seatGoal = null;
+			worker.trip = { from: { x: shownSeat.x + 0.1, y: shownSeat.y + 0.2 }, room: this.bridge, fromSeat: true };
 			// Its monitor, stood behind it, walks over with it from where it stood
 			if (worker.watcher && !worker.watcher.path.length) worker.watcher.from = this.watcherAt({ seat: shownSeat });
-
-			return;
 		}
 		for (const [key, goalKey, shownKey] of [
 			['seat', 'seatGoal', 'seatShown'],
@@ -3757,8 +3831,9 @@ export default class Ship {
 		]) {
 			const goal = worker[key];
 			const shown = worker[shownKey];
-			// The console it left is always the bridge's; its seat only while it sits there, and sat there before
-			const glides = key === 'homeSeat' || (worker.room === this.bridge && shown?.bridge);
+			// The console it left is always the bridge's; its seat only while it sits there, and sat there before. At an
+			// island that moved it's drawn where that island is shown (deskOn), not gliding there by itself
+			const glides = (key === 'homeSeat' || (worker.room === this.bridge && shown?.bridge)) && !elsewhere(goal, shown);
 
 			worker[goalKey] = goal && shown && glides ? goal : null;
 			if (worker[goalKey]) worker[key] = { ...goal, x: shown.x, y: shown.y };
@@ -3780,7 +3855,12 @@ export default class Ship {
 				if (goal && worker[key])
 					Object.assign(worker[key], { x: toward(worker[key].x, goal.x), y: toward(worker[key].y, goal.y) });
 				worker[shownKey] = worker[key]
-					? { x: worker[key].x, y: worker[key].y, bridge: worker.room === this.bridge }
+					? {
+							x: worker[key].x,
+							y: worker[key].y,
+							bridge: worker.room === this.bridge,
+							place: placeKeyOf(worker[key]),
+						}
 					: null;
 			}
 
@@ -3796,9 +3876,14 @@ export default class Ship {
 		for (const [name, x] of placed) this.baysShown.set(name, toward(this.baysShown.get(name) ?? x, x));
 		for (const name of this.baysShown.keys()) if (!placed.has(name)) this.baysShown.delete(name);
 
-		// Islands by their key: a new one rises out of the floor, its terminals then rising out of it; one that has to
-		// move sinks into the floor and rises again where it's going; one gone sinks away. Where only the bridge moved
-		// round, they glide with it. Looked up afresh only when the layout changes.
+		this.tendIslands(seconds);
+	}
+
+	// Islands by their key: a new one rises out of the floor, its terminals then rising out of it; one that has to move
+	// sinks into the floor with its terminals, runs under it to where it's going, its outline lit through the plates,
+	// and rises there; one gone sinks away. Where only the bridge or its rows moved, they glide with it.
+	tendIslands(seconds) {
+		// Looked up afresh only when the layout changes
 		if (this.islandGoalsFor !== this.layout) {
 			this.islandGoalsFor = this.layout;
 			this.islandGoals = new Map((this.bridge?.islands ?? []).map(island => [island.key, island]));
@@ -3807,32 +3892,62 @@ export default class Ship {
 		const goals = this.islandGoals;
 		const first = !this.islandsShown;
 		const rising = seconds * ISLAND_RISE_RATE;
-		const along = island => island.x - (this.bridge?.x ?? 0);
+		const near = 1 - Math.exp(-seconds * LAYOUT_EASE);
+		const toward = (from, to) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * near);
 
 		this.islandsShown ??= new Map();
+
+		// A terminal come to an island already standing rises out of its console once there's console under it
+		for (const worker of this.workers.values()) {
+			const key = (worker.homeSeat ?? worker.seat)?.island?.key;
+			const island = this.islandsShown.get(key);
+
+			if (worker.deskAt !== key) {
+				worker.deskAt = key;
+				worker.deskUp = island?.rise >= 2 ? 1 : 2;
+			} else if (worker.deskUp < 2 && island?.rise >= 2 && Math.abs(island.w - island.island.w) < 0.05)
+				worker.deskUp = Math.min(2, worker.deskUp + rising);
+		}
+
+		// One growing waits for those it pushes along to have sunk out of its way
+		const inTheWay = [...this.islandsShown.values()].filter(({ moving, rise }) => moving && rise > 0);
+
 		for (const [key, island] of goals) {
+			const along = island.x - this.bridge.x;
 			const shown = this.islandsShown.get(key) ?? {
 				x: island.x,
 				y: island.y,
 				w: island.w,
-				at: along(island),
+				along,
 				row: island.row,
 				rise: first ? 2 : 0,
 			};
-			// Moved to another row or along its own, not just with its row as the rows spread or close up
-			const moving = Math.abs(shown.at - along(island)) > 0.05 || shown.row !== island.row;
 
-			if (moving) {
-				// Sinking where it was, then put where it's going to rise there
-				shown.rise = Math.max(0, shown.rise - rising * 1.5);
-				if (shown.rise === 0)
-					Object.assign(shown, { x: island.x, y: island.y, w: island.w, at: along(island), row: island.row });
+			shown.moving = movedFrom(shown, { row: island.row, along }) || shown.from !== undefined;
+			if (shown.moving && shown.rise > 0) shown.rise = Math.max(0, shown.rise - rising * ISLAND_SINK);
+			else if (shown.moving) {
+				if (!shown.from || shown.bound !== island) {
+					// Bound somewhere else again on the way: on from where it's got to
+					if (!shown.from || movedFrom(shown.toward, { row: island.row, along }))
+						Object.assign(shown, { from: { x: shown.x, y: shown.y, w: shown.w }, under: 0 });
+					Object.assign(shown, { bound: island, toward: { row: island.row, along } });
+				}
+				shown.under = Math.min(1, shown.under + seconds / UNDER_SECONDS);
+
+				const eased = shown.under ** 2 * (3 - 2 * shown.under);
+
+				for (const measure of ['x', 'y', 'w'])
+					shown[measure] = shown.from[measure] + (island[measure] - shown.from[measure]) * eased;
+				if (shown.under >= 1)
+					Object.assign(shown, { along, row: island.row, from: undefined, bound: undefined, moving: false });
 			} else {
+				const pushing = island.w > shown.w && inTheWay.some(({ row }) => row === island.row);
+
 				Object.assign(shown, {
 					x: toward(shown.x, island.x),
 					y: toward(shown.y, island.y),
-					w: toward(shown.w, island.w),
-					at: along(island),
+					w: pushing ? shown.w : toward(shown.w, island.w),
+					along,
 					rise: Math.min(2, shown.rise + rising),
 				});
 			}
@@ -3841,9 +3956,24 @@ export default class Ship {
 		}
 		for (const [key, shown] of this.islandsShown) {
 			if (goals.has(key)) continue;
-			shown.rise = Math.max(0, shown.rise - rising * 1.5);
+			shown.rise = Math.max(0, shown.rise - rising * ISLAND_SINK);
 			if (shown.rise === 0) this.islandsShown.delete(key);
 		}
+	}
+
+	// Where a seat's desk is shown: at its island, still where that stood while it sinks there to move. `at` its foot in
+	// art pixels, `y` how far back it is, `up` whether it stands whole, `gone` with no console under it to stand on
+	deskOn(seat, own = 2) {
+		const shown = this.islandsShown?.get(seat.island?.key);
+		const lag = shown?.moving ? { x: shown.x - shown.island.x, y: shown.y - shown.island.y } : { x: 0, y: 0 };
+		const [x, y] = [seat.x + lag.x, seat.y + lag.y];
+
+		return {
+			at: this.art({ x, y: y + 0.2 }),
+			y,
+			up: Math.min(own, shown?.rise ?? 2) >= 2,
+			gone: Boolean(shown) && (shown.rise <= 0 || x > shown.x + shown.w),
+		};
 	}
 
 	// How far an island has risen out of the floor, by its key: 0 sunk, 1 its console up, 2 its terminals up too
@@ -3852,9 +3982,9 @@ export default class Ship {
 	}
 
 	// How far a seat's terminal stands out of its console, 0 to 2 as an island's rise: a deleted session's sinks back in
-	// once its heap is sucked up, before its seat goes
+	// once its heap is sucked up, before its seat goes, and one new to its island comes up out of it
 	seatRise(worker) {
-		if (worker.ashedAt === undefined) return 2;
+		if (worker.ashedAt === undefined) return worker.deskUp ?? 2;
 
 		return 2 - Math.max(0, Math.min(1, (this.time - worker.ashedAt - DUST_SECONDS) / SEAT_SINK_SECONDS));
 	}
@@ -3865,6 +3995,7 @@ export default class Ship {
 	drawRisingSeat(ctx, at, options, key, own = 2) {
 		const rise = Math.min(own, key === undefined ? 2 : this.islandRise(key));
 
+		if (rise <= 0) return undefined;
 		if (rise >= 2) return drawSeat(ctx, at, options);
 
 		const sunk = Math.round((1 - Math.min(1, rise)) * CONSOLE_TALL);
@@ -4877,7 +5008,10 @@ export default class Ship {
 		// Walking, over everything; but behind what stands in front of it, sorted in among that by depth so it hides it,
 		// and behind a console it's on its way to or from a seat at, as those sat there are
 		const walkingDepth = () => {
-			const island = this.bridge && islandAt(this.bridge, worker);
+			// One still sinking where it stood hides those stepping back from it as much as one standing
+			const sinking = [...(this.islandsShown?.values() ?? [])].filter(({ moving, rise }) => moving && rise > 0);
+			const island =
+				this.bridge && islandAt({ ...this.bridge, islands: [...sinking, ...(this.bridge.islands ?? [])] }, worker);
 
 			if (island) return island.y - BEHIND_CONSOLE;
 
@@ -4890,7 +5024,10 @@ export default class Ship {
 			if (worker.lounging) return this.homeSeatParts(ctx, worker);
 			if (seat.floor) return [];
 
-			const desk = this.art({ x: seat.x, y: seat.y + 0.2 });
+			const desk = this.deskOn(seat);
+
+			if (desk.gone) return [];
+
 			const dark = {
 				screen: { ...screen, kind: 'off' },
 				time: this.time,
@@ -4899,14 +5036,15 @@ export default class Ship {
 
 			return [
 				{
-					y: seat.y + SEAT_LAYER.console,
-					draw: () => this.drawRisingSeat(ctx, desk, dark, seat.island?.key, this.seatRise(worker)),
+					y: desk.y + SEAT_LAYER.console,
+					draw: () => this.drawRisingSeat(ctx, desk.at, dark, seat.island?.key, this.seatRise(worker)),
 				},
 			];
 		}
 		if (worker.lounging)
 			return [...(walker.length ? walker : this.loungerParts(ctx, worker)), ...this.homeSeatParts(ctx, worker)];
-		const at = this.art({ x: seat.x, y: seat.y + 0.2 });
+		const desk = this.deskOn(seat, this.seatRise(worker));
+		const { at } = desk;
 		const floor = onSpot(worker) && !walker.length && this.art(this.placeOf(worker));
 		const laptop = floor && { x: floor.x - LAPTOP_ASIDE, y: floor.y };
 		// Its terminal says what it's at, or what needs you, in place of a badge over its head: news while there's
@@ -4939,12 +5077,13 @@ export default class Ship {
 						},
 					]
 				: []),
-			...this.smallGreyParts(ctx, worker),
+			// What stands on its desk or is pinned over it, once the desk stands
+			...(desk.up ? this.smallGreyParts(ctx, worker) : []),
 			...this.watcherParts(ctx, worker),
-			...((drinkOf(session) || this.serving(worker)) && !walker.length
+			...(desk.up && (drinkOf(session) || this.serving(worker)) && !walker.length
 				? [{ y: seat.y + SEAT_LAYER.onDesk, draw: () => this.drawPick(ctx, worker, at) }]
 				: []),
-			...(spentDrinkOf(session) && !this.serving(worker)
+			...(desk.up && spentDrinkOf(session) && !this.serving(worker)
 				? [
 						{
 							y: seat.y + SEAT_LAYER.onDesk,
@@ -4955,7 +5094,7 @@ export default class Ship {
 			{
 				y: seat.y + SEAT_LAYER.pins,
 				draw: () => {
-					const pins = Math.min(4, session.talk?.open ?? 0);
+					const pins = desk.up ? Math.min(4, session.talk?.open ?? 0) : 0;
 
 					for (let pin = 0; pin < pins; pin++) {
 						rect(ctx, at.x - 15 + pin * 3, at.y - 30, 2, 2, PALETTE.r);
@@ -4970,11 +5109,11 @@ export default class Ship {
 						);
 				},
 			},
-			...(seat.floor
+			...(seat.floor || desk.gone
 				? []
 				: [
 						{
-							y: seat.y + SEAT_LAYER.console,
+							y: desk.y + SEAT_LAYER.console,
 							draw: () => {
 								this.drawRisingSeat(
 									ctx,
@@ -4990,18 +5129,12 @@ export default class Ship {
 										antennaLit: this.litOf('antenna', session),
 									},
 									seat.island?.key,
+									this.seatRise(worker),
 								);
-								if (session.arcade && (seat.island?.key === undefined || this.islandRise(seat.island.key) >= 2))
-									drawJoystick(ctx, at, { working, time: this.time, seed: worker.seed });
+								if (!desk.up) return;
+								if (session.arcade) drawJoystick(ctx, at, { working, time: this.time, seed: worker.seed });
 								if (working && session.tool && worker.opacity >= 1) this.drawActivity(ctx, worker, facility, at);
-								if (
-									working &&
-									session.tool &&
-									!walker.length &&
-									worker.opacity >= 1 &&
-									(seat.island?.key === undefined || this.islandRise(seat.island.key) >= 2)
-								)
-									this.drawTyping(ctx, worker, at);
+								if (working && session.tool && !walker.length && worker.opacity >= 1) this.drawTyping(ctx, worker, at);
 								if (worker.opacity >= 1) this.drawInstruments(ctx, worker, at);
 							},
 						},
@@ -5095,7 +5228,28 @@ export default class Ship {
 			kind: 'airlock',
 		});
 
+		// Where one is in the floor, or on its way under it, and where it's to rise: its outline, lit in its project's color
+		const outlines = [...(this.islandsShown?.values() ?? [])]
+			.filter(({ rise, moving }) => rise < 1 || moving)
+			.flatMap(({ x, y, w, moving, rise, island }) => [
+				...(rise < 1 ? [{ x, y, w, island, alpha: 0.9 }] : []),
+				...(moving ? [{ x: island.x, y: island.y, w: island.w, island, alpha: 0.4 }] : []),
+			])
+			.map(({ x, y, w, island, alpha }) => ({
+				y: FLOOR_LAYER,
+				draw: () => {
+					const from = this.art({ x, y: y + 0.2 });
+
+					drawIslandOutline(
+						ctx,
+						{ from: from.x, to: this.art({ x: x + w, y: 0 }).x, y: from.y },
+						{ hue: island.hue, alpha },
+					);
+				},
+			}));
+
 		return [
+			...outlines,
 			...islands,
 			...drawBridge(ctx, art, label, bridge, {
 				time: this.time,
@@ -6235,8 +6389,11 @@ export default class Ship {
 		// A short-lived one's place on the floor holds nothing of its own
 		if (!homeSeat || homeSeat.floor) return [];
 
-		const at = this.art({ x: homeSeat.x, y: homeSeat.y + 0.2 });
+		const desk = this.deskOn(homeSeat, this.seatRise(worker));
+		const { at } = desk;
 		const finished = spentDrinkOf(session);
+
+		if (desk.gone) return [];
 
 		this.hits.push({
 			...this.toScreen({ x: at.x - 7, y: at.y - 21 }),
@@ -6247,7 +6404,7 @@ export default class Ship {
 
 		return [
 			{
-				y: homeSeat.y + SEAT_LAYER.console,
+				y: desk.y + SEAT_LAYER.console,
 				draw: () =>
 					this.drawRisingSeat(
 						ctx,
@@ -6270,7 +6427,7 @@ export default class Ship {
 					),
 			},
 			// What it finished before it left is still on its desk
-			...(finished
+			...(finished && desk.up
 				? [{ y: homeSeat.y + SEAT_LAYER.onDesk, draw: () => this.drawSpentDrink(ctx, finished, at, paperOf(session)) }]
 				: []),
 		];

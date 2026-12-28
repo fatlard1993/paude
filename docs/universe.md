@@ -20,6 +20,8 @@ The ship is laid out as one machine.
 - **Shipping** is where a hauler carries a push away, and an open pull request waits as a pod lit by its checks. Pods pushed together drop out of the hold as they stood in it, then fall in as a wedge once they're clear of the hull.
 - **The bridge** (watching), at the bow, has a scanner sweeping for any paude you're logged into but can't reach.
 
+When sessions coming and going move a project's desks on the bridge, its island folds its terminals away and sinks into the floor. Its outline, in the project's color, runs under the floor to its new place, and it rises there. Those sat at it walk over, round the other islands, and wait behind it until it's up.
+
 ## What a desk shows
 
 Each desk carries its session's own signals:
