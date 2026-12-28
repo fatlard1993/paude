@@ -420,15 +420,17 @@ const originOf = from => {
 // would be taken, before anyone there is asked.
 const forwardedRoutes = async request => {
 	const describe = requestMatch('GET', `${FORWARDED}/:id`, request);
+	const look = requestMatch('GET', `${FORWARDED}/:id/screen`, request);
 	const take = requestMatch('POST', FORWARDED, request);
 
-	if (!describe && !take) return null;
+	if (!describe && !look && !take) return null;
 
 	const identity = identityOf(credentialOf(request));
 
 	if (!identity) return new Response('Log in first', { status: 401 });
 	if (!identity.owner) return new Response("Only this paude's owner's login can start or send here", { status: 403 });
 	if (describe) return Response.json(await described(describe.id));
+	if (look) return screenHere(look.id);
 
 	const body = await request.json().catch(() => ({}));
 	const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, MAX_PROMPT) : '';
@@ -513,12 +515,88 @@ const describedFrom = async from => {
 	}
 };
 
+const screenHere = async id => {
+	const session = await described(id);
+	const running = runningSession(id);
+
+	if (session.gone) return new Response(`No session here is ${id}`, { status: 404 });
+	if (!running)
+		return new Response(
+			`"${session.title || 'untitled'}" (${id}) isn't running, so it has no screen. ${session.transcript ? `Its transcript: ${session.transcript}` : 'It has no transcript yet.'}`,
+			{ status: 409 },
+		);
+
+	return Response.json({ session, ...(await running.screen()) });
+};
+
+const screenThere = async ({ server, name }, id) => {
+	let response;
+
+	try {
+		response = await remoteCall(server, `${FORWARDED}/${encodeURIComponent(id)}/screen`);
+	} catch (error) {
+		return new Response(reachFailed(name, server, error), { status: 502 });
+	}
+
+	// Its own refusal is plain text; an older paude answers a route it doesn't know with its page, or a bare Not Found
+	const type = response.headers.get('content-type') ?? '';
+
+	if (response.ok && type.startsWith('application/json')) {
+		const screen = await response.json();
+
+		return Response.json({ ...screen, session: atRemote(screen.session, { server, name }) });
+	}
+
+	const why = response.ok ? '' : (await response.text()).trim();
+
+	return new Response(
+		!why || why === 'Not Found'
+			? `${name}'s paude is too old to show a session's screen; update it first`
+			: `On ${name}: ${why}`,
+		{ status: 502 },
+	);
+};
+
+// A session's screen for another to read. Any here: its transcript is already this machine's to read. On another paude
+// only one in the asker's lineage: the login there is this paude's, not the asker's to look around with.
+const screenFor = async (asker, given) => {
+	if (!given) return new Response('Say which session to look at', { status: 400 });
+
+	const named = elsewhereOf(given);
+	const login = named && (await loginNamed(named.there));
+
+	if (login?.refused) return new Response(login.refused, { status: 400 });
+
+	const id = named?.name ?? given;
+
+	if ((!named || login.here) && (await sessionRecord(id))) return screenHere(id);
+
+	const elsewhere = login?.here ? null : await sessionElsewhere(id, { id: asker });
+
+	if (elsewhere?.refused) return new Response(elsewhere.refused, { status: 400 });
+	if (elsewhere?.remote) return screenThere(elsewhere.remote, id);
+
+	return new Response(
+		named && !login.here
+			? `${given} isn't a session this one started or was started from; on another paude, only those can be looked at`
+			: `No session here is ${id}`,
+		{ status: 404 },
+	);
+};
+
 // Where a session's Claude asks to start another, and finds the sessions it came from and started: the address it was
 // given (its id and token, as $PAUDE_START) is the login, so no owner's token is handed to a session
 const sessionStartsRoutes = async request => {
 	const forwarded = await forwardedRoutes(request);
 
 	if (forwarded) return forwarded;
+
+	const look = requestMatch('GET', '/api/session-starts/:session/:token/screen', request);
+
+	if (look)
+		return look.token === startToken(hookSecret, look.session)
+			? screenFor(look.session, look.of?.trim())
+			: new Response('Not Found', { status: 404 });
 
 	// Kept warm to go, as Claude asks before a long task: short, so nobody is asked
 	const toGo = requestMatch('POST', '/api/session-starts/:session/:token/to-go', request);

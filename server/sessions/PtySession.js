@@ -364,6 +364,25 @@ export default class PtySession {
 		this.process.terminal.write(data);
 	}
 
+	// The screen as it's drawn now, for someone to read without attaching: { cols, rows, lines }, blank rows at its foot
+	// left off. Waits for what's arrived to be drawn.
+	async screen() {
+		await new Promise(drawn => this.mirror.write('', drawn));
+
+		const { cols, rows } = this;
+		const { active } = this.mirror.buffer;
+		const lines = Array.from(
+			{ length: rows },
+			(_, row) =>
+				active
+					.getLine(active.baseY + row)
+					?.translateToString(true)
+					.trimEnd() ?? '',
+		);
+
+		return { cols, rows, lines: lines.slice(0, lines.findLastIndex(Boolean) + 1) };
+	}
+
 	// What's typed in Claude's prompt box now, from the screen paude keeps ('' for nothing, null for no box)
 	promptDraft() {
 		return readPromptDraft(this.mirror.buffer.active);

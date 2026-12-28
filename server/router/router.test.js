@@ -21,7 +21,7 @@ import { modelOf, setModel } from '../sessionModels';
 import { arcadeModeOf, setArcadeMode } from '../arcadeMode';
 import { TO_GO_HOURS, keepWarm, keptOf, toGoOf } from '../keepWarm';
 import { MODEL_NAMES } from '../../shared/models';
-import { initSessionStarts, originPrompt, recordStart, startToken } from '../sessionStarts';
+import { initSessionStarts, originPrompt, recordStart, recordStartElsewhere, startToken } from '../sessionStarts';
 import { readAnswers } from '../../cli/sessionStart';
 import { forget, saveToken } from '../../shared/credentials';
 import { readProgress } from '../../shared/progress';
@@ -706,6 +706,30 @@ test('a prompt to a session this one started, or the one it was started from, go
 	}
 });
 
+test("a session reads another's screen as it is now, asking no one and leaving its size alone", async () => {
+	const look = (of, token = startToken(hookSecret, session.id)) =>
+		fetch(`${server.url}api/session-starts/${session.id}/${token}/screen?of=${of}`);
+	const size = [other.cols, other.rows];
+
+	other.typeIn('look at this\r');
+
+	let screen;
+
+	for (let tries = 0; tries < 50 && !screen?.lines.includes('echo: look at this'); tries++) {
+		await Bun.sleep(40);
+		screen = await (await look(other.id)).json();
+	}
+	expect(screen).toMatchObject({ session: { id: other.id }, cols: size[0], rows: size[1] });
+	expect(screen.lines).toContain('echo: look at this');
+	expect(screen.lines.length).toBeLessThanOrEqual(other.rows);
+	expect(screen.lines.at(-1)).not.toBe('');
+	expect([other.cols, other.rows]).toEqual(size);
+
+	expect((await look(other.id, startToken(hookSecret, other.id))).status).toBe(404);
+	expect((await look('')).status).toBe(400);
+	expect((await look('nobody')).status).toBe(404);
+});
+
 test("a session starts one in a project on another paude, and sends it a prompt, on this paude's login there", async () => {
 	const at = `/api/session-starts/${session.id}/${startToken(hookSecret, session.id)}`;
 	const ask = body =>
@@ -808,6 +832,24 @@ test("a session starts one in a project on another paude, and sends it a prompt,
 			by,
 			status: expect.any(String),
 		});
+
+		// Its screen there is this one's to look at; another session's there, or one there by no such name, isn't
+		const look = async of => fetch(`${server.url}${at.slice(1)}/screen?of=${encodeURIComponent(of)}`);
+		const seen = await look(`far:${started.id}`);
+
+		expect(seen.status).toBe(200);
+		expect((await seen.json()).session).toMatchObject({ id: started.id, server: 'far' });
+		const unrelated = await look(`far:${other.id}`);
+
+		expect(unrelated.status).toBe(404);
+		expect(await unrelated.text()).toContain("isn't a session this one started");
+		expect(await (await look('nowhere:abc')).text()).toContain("isn't logged into a paude called nowhere");
+		await recordStartElsewhere(session.id, { id: 'aged', server: oldUrl, name: 'old' });
+		expect(await (await look('aged')).text()).toContain("old's paude is too old to show");
+		expect((await call(`/api/session-starts/forwarded/${started.id}/screen`)).status).toBe(401);
+		expect((await call(`/api/session-starts/forwarded/${started.id}/screen`, { token: tokens.comment })).status).toBe(
+			403,
+		);
 
 		// A prompt sent to it there, named <paude>:<id>, says where it came from
 		const sending = readAnswers((await ask({ ask: `far:${started.id}`, prompt: 'and test it' })).body);

@@ -1,6 +1,6 @@
 # A session starting another
 
-Claude in one session can start another, for work that should go on beside it rather than inside it (a separate concern, another project, a long job of its own), with `paude start`. This page covers `paude start` and its flags, starting a session on another paude, how sessions find each other with `paude lineage`, and sending one a prompt with `paude ask`.
+Claude in one session can start another, for work that should go on beside it rather than inside it (a separate concern, another project, a long job of its own), with `paude start`. This page covers `paude start` and its flags, starting a session on another paude, how sessions find each other with `paude lineage`, seeing what one shows with `paude screen`, and sending one a prompt with `paude ask`.
 
 ## paude start
 
@@ -57,6 +57,17 @@ Before anyone is asked, the other paude is asked whether it would take it. It's 
 The new session is told where it came from every time Claude starts in it.
 
 From either side, `paude lineage` lists the session it was started from and the ones it started, each with its status, transcript and page. That's on this paude or another: asked of that paude when this machine is logged into it, and otherwise shown as it was when it asked. In the universe, a session that has started others wears a comm unit at its temple in its own color, and each it started has an antenna on its terminal, its lamp lit in that color while the one that started it is aboard and dark once it isn't; a started session's card and its terminal's say which session started it, and whether that one has since been deleted; its card shows the one that started it and those it started, each drawn and pressed to go to it, and pointing at a session lights up the comm unit of the one that started it and the antennas of those it started; that's within one paude.
+
+## paude screen
+
+`paude screen <session-id>` prints what another session's screen shows right now, such as a question it has stopped at. It reads the copy of the screen paude keeps, so it doesn't attach to the session, resize it or type in it, and nobody is asked.
+
+- Any session on this paude can be looked at.
+- On another paude, only one the asking session started or was started from can be, by its id or as `<paude>:<id>`.
+- A session that isn't running has no screen: the command fails and names its transcript.
+- `--json` prints `{ session, cols, rows, lines }` for a script.
+
+Use it rather than `dtach`, which resizes the session for everyone in it.
 
 ## paude ask
 

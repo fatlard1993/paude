@@ -93,7 +93,7 @@ export const originPrompt = id => {
 
 	return [
 		`This session was started from another paude session, at that session's request: "${started.fromTitle || 'untitled'}" (${started.from}, in ${started.fromProject}${there}), on ${started.by}'s yes there.`,
-		'`paude lineage` shows that session and any this one starts: their status, their transcripts to read, and their pages. What the other needs to know goes in the work itself (a commit, a file, the reply here), where it can be read; `paude ask <id>` sends one a prompt, without asking anyone when it is that session or one this one started, and otherwise on a yes from the people here.',
+		'`paude lineage` shows that session and any this one starts: their status, their transcripts to read, and their pages. What the other needs to know goes in the work itself (a commit, a file, the reply here), where it can be read; `paude screen <id>` shows what one has on its screen now; `paude ask <id>` sends one a prompt, without asking anyone when it is that session or one this one started, and otherwise on a yes from the people here.',
 	].join(' ');
 };
 

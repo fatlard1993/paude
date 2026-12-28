@@ -51,16 +51,16 @@ export const parseStart = args => {
 
 const outside = () =>
 	new Error(
-		'paude start, paude ask, paude lineage and paude to-go work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
+		'paude start, paude ask, paude lineage, paude screen and paude to-go work from inside a paude session ($PAUDE_START is where it asks). From a terminal, start a session from the picker or the page.',
 	);
 
-const address = () => {
+export const address = () => {
 	if (!process.env.PAUDE_START) throw outside();
 
 	return process.env.PAUDE_START;
 };
 
-const failed = async response => new Error((await response.text()) || `paude answered ${response.status}`);
+export const failed = async response => new Error((await response.text()) || `paude answered ${response.status}`);
 
 // A session on another paude goes by <paude>:<id>, as paude ask takes it
 const idOf = session => (session.server ? `${session.server}:${session.id}` : session.id);
@@ -141,6 +141,7 @@ export const lineage = async () => {
 	console.log(
 		started.length ? `\nStarted from here:\n${started.map(shown).join('\n')}` : '\nStarted from here: none yet.',
 	);
+	if (from || started.length) console.log('\n`paude screen <id>` shows what a running one has on its screen now.');
 };
 
 const clock = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

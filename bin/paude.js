@@ -21,6 +21,7 @@ import { readHidden } from '../cli/screen';
 import { certificatesFile, needsRestartForCertificates } from '../shared/certificates';
 import { serverName, setServerName } from '../server/serverSettings';
 import { START_USAGE, askFromSession, lineage, startFromSession, toGo } from '../cli/sessionStart';
+import { SCREEN_USAGE, showScreen } from '../cli/sessionScreen';
 import { showSignals } from '../cli/signals';
 import { showWatch } from '../cli/watch';
 
@@ -68,7 +69,8 @@ paude watch <name> [on|off|set <NAME> <value>|run <check>|follow <session>|unfol
 paude tailscale [off]    put this machine's paude on your tailnet with HTTPS, as https://<machine>.<tailnet>.ts.net; --preview-port <port> for shares when 8444 isn't allowed
 paude serve              run this machine's paude in the foreground instead (--projects, --host, --port, --data, --claude)
 
-${START_USAGE}`;
+${START_USAGE}
+${SCREEN_USAGE}`;
 
 // An invite link (https://host/#/join/<token>) logs its guest in without a password
 const parseTarget = target => {
@@ -367,6 +369,7 @@ try {
 	else if (command === 'start') await startFromSession(process.argv.slice(3));
 	else if (command === 'ask') await askFromSession(process.argv.slice(3));
 	else if (command === 'lineage') await lineage();
+	else if (command === 'screen') await showScreen(process.argv.slice(3));
 	else if (command === 'to-go') await toGo();
 	else if (command === 'signals') await showSignals(process.argv.slice(3));
 	else if (command === 'watch') await showWatch(process.argv.slice(3));
