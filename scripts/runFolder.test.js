@@ -5,6 +5,10 @@ import { afterEach, expect, test } from 'bun:test';
 
 import { reap } from './runFolder';
 
+// Bun rather than sleep: macOS hides the environment of the programs it ships, and that is what a run's processes are
+// found by
+const LINGER = [process.execPath, '-e', 'await Bun.sleep(60_000)'];
+
 let folder;
 let left = [];
 
@@ -36,7 +40,7 @@ test('a run killed outright still has what it started ended and its folder gone,
 import { startRun } from '${import.meta.dir}/runFolder';
 
 const { dir } = startRun();
-const server = Bun.spawn(['sleep', '60'], { env: { ...process.env } });
+const server = Bun.spawn(${JSON.stringify(LINGER)}, { env: { ...process.env } });
 
 console.log(JSON.stringify({ dir, server: server.pid }));
 setInterval(() => {}, 1000);
@@ -66,7 +70,7 @@ test("a run inside another run's folder has its processes ended with its folder,
 	const sleepIn = dir => {
 		mkdirSync(dir, { recursive: true });
 
-		return Bun.spawn(['sleep', '60'], { env: { ...process.env, TMPDIR: dir }, detached: true }).pid;
+		return Bun.spawn(LINGER, { env: { ...process.env, TMPDIR: dir }, detached: true }).pid;
 	};
 
 	const reapedByItsOwn = sleepIn(inner);
