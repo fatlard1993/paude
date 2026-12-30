@@ -1,3 +1,5 @@
+import Log from '@vanilla-bean/log';
+
 import askHaiku, { jsonIn } from './haiku';
 import { statusOf } from './activity';
 import { waitingToAsk } from './claudeInbox';
@@ -27,6 +29,8 @@ import {
 import { addChat } from './notes';
 import { runningSession } from './sessions/running';
 import { sessionTurns, startAndEnd } from './timeline';
+
+const log = new Log({ tag: 'keep-going' });
 
 // A session that keeps going doesn't stop doing something while there's anything useful left that needs nothing from
 // the person: after each turn Haiku (or, fabled, the session's own monitor) names what Claude should do next, the goal's next step or something useful toward
@@ -223,13 +227,13 @@ const askFabled = async (id, session, reply, turns, settled, askMonitor, repoOf,
 
 	// Each ask on its own line, so the log says what the monitor cost and what went wrong when it gave no verdict
 	if (delivered)
-		console.log(
-			`Keep fabled ${id}: monitor ${first ? 'briefed' : 'told'}${answer ? '' : `, no verdict (${why})`}: ${usageWords(usage)}`,
+		log(
+			`fabled ${id}: monitor ${first ? 'briefed' : 'told'}${answer ? '' : `, no verdict (${why})`}: ${usageWords(usage)}`,
 		);
-	else console.log(`Keep fabled ${id}: the ask never reached the monitor (${why}), ${missed} of ${MOST_MISSED}`);
+	else log(`fabled ${id}: the ask never reached the monitor (${why}), ${missed} of ${MOST_MISSED}`);
 	if (!resumable || missed >= MOST_MISSED) {
-		console.log(
-			`Keep fabled ${id}: monitor forgotten, ${resumable ? `${missed} asks in a row brought no verdict` : why}; a fresh one is briefed at the next turn end`,
+		log(
+			`fabled ${id}: monitor forgotten, ${resumable ? `${missed} asks in a row brought no verdict` : why}; a fresh one is briefed at the next turn end`,
 		);
 		// The record's, and one made for this ask alone, which the record never held
 		await noteMonitor(id, { monitor: null });
@@ -363,7 +367,7 @@ const answerTurnEnd = async (
 	const hold = holdBefore(turns, fabled ? FABLED_ROOM : {});
 
 	if (hold) {
-		console.log(`Keep ${kept} ${id}: waiting for the person, ${hold}`);
+		log(`${kept} ${id}: waiting for the person, ${hold}`);
 
 		return false;
 	}
@@ -377,7 +381,7 @@ const answerTurnEnd = async (
 	const why = verdict ? (verdict.why ?? 'no reason given') : `no answer from ${fabled ? 'the monitor' : 'Haiku'}`;
 
 	if (verdict?.go === false) {
-		console.log(`Keep ${kept} ${id}: waiting (${why})`);
+		log(`${kept} ${id}: waiting (${why})`);
 		waiting.set(id, why);
 
 		return false;
@@ -399,7 +403,7 @@ const answerTurnEnd = async (
 	if (!out && !typeWhenIdle(id, session, nudgeWith(next, { fabled, decided })))
 		out = 'Claude is busy, asking, or someone is typing';
 
-	console.log(`Keep ${kept} ${id}: ${out ? `not sent, ${out}:` : 'on,'} ${next || 'toward the goal'} (${why})`);
+	log(`${kept} ${id}: ${out ? `not sent, ${out}:` : 'on,'} ${next || 'toward the goal'} (${why})`);
 	if (out) return false;
 	if (decided) await tellDecided(id, decided);
 	noteCrew('keeping a session going');
@@ -425,9 +429,9 @@ export const resumeKeepingGoing = async ({
 			await noteAsking(id, null);
 			continue;
 		}
-		console.log(`Keep going ${id}: answering the turn end a restart interrupted`);
+		log(`going ${id}: answering the turn end a restart interrupted`);
 		resumed.push(id);
-		answer(id, last.said).catch(error => console.error('Keeping going after a restart failed:', error));
+		answer(id, last.said).catch(error => log.error('Keeping going after a restart failed:', error));
 	}
 
 	return resumed;

@@ -1,9 +1,12 @@
 import { stat } from 'fs/promises';
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { blobOf, gitStatus, headCommit, keepFiles, repoRoot } from './git';
+
+const log = new Log({ tag: 'commands' });
 
 // The files a command changed. Claude edits through its shell as often as through its edit tools (a sed, a heredoc, a
 // script), and only the tools say which file they touched. So the checkout is looked at just before and just after
@@ -65,7 +68,7 @@ const saveRuns = () =>
 		]),
 		ended: ended.map(command => ({ ...command, states: [...command.states] })),
 		known,
-	})).catch(error => console.error('Saving the commands under way failed:', error));
+	})).catch(error => log.error('Saving the commands under way failed:', error));
 
 export const initCommandEdits = async (dataDir, now = Date.now()) => {
 	file = path.join(dataDir, 'command-edits.json');

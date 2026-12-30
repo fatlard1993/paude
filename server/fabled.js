@@ -1,5 +1,6 @@
 import { mkdir, rm } from 'fs/promises';
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import { crewJob } from './crew';
 import { forgetMonitorsWith, warmMonitorsWith } from './keepWarm';
@@ -7,6 +8,8 @@ import { sessionEnvironment } from './sessions/PtySession';
 import { claudeCommand } from './sessions/running';
 import { claudeHome } from './sessions/transcript';
 import { startAndEnd } from './timeline';
+
+const log = new Log({ tag: 'fabled' });
 
 // A session that's fabled keeps going with a monitor of its own: one Fable conversation that follows the whole run,
 // briefed once on the goal and told after each turn only what happened since, so each verdict comes from a cached
@@ -52,9 +55,7 @@ export const warmMonitor = async (sessionId, monitor, cwd) => {
 		ask(monitor, cwd, MONITOR_PING, { first: false, turns: 1 }),
 	);
 
-	console.log(
-		`Keep fabled ${sessionId}: monitor ${delivered ? `pinged: ${usageWords(usage)}` : `not pinged (${why})`}`,
-	);
+	log(`${sessionId}: monitor ${delivered ? `pinged: ${usageWords(usage)}` : `not pinged (${why})`}`);
 
 	return delivered;
 };

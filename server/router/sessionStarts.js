@@ -2,6 +2,7 @@ import { stat } from 'fs/promises';
 import os from 'os';
 
 import { requestMatch } from '@vanilla-bean/components/app';
+import Log from '@vanilla-bean/log';
 
 import { statusOf } from '../activity';
 import { credentialOf, getServerId, identityOf } from '../auth';
@@ -34,6 +35,8 @@ import { MODEL_NAMES } from '../../shared/models';
 import { readAnswers } from '../../shared/answerLines';
 import { ClaudeLoggedOut } from '../claudeLogin';
 import { startWith } from './sessions';
+
+const log = new Log({ tag: 'sessions' });
 
 const HEARTBEAT_MS = 5000;
 // Where another paude forwards a start or a send it has had said yes to, on its owner's login here
@@ -430,7 +433,7 @@ const carryOut = async (request, origin, send) => {
 	} catch (error) {
 		const told = error instanceof WorktreeError || error instanceof ClaudeLoggedOut;
 
-		if (!told) console.error('A session asked for could not be made', error);
+		if (!told) log.error('A session asked for could not be made', error);
 		send({ error: told ? error.message : 'The session could not be made.' });
 	}
 };

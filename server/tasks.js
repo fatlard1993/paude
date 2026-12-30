@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { stat } from 'fs/promises';
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
@@ -11,6 +12,8 @@ import { voiceSettings } from './speech';
 import { sessionProcesses } from './ports';
 import { initProcessMarks, markProcess } from './processMarks';
 import { sessionEnvironment } from './sessions/PtySession';
+
+const log = new Log({ tag: 'tasks' });
 
 // A project's own commands (its package.json scripts, Makefile targets, justfile recipes, and the usual Cargo, Go and
 // Python checks) run as buttons, with what they print kept for each run, the problems in it found (file:line), and
@@ -335,7 +338,7 @@ export const runTask = async (sessionId, cwd, taskId) => {
 		run.tests = testCounts(run.output);
 		delete run.process;
 		announce(sessionId);
-	})().catch(error => console.error(`Task ${found.name} failed to run:`, error));
+	})().catch(error => log.error(`Task ${found.name} failed to run:`, error));
 
 	return summary(run);
 };
@@ -394,7 +397,7 @@ export const reapLeftoverRuns = async ({ processes = sessionProcesses, wait = tr
 	).flat();
 
 	if (!leftover.length) return [];
-	console.log(`Stopping ${leftover.length} process(es) left running by an earlier paude: ${leftover.join(', ')}`);
+	log(`Stopping ${leftover.length} process(es) left running by an earlier paude: ${leftover.join(', ')}`);
 	terminate(leftover);
 	for (let waited = 0; wait && waited < STOP_AFTER_MS + 500; waited += 100) {
 		if ((await Promise.all(leftover.map(commandOf))).every(command => !command)) break;
@@ -459,7 +462,7 @@ export const initTasks = async folder => {
 	await initProcessMarks(folder);
 	afterTurnFile = path.join(folder, 'after-turn-tasks.json');
 	afterTurn = await readJsonFile(afterTurnFile, {});
-	await reapLeftoverRuns({ wait: false }).catch(error => console.warn(`Leftover runs not stopped: ${error.message}`));
+	await reapLeftoverRuns({ wait: false }).catch(error => log.warn(`Leftover runs not stopped: ${error.message}`));
 };
 
 export const afterTurnTasks = project => afterTurn[project] ?? [];

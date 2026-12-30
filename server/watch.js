@@ -1,4 +1,5 @@
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
@@ -10,6 +11,8 @@ import { compare, layerOf, readWatched, sameLogin } from './prWatch';
 import { openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
 import { watchSettings } from './watchSettings';
 import { PULL_REQUESTS, REVIEWS, setWatchSession } from './watchSessions';
+
+const log = new Log({ tag: 'watch' });
 
 // The watches paude has built in, each a session of the machine's own that paude tells what changed on GitHub: one on
 // the owner's own pull requests, one on the reviews that wait on them. paude reads GitHub itself and says what needs no
@@ -216,7 +219,7 @@ const builtIn = name => {
 
 			if (state.error !== why) {
 				state.error = why;
-				console.error(`Watch ${name}: ${why}`);
+				log.error(`${name}: ${why}`);
 				await say(why);
 				await save();
 			}
@@ -259,14 +262,14 @@ const builtIn = name => {
 
 			if (state.error !== why) {
 				state.error = why;
-				console.error(`Watch ${name}: ${why}`);
+				log.error(`${name}: ${why}`);
 				await save();
 			}
 
 			return;
 		}
 		const known = await owners(state.waiting).catch(error => {
-			console.error(`Watch ${name}: who works on the pull requests' branches could not be read:`, error);
+			log.error(`${name}: who works on the pull requests' branches could not be read:`, error);
 
 			return {};
 		});
@@ -286,7 +289,7 @@ const builtIn = name => {
 	const readSoon = () => {
 		nextReadAt = new Date(Date.now() + READ_EVERY_MS).toISOString();
 		reading ??= readOnce()
-			.catch(error => console.error(`Watch ${name}: a read failed:`, error))
+			.catch(error => log.error(`${name}: a read failed:`, error))
 			.finally(() => (reading = null));
 
 		return reading;
@@ -299,7 +302,7 @@ const builtIn = name => {
 			? [
 					setInterval(readSoon, READ_EVERY_MS),
 					setInterval(
-						() => deliver().catch(error => console.error(`Watch ${name}: delivering failed:`, error)),
+						() => deliver().catch(error => log.error(`${name}: delivering failed:`, error)),
 						DELIVER_EVERY_MS,
 					),
 				]
@@ -334,7 +337,7 @@ const builtIn = name => {
 			earlier && !reusable ? { session: earlier, why: whyNot(earlier) ?? 'it would not start again' } : null;
 
 		if (replaced)
-			console.error(`Watch ${name}: its session ${earlier} wouldn't start again (${replaced.why}); started ${session}`);
+			log.error(`${name}: its session ${earlier} wouldn't start again (${replaced.why}); started ${session}`);
 		state = { ...state, on: true, session, kept, readAt: new Date().toISOString(), error: null, waiting: [] };
 		setWatchSession(name, session);
 		await save();

@@ -1,5 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import path from 'path';
+import Log from '@vanilla-bean/log';
+
+const log = new Log({ tag: 'sessions' });
 
 // Each Claude runs under dtach, which holds its terminal open with no parent attached: the server is one more client
 // of it, so a restart (an update, a crash) doesn't end the sessions, and the next server takes them back. Without
@@ -144,7 +147,7 @@ export const heldSessions = async () => {
 		const meta = readMeta(id);
 
 		if (meta) held.push({ id, ...meta });
-		else console.error(`Session ${id} is still running but can't be taken back: ${files(id).meta} is unreadable`);
+		else log.error(`Session ${id} is still running but can't be taken back: ${files(id).meta} is unreadable`);
 	}
 
 	return held;

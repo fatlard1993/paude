@@ -2,6 +2,7 @@ import { stat } from 'fs/promises';
 import path from 'path';
 
 import { requestMatch } from '@vanilla-bean/components/app';
+import Log from '@vanilla-bean/log';
 
 import { credentialOf, identityOf } from '../auth';
 import { isSecret } from '../files';
@@ -14,6 +15,8 @@ import { ShareError, addShare, removeShare, renameShare, sharesOf } from '../sha
 import { allCabinets, cabinetShare, inLounge } from '../cabinets';
 import { FRAME_TICKET, issueFrameTicket } from '../frameTickets';
 import { nameShares, namingOf, titleOf } from '../shareTitles';
+
+const log = new Log({ tag: 'shares' });
 
 let previewPort;
 
@@ -146,7 +149,7 @@ const sharesRoutes = async request => {
 	if (listing) {
 		const shares = sharesOf(match.id);
 
-		nameShares(shares).catch(error => console.warn('Naming shares:', error.message));
+		nameShares(shares).catch(error => log.warn('Naming shares failed:', error.message));
 
 		return Response.json({ shares: withLinks(shares, origin), origin });
 	}

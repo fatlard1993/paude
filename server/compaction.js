@@ -1,9 +1,13 @@
+import Log from '@vanilla-bean/log';
+
 import { HANDOVER_TURNS, askMonitor as askFabledMonitor, handoverFor, repoStateOf, usageWords } from './fabled';
 import { readTurnsNow, sessionDecisions } from './decisions';
 import { settledIn, settledSoFar } from './keepGoing';
 import { fabledOn, monitorOf } from './keepWarm';
 import { runningSession } from './sessions/running';
 import { sessionTurns } from './timeline';
+
+const log = new Log({ tag: 'fabled' });
 
 // What paude adds as Claude Code compacts a session's context: notes for the summary, from what the session settled,
 // and for a fabled session a handover from its monitor, which never compacts, given to Claude as it carries on.
@@ -95,13 +99,11 @@ export const beginHandover = async (
 			job: 'handing over a compacted session',
 		});
 
-		console.log(
-			`Keep fabled ${id}: ${answer ? 'handover written' : `no handover (${why})`}${usage ? `: ${usageWords(usage)}` : ''}`,
-		);
+		log(`${id}: ${answer ? 'handover written' : `no handover (${why})`}${usage ? `: ${usageWords(usage)}` : ''}`);
 
 		return answer.trim();
 	})().catch(error => {
-		console.error('Writing a handover failed:', error);
+		log.error('Writing a handover failed:', error);
 
 		return '';
 	});
@@ -126,8 +128,7 @@ export const takeHandover = async (id, waitMs) => {
 	const handover = await Promise.race([written, late]);
 
 	clearTimeout(timer);
-	if (handover === null)
-		console.log(`Keep fabled ${id}: the handover wasn't written in time; Claude carries on without it`);
+	if (handover === null) log(`${id}: the handover wasn't written in time; Claude carries on without it`);
 
 	return handover ?? '';
 };

@@ -1,12 +1,15 @@
 import path from 'path';
 
 import * as webPush from 'web-push';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import watchChanges, { lookedAt } from '../shared/watchChanges';
 import writeJsonFile from '../shared/writeJsonFile';
 import { onActivity } from './activity';
 import { credentialValid, identityOf } from './auth';
+
+const log = new Log({ tag: 'push' });
 
 // Alerts for a phone with no page open: each browser whose bell is on leaves a subscription here, and what happens in
 // a watched session goes to it through its maker's push service, encrypted so that service can't read it.
@@ -96,7 +99,7 @@ const send = async (subscription, notice) => {
 		why = error.message;
 	}
 
-	if (!failures.has(hostname)) console.error(`A push alert couldn't be sent through ${hostname}: ${why}`);
+	if (!failures.has(hostname)) log.error(`A push alert couldn't be sent through ${hostname}: ${why}`);
 	failures.add(hostname);
 };
 
@@ -139,7 +142,7 @@ const lookSoon = id => {
 		id,
 		setTimeout(() => {
 			settling.delete(id);
-			look(id).catch(error => console.error('Looking for a push alert failed:', error));
+			look(id).catch(error => log.error('Looking for a push alert failed:', error));
 		}, SETTLE_MS),
 	);
 };

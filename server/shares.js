@@ -1,10 +1,13 @@
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { sessionListeners } from './ports';
 import { projectOf } from './projects';
 import { runningSession } from './sessions/running';
+
+const log = new Log({ tag: 'shares' });
 
 // What sessions share through the preview listener, each at /s/<name>/ there:
 // - a port a session's processes listen on, found on its own and shared while it listens (auto)
@@ -218,7 +221,7 @@ export const watchShares = () => {
 	let stopped = false;
 	const look = () =>
 		detectShares()
-			.catch(error => console.error('Looking for shared ports failed:', error))
+			.catch(error => log.error('Looking for shared ports failed:', error))
 			.finally(() => {
 				if (!stopped) next = setTimeout(look, DETECT_EVERY_MS).unref();
 			});

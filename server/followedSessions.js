@@ -1,3 +1,5 @@
+import Log from '@vanilla-bean/log';
+
 import { statusOf } from './activity';
 import { anyOn, followsOf, isOn, listDefinitions, readDefinition, runCheck } from './definedWatches';
 import { ruleTakes } from './followRule';
@@ -7,6 +9,8 @@ import { allRunning, runningSession } from './sessions/running';
 import { transcriptFile } from './sessions/transcript';
 import { sessionTurns } from './timeline';
 import { watchOfSession } from './watchSessions';
+
+const log = new Log({ tag: 'watch' });
 
 // The sessions a watch follows: what happens in one (a turn ending, a question, an error, a long silence) wakes the
 // checks that follow it, each run told what came in it since that check last looked. The watch only reports: what it
@@ -160,7 +164,7 @@ const wake = (name, check, id, event, wait) => {
 
 			if (ran.busy) still.forEach(each => wake(name, check, id, each, SETTLE_MS));
 		} catch (error) {
-			console.error(`Watch: ${key} failed:`, error);
+			log.error(`${key} failed:`, error);
 		} finally {
 			underWay -= 1;
 		}
@@ -273,7 +277,7 @@ export const initFollowedSessions = () => {
 	startedAt = Date.now();
 
 	const ticking = setInterval(
-		() => listenForSilence().catch(error => console.error('Watch: listening for silence failed:', error)),
+		() => listenForSilence().catch(error => log.error('Listening for silence failed:', error)),
 		TICK_MS,
 	);
 

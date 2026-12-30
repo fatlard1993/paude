@@ -1,4 +1,5 @@
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import {
 	DECIDED_LEAD,
@@ -13,6 +14,8 @@ import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { statusOf } from './activity';
 import { noteCrew } from './crew';
+
+const log = new Log({ tag: 'keep-warm' });
 
 // Sessions kept warm while nobody's in them: once Claude has been quiet this long, paude types a ping it answers in a
 // word. That reads the conversation from Claude's prompt cache, which keeps it there another hour. Claude Code compacts
@@ -195,8 +198,8 @@ export const keepWarm = async (id, hours, now = Date.now(), { going = false, fab
 		};
 		if (!lastTurnAt.has(id)) lastTurnAt.set(id, now);
 	} else letGo(id);
-	console.log(
-		`Keep ${(fabled && 'fabled') || (going && 'going') || (toGo && 'warm to go') || 'warm'} ${id}: ${hours > 0 ? `on until ${new Date(warm[id].until).toISOString()}` : 'off'}`,
+	log(
+		`${(fabled && 'fabled') || (going && 'going') || (toGo && 'warm to go') || 'warm'} ${id}: ${hours > 0 ? `on until ${new Date(warm[id].until).toISOString()}` : 'off'}`,
 	);
 	if (file) await save();
 
@@ -226,7 +229,7 @@ export const stopKeepingWarm = async id => {
 		await saveSpent();
 	}
 	if (!(id in warm)) return;
-	console.log(`Keep warm ${id}: off, the session ended`);
+	log(`${id}: off, the session ended`);
 	letGo(id);
 	if (file) await save();
 };
@@ -299,11 +302,11 @@ const stashThenPing = async (id, session, now, pause) => {
 	session.typeIn(STASH);
 	for (let check = 0; check < STASH_CHECKS && session.promptDraft() !== ''; check += 1) await pause();
 	if (session.promptDraft() !== '') {
-		console.log(`Keep warm ${id}: not pinged, the stash didn't empty the prompt box`);
+		log(`${id}: not pinged, the stash didn't empty the prompt box`);
 
 		return false;
 	}
-	console.log(`Keep warm ${id}: a draft left in the prompt box is stashed for the ping, and comes back with it`);
+	log(`${id}: a draft left in the prompt box is stashed for the ping, and comes back with it`);
 
 	return typeWhenIdle(id, session, PING, now);
 };
@@ -367,7 +370,7 @@ export const checkWarm = async (sessionOf, now = Date.now(), { pause = () => Bun
 		// Not heard from since this server started: counted from now
 		if (!lastTurnAt.has(id)) lastTurnAt.set(id, now);
 		if (until <= now || !session) {
-			console.log(`Keep warm ${id}: off, ${session ? 'past its cutoff' : 'not running'}`);
+			log(`${id}: off, ${session ? 'past its cutoff' : 'not running'}`);
 			// Run out to its cutoff, not stopped short: remembered as spent
 			if (until <= now) {
 				spent[id] = {
@@ -383,7 +386,7 @@ export const checkWarm = async (sessionOf, now = Date.now(), { pause = () => Bun
 			if (now - lastTurnAt.get(id) >= PING_AFTER_MS && (await ping(id, session, now, pause))) pings.push(id);
 			if (fabledOn(id, now) && stewardDue(id, now)) {
 				stewarded.set(id, now);
-				steward(id, session).catch(error => console.error(`${id}'s steward failed:`, error));
+				steward(id, session).catch(error => log.error(`${id}'s steward failed:`, error));
 			}
 			// Its monitor on its own clock: pinged once it has been quiet this long, whether or not the session could be, since
 			// a session busy, asking or being typed into isn't pinged and its monitor's cache runs out regardless. Only once
@@ -399,7 +402,7 @@ export const checkWarm = async (sessionOf, now = Date.now(), { pause = () => Bun
 					changed = true;
 					pings.push(`${id}'s monitor`);
 					warmMonitor(id, warm[id].monitor, session.cwd).catch(error =>
-						console.error(`Keeping ${id}'s monitor warm failed:`, error),
+						log.error(`Keeping ${id}'s monitor warm failed:`, error),
 					);
 				}
 			}
@@ -423,7 +426,7 @@ export const initKeepWarm = async (dataDir, sessionOf) => {
 		]),
 	);
 	const checking = setInterval(
-		() => checkWarm(sessionOf).catch(error => console.error('Keeping sessions warm failed:', error)),
+		() => checkWarm(sessionOf).catch(error => log.error('Keeping sessions warm failed:', error)),
 		CHECK_MS,
 	).unref();
 

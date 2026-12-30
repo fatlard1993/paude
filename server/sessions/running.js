@@ -1,6 +1,7 @@
 import { statSync } from 'fs';
 import path from 'path';
 import { getSessionInfo } from '@anthropic-ai/claude-agent-sdk';
+import Log from '@vanilla-bean/log';
 
 import { setArchived } from '../archive';
 import { stopKeepingWarm } from '../keepWarm';
@@ -13,6 +14,8 @@ import { carriesOn, folderOf, resumeId } from './transcript';
 import { claudeHolding, heldWhy } from './claudeProcesses';
 import { forgetProposals } from './proposals';
 import { acceptTrust, trustsItself } from './trust';
+
+const log = new Log({ tag: 'sessions' });
 
 const running = new Map();
 let claudePath = 'claude';
@@ -70,7 +73,7 @@ export const startFailureOf = id => startFailures.get(id);
 
 const failedToStart = (id, why) => {
 	startFailures.set(id, why);
-	console.error(`Session ${id} would not start: ${why}`);
+	log.error(`Session ${id} would not start: ${why}`);
 
 	return null;
 };
@@ -138,7 +141,7 @@ export const openSession = async id => {
 	if (!isHeld(id))
 		await import('../arcade')
 			.then(({ refreshArcade }) => refreshArcade(cwd))
-			.catch(error => console.error("The arcade's files could not be refreshed:", error));
+			.catch(error => log.error("The arcade's files could not be refreshed:", error));
 
 	// What the session adds to Claude's own when it starts again (its settings, its rules): an arcade's when it's in one,
 	// a watch's when it's one (all imported here: each reaches this module through others)

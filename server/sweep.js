@@ -1,8 +1,11 @@
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { claudeHome } from './sessions/transcript';
+
+const log = new Log({ tag: 'sweep' });
 
 // paude's own sweep of old sessions, in place of Claude Code's: Claude Code deletes a transcript once it's been idle
 // cleanupPeriodDays (30 unless set), behind paude's back, so nothing it found in the session is kept and nothing it
@@ -76,11 +79,11 @@ export const initSweep = async (dataDir, run) => {
 	const days = await claudeKeepsDays().catch(() => 30);
 
 	if (days < CLAUDE_KEEPS_DAYS)
-		console.warn(
+		log.warn(
 			`Claude Code deletes transcripts idle ${days} days (cleanupPeriodDays), before paude's sweep at ${SWEEP_DAYS} can keep what they left open: set it to ${CLAUDE_KEEPS_DAYS} in ~/.claude/settings.json (paude doctor checks it).`,
 		);
 
-	const go = () => run().catch(error => console.error('Sweeping old sessions failed:', error));
+	const go = () => run().catch(error => log.error('Sweeping old sessions failed:', error));
 	const first = setTimeout(go, FIRST_AFTER_MS);
 	const daily = setInterval(go, DAY_MS);
 

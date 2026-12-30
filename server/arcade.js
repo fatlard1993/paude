@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'fs/promises';
 import { basename, dirname, join, resolve } from 'path';
+import Log from '@vanilla-bean/log';
 
 import pkg from '../package.json';
 import readJsonFile from '../shared/readJsonFile';
@@ -18,6 +19,8 @@ import { feedFrom } from './feed';
 import { HubError, hostGame, hostingOf, recordHosting } from './motherHub';
 import { transcriptLines } from './sessions/transcript';
 import gitEnvironment from './utils/gitEnvironment';
+
+const log = new Log({ tag: 'arcade' });
 
 // What marks a project as an arcade game, kept in it: who it's for and how they read, and where it's shelved
 const MARKER = '.paude-arcade.json';
@@ -594,7 +597,7 @@ export const arcadeLaunch = async (id, cwd) => {
 	if (marker) return marker.adopted ? { settings: claudeSettings } : {};
 	if (!mode?.on) return null;
 
-	await beginRepository(cwd).catch(error => console.error('A repository could not be begun:', error));
+	await beginRepository(cwd).catch(error => log.error('A repository could not be begun:', error));
 
 	const devServer = Boolean((await readJsonFile(join(cwd, 'package.json'), null).catch(() => null))?.scripts?.dev);
 	// Nothing but dotfiles: a project begun from nothing, not one to read before changing
@@ -645,7 +648,7 @@ const upgradeToFramework = async cwd => {
 			stderr: 'pipe',
 		});
 
-		if ((await install.exited) !== 0) console.warn(`The upgraded game's dependencies didn't install in ${cwd}`);
+		if ((await install.exited) !== 0) log.warn(`The upgraded game's dependencies didn't install in ${cwd}`);
 	}
 };
 
@@ -732,10 +735,8 @@ export const refreshArcade = async cwd => {
 	await mkdir(join(cwd, '.claude'), { recursive: true });
 	await writeFile(join(cwd, '.claude', 'settings.json'), `${JSON.stringify(claudeSettings, null, '\t')}\n`);
 	await writeSpeechAddress(cwd);
-	await upgradeToFramework(cwd).catch(error => console.warn(`${cwd} could not be upgraded: ${error.message}`));
-	await untrackOurs(cwd).catch(error =>
-		console.warn(`paude's files could not be untracked in ${cwd}: ${error.message}`),
-	);
+	await upgradeToFramework(cwd).catch(error => log.warn(`${cwd} could not be upgraded: ${error.message}`));
+	await untrackOurs(cwd).catch(error => log.warn(`paude's files could not be untracked in ${cwd}: ${error.message}`));
 
 	const local = join(cwd, 'CLAUDE.local.md');
 	const current = await readFile(local, 'utf8').catch(() => null);
@@ -1078,7 +1079,7 @@ export const keepHosted = (cwd, { delay = HOST_AFTER_QUIET_MS } = {}) => {
 				await hostArcade(cwd, projectOf(cwd), () => {}, { whenIdle: true });
 			} catch (error) {
 				if (/busy/i.test(error.message)) keepHosted(cwd, { delay: RETRY_BUSY_MS });
-				else console.warn(`The mother hub didn't host ${cwd}: ${error.message}`);
+				else log.warn(`The mother hub didn't host ${cwd}: ${error.message}`);
 			}
 		}, delay),
 	);

@@ -1,6 +1,7 @@
 import { readdir } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
@@ -14,6 +15,8 @@ import { BUILT_IN, WATCH_WORDS, setWatchSession } from './watchSessions';
 import { sessionEnvironment } from './sessions/PtySession';
 import { sessionRecord } from './sessions/record';
 import { claudeCommand, openSession, runningSession, startFailureOf, stopSession } from './sessions/running';
+
+const log = new Log({ tag: 'watch' });
 
 // Watches defined outside paude, one folder each in ~/.config/paude/watches/<name>, its watch.json naming its rules,
 // its brief, what its Claude may and may not do, a command that reaches the person when something is urgent, and its
@@ -436,7 +439,7 @@ export const runCheck = async (
 			const why = `paude's ${check} check of the ${name} watch failed: ${error.message}`;
 
 			if (checkState.run?.error !== why) {
-				console.error(`Watch: ${why}`);
+				log.error(why);
 				await say(name, why);
 			}
 			checkState.run = { at, error: why };
@@ -492,7 +495,7 @@ const tick = async () => {
 	const at = new Date();
 
 	for (const { name, check } of dueChecks(await listDefinitions(), at))
-		runCheck(name, check, { now: at }).catch(error => console.error(`Watch: ${name}/${check} failed:`, error));
+		runCheck(name, check, { now: at }).catch(error => log.error(`${name}/${check} failed:`, error));
 };
 
 export const initDefinedWatches = async data => {
@@ -518,8 +521,7 @@ export const initDefinedWatches = async data => {
 	timers = [
 		align,
 		setInterval(() => {
-			for (const name of states.keys())
-				deliver(name).catch(error => console.error(`Watch: delivering ${name} failed:`, error));
+			for (const name of states.keys()) deliver(name).catch(error => log.error(`Delivering ${name} failed:`, error));
 		}, DELIVER_EVERY_MS),
 	];
 

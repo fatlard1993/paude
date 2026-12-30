@@ -1,8 +1,11 @@
 import { watch } from 'fs';
 import { chmod, mkdir } from 'fs/promises';
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import writeJsonFile from '../shared/writeJsonFile';
+
+const log = new Log({ tag: 'auth' });
 
 const LOGIN_DAYS = 30;
 const LOGIN_MS = LOGIN_DAYS * 24 * 60 * 60 * 1000;
@@ -69,7 +72,7 @@ export const initAuth = async (dataDir, { watchForChanges = false } = {}) => {
 		if (name !== 'auth.json') return;
 
 		clearTimeout(reload);
-		reload = setTimeout(() => load().catch(error => console.error('Could not reload auth.json', error)), 50);
+		reload = setTimeout(() => load().catch(error => log.error('Could not reload auth.json', error)), 50);
 	});
 
 	return () => watcher.close();
@@ -108,7 +111,7 @@ const verify = async password => {
 	try {
 		return await Bun.password.verify(password, state.passwordHash);
 	} catch (error) {
-		console.error('The stored password hash could not be checked', error.message);
+		log.error('The stored password hash could not be checked', error.message);
 
 		return false;
 	}

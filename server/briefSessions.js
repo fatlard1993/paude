@@ -1,9 +1,12 @@
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { statusOf } from './activity';
 import { limitOf } from './usageLimit';
+
+const log = new Log({ tag: 'short-lived' });
 
 // Short-lived sessions: started for one quick thing, they go away by themselves. Once Claude's prompt cache has let go
 // of one (its last request, plus the cache's hour) with nobody in it and Claude neither working nor asking, it's ended
@@ -57,10 +60,10 @@ export const checkBrief = async ({ sessionOf, meterOf, remove }, now = Date.now(
 		);
 
 		if (!due) continue;
-		console.log(`Short-lived session ${id}: deleted, its cache let go with nobody in it`);
+		log(`${id}: deleted, its cache let go with nobody in it`);
 		delete brief[id];
 		await save();
-		await remove(id).catch(error => console.error(`Deleting short-lived session ${id} failed:`, error));
+		await remove(id).catch(error => log.error(`Deleting ${id} failed:`, error));
 		gone.push(id);
 	}
 
@@ -77,7 +80,7 @@ export const initBriefSessions = async (dataDir, sweep) => {
 		if (sweeping) return;
 		sweeping = true;
 		checkBrief(sweep)
-			.catch(error => console.error('Sweeping short-lived sessions failed:', error))
+			.catch(error => log.error('Sweeping short-lived sessions failed:', error))
 			.finally(() => (sweeping = false));
 	}, CHECK_MS).unref();
 

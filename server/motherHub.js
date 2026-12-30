@@ -3,11 +3,14 @@ import { existsSync } from 'fs';
 import { chmod, readFile, rm, writeFile } from 'fs/promises';
 import os from 'os';
 import { join } from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import updateJsonFile from '../shared/updateJsonFile';
 import { serverSettings } from './serverSettings';
 import gitEnvironment from './utils/gitEnvironment';
+
+const log = new Log({ tag: 'mother-hub' });
 
 // Where the arcade's games are hosted: web-game-mother-hub (github.com/fatlard1993/web-game-mother-hub), which runs the
 // house's games, turns them on and off, updates them and opens them to the internet. A paude given one in server.json
@@ -160,7 +163,7 @@ export const hubLink = async () =>
 export const initMotherHub = async dir => {
 	dataDir = dir;
 
-	if (!(await configured()) && existsSync(databaseFile())) internal().catch(error => console.warn(error.message));
+	if (!(await configured()) && existsSync(databaseFile())) internal().catch(error => log.warn(error.message));
 };
 
 const git = async (cwd, ...argv) => {

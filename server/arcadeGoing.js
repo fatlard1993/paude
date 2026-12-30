@@ -1,9 +1,13 @@
+import Log from '@vanilla-bean/log';
+
 import askHaiku, { jsonIn } from './haiku';
 import { waitingToAsk } from './claudeInbox';
 import { noteCrew } from './crew';
 import { fabledOn, goingOn } from './keepWarm';
 import { MOST_NUDGES, fabledVerdict } from './keepGoing';
 import { runningSession } from './sessions/running';
+
+const log = new Log({ tag: 'keep-going' });
 
 // Keeping an arcade going while its people are away. An arcade's turn ends at the question Claude asks, never at an
 // idle prompt box, so the keep-going that types a nudge after Claude Code's Stop never gets its chance there. Here the
@@ -112,7 +116,7 @@ export const keepArcadeGoing = async (
 	const run = runs.get(id)?.run ?? 0;
 
 	if (run >= MOST_NUDGES) {
-		console.log(`Keep going ${id}: the arcade waits for its people, ${MOST_NUDGES} answers in a row`);
+		log(`${id}: the arcade waits for its people, ${MOST_NUDGES} answers in a row`);
 
 		return false;
 	}
@@ -130,7 +134,7 @@ export const keepArcadeGoing = async (
 	const answer = fabledOn(id) ? await monitorAnswer(id, session, asked, verdictOf) : await answerFor(asked, run, ask);
 
 	if (!answer) {
-		console.log(`Keep going ${id}: none of the arcade's choices is one to pick for them`);
+		log(`${id}: none of the arcade's choices is one to pick for them`);
 
 		return false;
 	}
@@ -142,7 +146,7 @@ export const keepArcadeGoing = async (
 
 	runs.set(id, { run: run + 1, sent: answer.words });
 	noteCrew('keeping a session going');
-	console.log(`Keep going ${id}: answered the arcade's question (${answer.why})`);
+	log(`${id}: answered the arcade's question (${answer.why})`);
 
 	return true;
 };

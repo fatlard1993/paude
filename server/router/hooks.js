@@ -1,6 +1,7 @@
 import path from 'path';
 
 import { requestMatch } from '@vanilla-bean/components/app';
+import Log from '@vanilla-bean/log';
 
 import { recordChange, setStatus } from '../activity';
 import { backgroundOf } from '../backgroundWork';
@@ -28,6 +29,8 @@ import { isArcadeSession, noteTurnEnd, snapshotTurn } from '../arcade';
 import { forgetPresence, presenceNote } from '../arcadePresence';
 import { keepArcadeGoing, noteArcadeAnswer } from '../arcadeGoing';
 import { forgetStewardNote, stewardNote } from '../steward';
+
+const log = new Log({ tag: 'hooks' });
 
 // The checks a project runs after each of Claude's turns, when the turn edited something: the problems they find
 // are then about what Claude just did
@@ -158,7 +161,7 @@ const hooksRoutes = async request => {
 	// Compacting: the summary is told what the session settled, and a fabled session's monitor begins the handover
 	// Claude is given as it carries on
 	if (payload.hook_event_name === 'PreCompact') {
-		await beginHandover(id, payload).catch(error => console.error('Beginning a handover failed:', error));
+		await beginHandover(id, payload).catch(error => log.error('Beginning a handover failed:', error));
 
 		const notes = await summaryNotes(id, { within: readingWithin(match.waits) }).catch(() => '');
 
@@ -176,12 +179,12 @@ const hooksRoutes = async request => {
 		const { cwd } = runningSession(id);
 
 		if (await isArcadeSession(id, cwd)) {
-			await snapshotTurn(id, cwd).catch(error => console.error('The arcade snapshot failed:', error));
+			await snapshotTurn(id, cwd).catch(error => log.error('The arcade snapshot failed:', error));
 			await noteTurnEnd(id, cwd).catch(() => {});
 			await recordChange(id);
-			keepServing(id, cwd).catch(error => console.error("The arcade's server could not be started:", error));
+			keepServing(id, cwd).catch(error => log.error("The arcade's server could not be started:", error));
 			// Its keep-going: the question is this turn's end, answered for them if it waits while they're away
-			keepArcadeGoing(id, payload.tool_input).catch(error => console.error('Keeping the arcade going failed:', error));
+			keepArcadeGoing(id, payload.tool_input).catch(error => log.error('Keeping the arcade going failed:', error));
 		}
 
 		return new Response(null, { status: 204 });
@@ -225,7 +228,7 @@ const hooksRoutes = async request => {
 
 	// Not waited for: Claude waits on its hook
 	if (happened)
-		sessionEvent(id, happened).catch(error => console.error('Waking the watches that follow a session failed:', error));
+		sessionEvent(id, happened).catch(error => log.error('Waking the watches that follow a session failed:', error));
 	if (['PostToolUse', 'PostToolUseFailure'].includes(payload.hook_event_name)) {
 		await noteTool(
 			runningSession(id),
@@ -247,26 +250,26 @@ const hooksRoutes = async request => {
 	// Where each turn starts, so its end can note the commits it made with it
 	if (payload.hook_event_name === 'UserPromptSubmit') await turnStarted(id, cwd);
 	if (payload.hook_event_name === 'UserPromptSubmit' && (await isArcadeSession(id, cwd)))
-		keepServing(id, cwd).catch(error => console.error("The arcade's server could not be started:", error));
+		keepServing(id, cwd).catch(error => log.error("The arcade's server could not be started:", error));
 	// The prompt settles the turn before it, and the turn's end lets what it settled be filed: after its commits are
 	// noted, so a decision finds the commit its turn made
 	const ended = ['Stop', 'StopFailure'].includes(payload.hook_event_name);
 
 	// An arcade's turn is kept as one commit before the turn's commits are noted, so the snapshot is the turn's
-	if (ended) await snapshotTurn(id, cwd).catch(error => console.error('The arcade snapshot failed:', error));
+	if (ended) await snapshotTurn(id, cwd).catch(error => log.error('The arcade snapshot failed:', error));
 	if (ended || payload.hook_event_name === 'UserPromptSubmit')
 		(ended ? sessionTurns(id, cwd).then(turns => noteTurnCommits(id, turns.at(-1))) : Promise.resolve())
 			.then(() => followDecisions(id, cwd))
 			// Then the project's other sessions, once each
 			.then(() => ended && lookBack(cwd))
-			.catch(error => console.error('Following decisions failed:', error));
+			.catch(error => log.error('Following decisions failed:', error));
 	// Not waited for: Claude waits on its hook, and the answer can take a few seconds to reach the transcript
 	if (payload.hook_event_name === 'Stop')
-		runAfterTurn(id).catch(error => console.error('Running the after-turn tasks failed:', error));
+		runAfterTurn(id).catch(error => log.error('Running the after-turn tasks failed:', error));
 	if (payload.hook_event_name === 'Stop')
-		keepGoing(id, payload.last_assistant_message).catch(error => console.error('Keeping going failed:', error));
+		keepGoing(id, payload.last_assistant_message).catch(error => log.error('Keeping going failed:', error));
 	if (['Stop', 'StopFailure'].includes(payload.hook_event_name))
-		turnEnded(id).catch(error => console.error('Answering from Claude failed:', error));
+		turnEnded(id).catch(error => log.error('Answering from Claude failed:', error));
 
 	const collided = await clashesTold(id, payload.hook_event_name, [...editedByTool, ...edited]);
 	const notes = [await toldWhoIsHere(id, payload), ...collided].filter(Boolean);

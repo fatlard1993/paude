@@ -1,3 +1,5 @@
+import Log from '@vanilla-bean/log';
+
 import { anchorPlace } from '../../shared/attachText';
 import inputKind from '../../shared/inputKind';
 import { identityKey, markSeen, onActivity, recordChange, watchIfNew } from '../activity';
@@ -11,6 +13,8 @@ import { ownerName } from '../serverSettings';
 import { roleName } from '../../shared/roles';
 import { CLOSED } from '../../shared/protocol';
 import { allRunning, runningSession } from './running';
+
+const log = new Log({ tag: 'sessions' });
 
 const REFRESH_EVERY_MS = 1000;
 
@@ -270,7 +274,7 @@ const handlers = {
 	},
 };
 
-const failed = error => console.error('An attach message failed', error);
+const failed = error => log.error('An attach message failed', error);
 
 export default {
 	message(socket, raw) {

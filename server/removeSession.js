@@ -1,4 +1,5 @@
 import { deleteSession, listSessions } from '@anthropic-ai/claude-agent-sdk';
+import Log from '@vanilla-bean/log';
 
 import { forgetActivity, statusOf } from './activity';
 import { forgetArcadeMode } from './arcadeMode';
@@ -28,6 +29,8 @@ import { stopTasksOf } from './tasks';
 import { releaseWorktree, worktreeName } from './worktrees';
 import { openCounts, openWorkOf } from './openWork';
 import { forgetStart, startedFrom } from './sessionStarts';
+
+const log = new Log({ tag: 'sessions' });
 
 // Why a session is in use and isn't to be deleted out from under it, or null: working, asking someone something, or
 // with someone attached. Only a running session can be any of these.
@@ -72,9 +75,9 @@ const removeSession = async (id, { force = false, by = 'person' } = {}) => {
 		archived: isArchived(id),
 		from: startedFrom(id)?.from ?? null,
 		open: open && openCounts(open),
-	}).catch(error => console.error(`Keeping ${id}'s signals failed:`, error));
+	}).catch(error => log.error(`Keeping ${id}'s signals failed:`, error));
 	// What paude made of its turns is found through them: forgotten while the transcript is still there to say which
-	await forgetDecisionsOf(id, cwd).catch(error => console.error(`Forgetting ${id}'s decisions failed:`, error));
+	await forgetDecisionsOf(id, cwd).catch(error => log.error(`Forgetting ${id}'s decisions failed:`, error));
 	// A session that never got a prompt has no transcript to delete
 	await deleteSession(id, { dir: cwd }).catch(error => {
 		if (!/not found/i.test(error.message)) throw error;

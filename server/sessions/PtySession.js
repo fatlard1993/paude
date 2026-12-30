@@ -3,6 +3,7 @@ import path from 'path';
 
 import xtermHeadless from '@xterm/headless';
 import serializeAddon from '@xterm/addon-serialize';
+import Log from '@vanilla-bean/log';
 
 import { measureGraphemes } from '../../shared/graphemes';
 import { sessionHue } from '../../shared/hues';
@@ -27,6 +28,8 @@ import { readResumeQuestion } from './resumeQuestion';
 import { readStartQuestion } from './startQuestion';
 import { TRUST_QUESTION } from './trust';
 import { continueHeld, endHeld, heldCommand, heldModes, holdFolder, holdModes, releaseHeld } from './holder';
+
+const log = new Log({ tag: 'sessions' });
 
 const { Terminal } = xtermHeadless;
 const { SerializeAddon } = serializeAddon;
@@ -512,7 +515,7 @@ export default class PtySession {
 
 			// "No, exit" ends it, which is that answer taking
 			this.choose(read, asked.options.find(option => option.key === key).label).then(went => {
-				if (!went && !this.ended) console.error(`An answer to "${question}" did not take on ${this.id}`);
+				if (!went && !this.ended) log.error(`An answer to "${question}" did not take on ${this.id}`);
 			});
 
 			return true;
@@ -522,7 +525,7 @@ export default class PtySession {
 		if (text) {
 			// Each step waits for the screen: a field opened late would take the words into the prompt box instead
 			answerInWords(this, key, text).then(went => {
-				if (!went) console.error(`An answer in words did not go in on ${this.id}`);
+				if (!went) log.error(`An answer in words did not go in on ${this.id}`);
 			});
 
 			return true;

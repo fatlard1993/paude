@@ -1,5 +1,6 @@
 import { readFile } from 'fs/promises';
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import { arcadeOf, commitOwned } from './arcade';
 import { recordChange, statusOf } from './activity';
@@ -10,6 +11,8 @@ import { fabledOn, monitorOf } from './keepWarm';
 import { addChat, addComment } from './notes';
 import { runningSession } from './sessions/running';
 import { sharesOf } from './shares';
+
+const log = new Log({ tag: 'steward' });
 
 // A fabled arcade's monitor as its steward. It takes charge of slices of the game the building Claude then leaves to
 // it (the game's face and design: README.md, IDEA.md, docs/), and works in the quiet: once the session has gone still
@@ -112,8 +115,8 @@ const gamePass = async (
 	);
 	const verdict = jsonIn(answer);
 
-	console.log(
-		`Steward ${id}: ${delivered ? `took a turn: ${usageWords(usage)}` : `no turn (${why})`}${verdict?.changed ? `; changed ${verdict.changed}` : ''}`,
+	log(
+		`${id}: ${delivered ? `took a turn: ${usageWords(usage)}` : `no turn (${why})`}${verdict?.changed ? `; changed ${verdict.changed}` : ''}`,
 	);
 
 	const committed = await commit(cwd, OWNED, `steward: ${verdict?.changed || 'its files brought up to date'}`).catch(
@@ -218,7 +221,7 @@ const quietPass = async (
 	);
 	const verdict = jsonIn(answer);
 
-	console.log(`Steward ${id}: ${delivered ? `took a turn: ${usageWords(usage)}` : `no turn (${why})`}`);
+	log(`${id}: ${delivered ? `took a turn: ${usageWords(usage)}` : `no turn (${why})`}`);
 	if (!verdict) return null;
 	if (draftDue) drafted.set(id, waits);
 	if (reviewDue) reviewed.set(id, stack.head);

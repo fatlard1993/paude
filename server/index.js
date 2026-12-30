@@ -5,6 +5,7 @@ import path from 'path';
 
 import { devConsole, handleExit } from '@vanilla-bean/components/app';
 import Argi from 'argi-cli';
+import Log from '@vanilla-bean/log';
 
 // Before paude's other modules, so what the image before this one left is known before this one spawns anything
 import { reapInherited } from './inheritedChildren';
@@ -66,6 +67,8 @@ import { initSelfUpdate } from './selfUpdate';
 import { setPreviewPort } from './router/shares';
 import server from './server';
 
+const log = new Log({ tag: 'paude' });
+
 // Every live session is a child of this process, so a stray error is logged rather than taking them all down
 handleExit({ survive: true });
 reapInherited();
@@ -126,7 +129,7 @@ initSessionSignals(options.data);
 await initProjects(options.data);
 await initMotherHub(options.data);
 // Arcade games the mother hub doesn't host yet go to it, in the background
-import('./arcade').then(({ hostUnhosted }) => hostUnhosted()).catch(error => console.warn(error.message));
+import('./arcade').then(({ hostUnhosted }) => hostUnhosted()).catch(error => log.warn(error.message));
 await initSpeech(options.data);
 await initSounds(options.data);
 await initGameSpeech(options.data);
@@ -138,10 +141,10 @@ await Bun.write(path.join(options.data, 'server.pid'), `${process.pid}\n`);
 await Bun.write(path.join(options.data, 'server-url'), `http://${options.host}:${options.port}\n`);
 await loadHookSecret(options.data);
 setHookAddress({ host: options.host, port: options.port });
-if (curlMissing()) console.warn("curl isn't installed, so sessions can't report working, needs you or ready.");
+if (curlMissing()) log.warn("curl isn't installed, so sessions can't report working, needs you or ready.");
 
 if (!passwordIsSet()) {
-	console.warn(
+	log.warn(
 		'No password set: only this machine logs in (the paude command, and paude web for a browser). For logins from elsewhere, run: bun run set-password',
 	);
 }
@@ -160,7 +163,7 @@ lastRun.stops.push(
 await initFabled(options.data);
 stewardWith(stewardPass);
 lastRun.stops.push(await initKeepWarm(options.data, runningSession));
-resumeKeepingGoing().catch(error => console.error('Keeping going after a restart failed:', error));
+resumeKeepingGoing().catch(error => log.error('Keeping going after a restart failed:', error));
 lastRun.stops.push(await initWatches(options.data));
 lastRun.stops.push(await initDefinedWatches(options.data));
 lastRun.stops.push(initFollowedSessions());
@@ -209,7 +212,7 @@ lastRun.stops.push(
 			remove: id => removeSession(id, { by: 'sweep' }),
 		});
 
-		console.log(
+		log(
 			`Swept old sessions: ${result.deleted.length} deleted, ${Object.keys(result.held).length} held for what they left open`,
 		);
 	}),

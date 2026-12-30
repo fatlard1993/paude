@@ -6,6 +6,7 @@ import { forkSession } from '@anthropic-ai/claude-agent-sdk';
 import { requestMatch } from '@vanilla-bean/components/app';
 
 import { delay } from '@vanilla-bean/components/utils/data';
+import Log from '@vanilla-bean/log';
 import {
 	activitySummary,
 	forgetProjectWatches,
@@ -137,6 +138,8 @@ import { serverName } from '../serverSettings';
 import { ClaudeLoggedOut, assertClaudeLoggedIn } from '../claudeLogin';
 import { placeFolder, placeMark, placeMatch, placeMissing } from './place';
 
+const log = new Log({ tag: 'sessions' });
+
 // Given Claude Code to close a question turned away (Escape) before the words that follow it are typed in
 const DISMISS_SETTLE_MS = 500;
 
@@ -217,7 +220,7 @@ export const startWith = async (
 
 	// An arcade's rules and permissions, current before Claude reads them; a session started in the arcade is in it from
 	// its first word ({ reading }), and one started out of it stays out even in a project that defaults to it (false)
-	await refreshArcade(folder).catch(error => console.error("The arcade's files could not be refreshed:", error));
+	await refreshArcade(folder).catch(error => log.error("The arcade's files could not be refreshed:", error));
 	if (arcade === false) await setArcadeMode(id, { on: false });
 	else if (arcade && READING[arcade.reading]) await setArcadeMode(id, { on: true, reading: arcade.reading });
 
@@ -271,7 +274,7 @@ const streaming = (work, { failed }) => {
 					const told =
 						error instanceof WorktreeError || error instanceof ArcadeError || error instanceof ClaudeLoggedOut;
 
-					if (!told) console.error(failed, error);
+					if (!told) log.error(failed, error);
 					send({ error: told ? error.message : failed });
 				}
 
@@ -729,7 +732,7 @@ const sessionsRoutes = async (request, server) => {
 
 		const { message, stack } = await request.json().catch(() => ({}));
 
-		console.error(
+		log.error(
 			`The universe view could not draw a frame: ${String(message).slice(0, 500)}\n${String(stack ?? '').slice(0, 4000)}`,
 		);
 
@@ -1435,9 +1438,7 @@ const sessionsRoutes = async (request, server) => {
 					// The game is theirs from here on: its session joins the ones their invite reaches
 					if (identity.maker) await addMakerGame(identity.inviteId, id);
 
-					await runTask(id, folder, 'package.json:dev').catch(error =>
-						console.error('The game could not start', error),
-					);
+					await runTask(id, folder, 'package.json:dev').catch(error => log.error('The game could not start', error));
 					// Not awaited: the session's first screen takes a moment, and the answer is sent the moment it asks
 					acceptTrust(runningSession(id)).catch(() => {});
 				},

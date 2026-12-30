@@ -1,8 +1,11 @@
 import path from 'path';
+import Log from '@vanilla-bean/log';
 
 import readJsonFile from '../shared/readJsonFile';
 import writeJsonFile from '../shared/writeJsonFile';
 import { forgetTold } from './clashTalk';
+
+const log = new Log({ tag: 'clashes' });
 
 // A clash settled by the person: one session has the file, and the other leaves it until that one's change is
 // committed or gone; or they're split, one of them moving to a worktree of its own.
@@ -148,7 +151,7 @@ export const initClashSettle = async (dataDir, how) => {
 
 	const checking = setInterval(() => {
 		if (left.length)
-			freeWhatIsDone(how).catch(error => console.error('Freeing a file left to another session failed:', error));
+			freeWhatIsDone(how).catch(error => log.error('Freeing a file left to another session failed:', error));
 	}, CHECK_EVERY_MS);
 
 	return () => clearInterval(checking);
