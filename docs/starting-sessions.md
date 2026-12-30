@@ -19,7 +19,7 @@ paude doesn't start anything yet: it asks the people in the session first. The q
 
 The session is shown as waiting on you meanwhile.
 
-The command waits for the answer (give it a long timeout), then prints the new session's id, page and transcript, or who said no.
+The command waits for the answer (give it a long timeout), then for the new session to take its prompt, and prints the session's id, page and transcript, or who said no.
 
 A yes takes what typing into the session takes, the owner or a Pair guest. The new session runs on the machine as the owner's, as anything Claude is let run from there does. It belongs to the owner, not to whoever said yes, and a guest's invite doesn't reach it.
 
@@ -32,6 +32,17 @@ A yes takes what typing into the session takes, the owner or a Pair guest. The n
 | `--from` | With `--worktree`, the worktree is on a pull request (`#12`, `12` or its link) or someone's branch, as a review worktree is. |
 | `--model` | Picks its model. |
 | no prompt words | The prompt is read from stdin. |
+
+### When Claude Code asks something first
+
+In a folder nobody has told it to trust, Claude Code asks whether to before it takes a prompt. `paude start` then says the session is started but hasn't taken its prompt, with the question and the page to answer it on, and exits with 2 (0 is started and on its prompt, 1 is refused, turned down or failed). The Claude that ran it can tell the person.
+
+- The session shows as waiting, on its page, in session lists and in `paude lineage`, which says what it asks.
+- It keeps its prompt, however long that takes, and starts on it once the folder is trusted. It isn't to be started again.
+- Answering takes a person who may type in the session, in its terminal or with the question's buttons. A yes lets the folder's files run code, so no session can give it: `paude answer` refuses.
+- "No, exit" ends the session, and its prompt with it.
+
+The same goes for the other questions Claude Code asks in that place: a project's MCP server, starting with permissions bypassed, or an API key it found. Several new MCP servers at once are ticked in the terminal, not with buttons. One paude can't read, such as Claude Code's first run on a machine, isn't shown as waiting; `paude start` says after a minute and a half that no prompt box has shown, and exits with 2.
 
 ## Starting on another paude
 

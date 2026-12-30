@@ -12,7 +12,7 @@ import { serverName, serverSettings } from '../serverSettings';
 import { askClaude, waitingMessages } from '../claudeInbox';
 import { keepToGo } from '../keepWarm';
 import { setValue, watchOfSession } from '../definedWatches';
-import { promptLanding, resumeAsked } from '../promptLanding';
+import { promptLanding, resumeAsked, startAsked, startLanding } from '../promptLanding';
 import {
 	askToStart,
 	inLineage,
@@ -52,6 +52,10 @@ const described = async id => {
 
 	if (!record) return { id, gone: true };
 
+	// Read before the status, which they set
+	const asking = resumeAsked(id) ?? undefined;
+	const starting = startAsked(id) ?? undefined;
+
 	return {
 		id,
 		title: record.title,
@@ -60,7 +64,8 @@ const described = async id => {
 		status: record.running ? statusOf(id) : 'stopped',
 		transcript: (await transcriptFile(id, record.cwd).catch(() => null))?.name ?? null,
 		page: await pageOf(id),
-		asking: resumeAsked(id) ?? undefined,
+		asking,
+		starting,
 	};
 };
 
@@ -325,7 +330,7 @@ const forward = async (request, origin, send) => {
 			else if (line.opening) send(line);
 			else if (line.started) {
 				await recordStartElsewhere(origin.id, { id: line.started.id, server: server.url, name });
-				send({ started: atRemote(line.started, { server, name }), by: origin.by });
+				send({ ...line, started: atRemote(line.started, { server, name }), by: origin.by });
 			} else if (line.sent) send({ ...line, sent: atRemote(line.sent, { server, name }), by: origin.by });
 			else if (line.session) send({ ...line, session: atRemote(line.session, { server, name }), by: origin.by });
 		}
@@ -415,7 +420,13 @@ const carryOut = async (request, origin, send) => {
 			by: origin.by,
 			fromServer: origin.server,
 		});
-		send({ started: await described(id), by: origin.by });
+		send({ opening: true });
+
+		const { held, ended } = await startLanding(id);
+
+		if (ended)
+			return send({ error: `${id} was started, but ended before it took its prompt, and the prompt with it.` });
+		send({ started: await described(id), ...(held && { held }), by: origin.by });
 	} catch (error) {
 		const told = error instanceof WorktreeError || error instanceof ClaudeLoggedOut;
 

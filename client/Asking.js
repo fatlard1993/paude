@@ -72,16 +72,25 @@ export const showAsking = (card, sessionId, asking, { canAnswer, onAnswered }) =
 	into.append(element('div', 'question', asking.question));
 	if (!canAnswer) return;
 
+	if (!asking.options.length) {
+		into.append(element('div', '', 'Answered in its terminal: more than one can be ticked'));
+
+		return;
+	}
+
 	const answers = element('div', 'answers');
 
 	for (const option of asking.options) {
-		const choice = button(`${option.key}. ${option.label}`, async event => {
+		// Claude Code numbers none of what it asks as a session starts
+		const choice = button(asking.starting ? option.label : `${option.key}. ${option.label}`, async event => {
 			event.preventDefault();
 			event.stopPropagation();
 
 			const { response } = await answerAsking(sessionId, asking.question, option.key);
 
 			if (response?.ok) onAnswered?.();
+			else if (response?.status === 403)
+				new Notify({ intent: 'warning', content: 'Your invite does not include answering this' });
 			else new Notify({ intent: 'warning', content: 'Claude is no longer asking that' });
 		});
 

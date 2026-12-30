@@ -20,7 +20,11 @@ export const setLandingWaits = given => Object.assign(waits, given);
 // Claude Code's question on resuming as another session is shown it, each option saying whether it's that session's to
 // choose (`yours`); null when it isn't asked
 export const resumeAsked = id => {
-	const asked = runningSession(id)?.noticeResumeQuestion();
+	const session = runningSession(id);
+
+	session?.noticeQuestion();
+
+	const asked = session?.resumeQuestion();
 
 	return asked
 		? {
@@ -29,6 +33,31 @@ export const resumeAsked = id => {
 				options: asked.options.map(option => ({ key: option.key, label: option.label, yours: mayChoose(option) })),
 			}
 		: null;
+};
+
+// What Claude Code asks a session before it takes its first prompt, as another session is shown it: a person's to
+// answer, so with no choices. null when nothing is.
+export const startAsked = id => {
+	const session = runningSession(id);
+
+	session?.noticeQuestion();
+
+	const asked = session?.startQuestion();
+
+	return asked ? { question: asked.question, details: asked.details } : null;
+};
+
+// Follows a session just started until it's on its prompt, or something holds it up: { landed }, { held: { why } }
+// for a question asked first ('starting') or Claude not being up yet ('opening'), or { ended }
+export const startLanding = async id => {
+	for (const giveUp = Date.now() + waits.openingMs; ; await Bun.sleep(POLL_MS)) {
+		const session = runningSession(id);
+
+		if (!session || session.ended) return { ended: true };
+		if (startAsked(id)) return { held: { why: 'starting' } };
+		if (session.opened || session.busy || statusOf(id) === 'working') return { landed: true };
+		if (Date.now() >= giveUp) return { held: { why: 'opening' } };
+	}
 };
 
 const entered = async session => {

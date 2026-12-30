@@ -987,6 +987,10 @@ const sessionsRoutes = async (request, server) => {
 
 			return new Response(null, { status: 204 });
 		}
+		// Trusting a folder lets what's in it run, as does each other thing asked before a session starts
+		if (session?.startQuestion()?.question === String(question) && !may(identity, 'type', match.id))
+			return new Response('Answering this takes an invite that types into the session', { status: 403 });
+
 		const words = typeof text === 'string' ? text.trim().slice(0, 4000) : '';
 
 		if (!session?.answer(String(question), String(key), words || undefined))

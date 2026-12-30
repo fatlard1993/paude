@@ -1,0 +1,15 @@
+
+────────────────────────────────────────────
+ Trust this folder?
+
+ │ /home/sam/Projects/clients/northwind/sto
+ │ refront/packages/checkout-northwind/stor
+ │ efront/packages/che
+
+ Files here can run code without asking.
+ Learn more
+
+ ❯ No, exit
+   Yes, I trust this folder
+
+ enter to confirm · esc to cancel

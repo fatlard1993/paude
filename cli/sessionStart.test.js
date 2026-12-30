@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { outcome, parseAsk, parseStart, readAnswers, shown } from './sessionStart';
+import { outcome, parseAsk, parseStart, readAnswers, shown, startOutcome } from './sessionStart';
 
 test("paude start's words are the prompt, its options where and how, and -- ends the options", () => {
 	expect(parseStart(['write', 'the', 'notes'])).toEqual({ prompt: 'write the notes' });
@@ -57,6 +57,30 @@ test('a session on another paude shows as <paude>:<id>, as paude ask takes it, a
 	expect(shown({ id: 'abc', server: 'vps', gone: true })).toBe('vps:abc, deleted since');
 	expect(shown({ id: 'def', title: 'Notes', project: 'shop', status: 'ready', page: 'p', transcript: null })).toBe(
 		['Notes (def) in shop, ready', '  page:       p', '  transcript: none yet'].join('\n'),
+	);
+});
+
+test('a start held at a question says what is asked, whose it is to answer, and not to start it again', () => {
+	const started = {
+		id: 'abc',
+		title: 'New session',
+		project: 'shop',
+		status: 'waiting',
+		page: 'http://paude/#/sessions/abc',
+		transcript: null,
+		starting: { question: 'Trust this folder?', details: ['/home/sam/shop'] },
+	};
+	const held = startOutcome({ started, held: { why: 'starting' }, by: 'Sam' });
+
+	expect(held).toStartWith("Started, on Sam's yes, but it hasn't taken its prompt yet:");
+	expect(held).toContain('in shop, waiting\n  page:       http://paude/#/sessions/abc');
+	expect(held).toContain('asks:       Trust this folder? Only a person can answer, on its page.');
+	expect(held).toContain('/home/sam/shop');
+	expect(held).toContain("don't start it again");
+
+	expect(startOutcome({ started, held: { why: 'opening' }, by: 'Sam' })).toContain('has shown no prompt box yet');
+	expect(startOutcome({ started: { ...started, starting: undefined, status: 'working' }, by: 'Sam' })).toStartWith(
+		"Started, on Sam's yes:\n",
 	);
 });
 

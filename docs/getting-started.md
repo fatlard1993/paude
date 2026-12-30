@@ -44,7 +44,7 @@ A path typed in that isn't there yet is offered to be made the same way.
 
 ## Trusting a folder
 
-The first session in a folder Claude Code hasn't seen asks, in the session, whether you trust it.
+The first session in a folder Claude Code hasn't seen asks whether you trust it. It shows as waiting on you until you answer, in its terminal or with the question's buttons, and keeps the prompt it was started with. A yes lets the folder's files run code, so it's yours to give: [another session can't](starting-sessions.md#when-claude-code-asks-something-first).
 
 Your home folder is where the machine's own sessions run (a tidy-up of every project). It would ask at every start, since Claude Code never remembers trusting it, so paude says yes there for the sessions it runs.
 

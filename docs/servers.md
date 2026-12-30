@@ -167,7 +167,7 @@ A server can name itself too: `paude name vps` on the server puts the name in it
 
 ## Sessions through a restart
 
-A session nobody is attached to exits after an hour (later if Claude is still working). Opening it again resumes it.
+A session nobody is attached to exits after an hour (later if Claude is still working, or if it hasn't come to its first prompt, as when it asks whether to trust the folder). Opening it again resumes it.
 
 With [dtach](https://github.com/crigler/dtach) installed (`paude doctor` checks), sessions keep running through a server restart or update, and the new server takes them back, even one whose folder has since been deleted. One it can't take back is named in the server's log, and the rest carry on.
 

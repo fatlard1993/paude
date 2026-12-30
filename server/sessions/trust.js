@@ -4,7 +4,7 @@ import { isHomeFolder } from '../projects';
 const TRUST_WAIT_MS = 90_000;
 const TRUST_POLL_MS = 500;
 // Claude Code words the question two ways: the older one, and "Trust this folder?" as 2.1.353 asks it
-const TRUST_QUESTION = /Is this a project you created or one you trust|Trust this folder\?/;
+export const TRUST_QUESTION = /Is this a project you created or one you trust|Trust this folder\?/;
 const TRUST_YES = /Yes, I trust this folder/;
 // Down is pressed at most this often before giving up, so a dialog that never moves is never answered
 const TRUST_PRESSES = 6;
@@ -18,21 +18,17 @@ const screenLines = session => {
 	return lines;
 };
 
-// The first Claude in a folder asks whether to trust it, on its screen, with nothing a hook reports and no numbered
-// answer the dialog reader could offer. Answered here: Down until the cursor is on "Yes", and only then Enter, since an
-// Enter that lands while the cursor still sits on the default, "No, exit", ends the session. Resolves to whether it was
-// answered.
-export const acceptTrust = async (session, { waitMs = TRUST_WAIT_MS, pollMs = TRUST_POLL_MS } = {}) => {
-	const until = Date.now() + waitMs;
+const asksTrust = lines => lines.some(line => TRUST_QUESTION.test(line)) && lines.some(line => TRUST_YES.test(line));
+
+const pressYes = async (session, { until, pollMs }) => {
 	let pressed = 0;
 
 	while (Date.now() < until) {
 		if (session.ended) return false;
 
 		const lines = screenLines(session);
-		const asking = lines.some(line => TRUST_QUESTION.test(line)) && lines.some(line => TRUST_YES.test(line));
 
-		if (asking) {
+		if (asksTrust(lines)) {
 			if (lines.some(line => /^\s*❯/.test(line) && TRUST_YES.test(line))) {
 				session.typeIn('\r');
 
@@ -46,6 +42,26 @@ export const acceptTrust = async (session, { waitMs = TRUST_WAIT_MS, pollMs = TR
 	}
 
 	return false;
+};
+
+// The first Claude in a folder asks whether to trust it. That is a person's to say (startQuestion.js shows it to them),
+// except in the few places paude answers it: the home folder, below, and the arcade. Answered here: Down until the
+// cursor is on "Yes", and only then Enter, since an Enter that lands while the cursor still sits on the default, "No,
+// exit", ends the session. The session shows as waiting on nobody meanwhile. Resolves to whether it was answered.
+export const acceptTrust = async (session, { waitMs = TRUST_WAIT_MS, pollMs = TRUST_POLL_MS } = {}) => {
+	session.trustsItself = true;
+
+	try {
+		const until = Date.now() + waitMs;
+		const pressed = await pressYes(session, { until, pollMs });
+
+		// Still up a moment after the Enter, it is nobody's to answer
+		while (pressed && !session.ended && Date.now() < until && asksTrust(screenLines(session))) await Bun.sleep(pollMs);
+
+		return pressed;
+	} finally {
+		session.trustsItself = false;
+	}
 };
 
 // Claude Code never records trust for the home folder: its answer holds for one Claude only, so a machine's own session

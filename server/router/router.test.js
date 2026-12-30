@@ -908,6 +908,92 @@ test('across two paudes a prompt held at the question on resuming says so, and t
 	}
 }, 30_000);
 
+test('a session started in a folder nobody has trusted says it waits on a person, keeps its prompt, and is only theirs to answer', async () => {
+	const heard = path.join(base, 'untrusted-heard.txt');
+	const here = server.url.href.replace(/\/$/, '');
+
+	await initClaudeInbox(path.join(base, 'data'));
+	await saveToken(here, tokens.owner, 'far', { makeDefault: false });
+	process.env.PAUDE_FAKE_HEARD = heard;
+	setClaudePath(path.join(import.meta.dir, '..', 'sessions', 'fixtures', 'starting-claude.js'));
+	setLandingWaits({ openingMs: 10_000 });
+
+	const idIn = out => out.match(/\(((?:far:)?[\w-]{36})\)/)[1];
+	const ids = [];
+
+	try {
+		const starting = paude(session, 'start', '--', 'write the notes');
+
+		await answered(session.id, '1');
+
+		const run = await starting;
+		const id = idIn(run.out);
+
+		ids.push(id);
+		expect(run.code).toBe(2);
+		expect(run.err).toContain('Starting it');
+		expect(run.out).toMatch(/^Started, on .+'s yes, but it hasn't taken its prompt yet:/);
+		expect(run.out).toContain('in app, waiting');
+		expect(run.out).toContain('Trust this folder?');
+		expect(run.out).toContain(`/#/sessions/${id}`);
+		expect(run.out).toContain("don't start it again");
+
+		expect((await paude(session, 'lineage')).out).toContain('asks:       Trust this folder?');
+
+		// Not another session's to answer, though this one started it
+		for (const args of [[id], [id, '2']]) {
+			const refused = await paude(session, 'answer', ...args);
+
+			expect(refused.code).toBe(1);
+			expect(refused.err).toContain('only the person can answer');
+		}
+
+		// A prompt sent meanwhile waits behind it, typed at nothing
+		const sent = await paude(session, 'ask', id, 'and push');
+
+		expect(sent.code).toBe(2);
+		expect(await Bun.file(heard).exists()).toBe(false);
+
+		// Someone who may talk to Claude but not type can't trust a folder; the owner can
+		const { invite } = await createInvite({ sessionId: id, name: 'player', role: 'play', hours: 1 });
+		const player = await createToken('player', { invite });
+		const body = { question: 'Trust this folder?', key: '2' };
+
+		expect((await call(`/api/sessions/${id}/answer`, { token: player, method: 'POST', body })).status).toBe(403);
+		expect(await Bun.file(heard).exists()).toBe(false);
+		expect((await call(`/api/sessions/${id}/answer`, { token: tokens.owner, method: 'POST', body })).status).toBe(204);
+		for (
+			let look = 0;
+			look < 100 &&
+			!(
+				await Bun.file(heard)
+					.text()
+					.catch(() => '')
+			).includes('prompt ');
+			look += 1
+		)
+			await Bun.sleep(50);
+		expect(await Bun.file(heard).text()).toBe('chose Yes, I trust this folder\nprompt "write the notes"\n');
+
+		// Started through another paude it says the same
+		const farther = paude(session, 'start', '--project', 'far:app', '--', 'write them there');
+
+		await answered(session.id, '1');
+
+		const far = await farther;
+
+		ids.push(idIn(far.out).replace('far:', ''));
+		expect(far.code).toBe(2);
+		expect(far.out).toContain('Trust this folder?');
+	} finally {
+		delete process.env.PAUDE_FAKE_HEARD;
+		setClaudePath(FAKE_CLAUDE);
+		setLandingWaits({ openingMs: 300 });
+		for (const id of ids) await stopSession(id);
+		await forget(here);
+	}
+}, 40_000);
+
 test("a session starts one in a project on another paude, and sends it a prompt, on this paude's login there", async () => {
 	const at = `/api/session-starts/${session.id}/${startToken(hookSecret, session.id)}`;
 	const ask = body =>

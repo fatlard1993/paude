@@ -81,7 +81,7 @@ A session's bar shows how long it lasts by name, as does the start of its title 
 
 | Lifetime | In the session's bar | In session lists | What it does |
 | --- | --- | --- | --- |
-| Ordinary | ∞ | no mark | exits an hour after everyone has left (later if Claude is still working); opening it again resumes it |
+| Ordinary | ∞ | no mark | exits an hour after everyone has left (later if Claude is still working or [hasn't come to its first prompt](starting-sessions.md#when-claude-code-asks-something-first)); opening it again resumes it |
 | Kept warm | the coffee cup | ☕ | held as it was for 12 hours, [pinged](#keeping-a-session-warm) when Claude is quiet |
 | Keeps going | a green fast-forward | ⏩ | keeps [working while you're away](#keeps-going) |
 | Fabled | purple binoculars | 🔭 | keeps going with [a monitor of its own](#fabled) |
@@ -245,7 +245,7 @@ Its monitor stands pointing at the terminal the whole time it has the reply.
 
 ## Short-lived sessions
 
-A short-lived session is ended and deleted (transcript, chat and comments, and its worktree once nothing else uses it) once Claude's cache has let go of it: about an hour after its last answer, with nobody in it and Claude neither working nor asking. One never prompted goes an hour after it started.
+A short-lived session is ended and deleted (transcript, chat and comments, and its worktree once nothing else uses it) once Claude's cache has let go of it: about an hour after its last answer, with nobody in it and Claude neither working nor asking. One never prompted goes an hour after it started, unless it's waiting on a question Claude Code asks first.
 
 ## The list of watches
 

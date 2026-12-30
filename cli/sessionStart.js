@@ -11,6 +11,9 @@ export const START_USAGE = `paude start [--project [<paude>:]<name>] [--worktree
   login, as that paude's owner's. Waits for the answer (up to as long as it takes; give the command a long timeout).
   --from puts the new worktree on a pull request (#12, 12 or its link) or someone's branch rather than a branch of its
   own. With no prompt words, the prompt is read from stdin.
+  Says "Started" once the new session is on its prompt. Held up first (Claude Code asking whether to trust a folder it
+  hasn't run in), it says by what and exits 2: only a person can answer, on its page, and the session keeps the prompt,
+  so it isn't to be started again.
 paude ask [<paude>:]<session-id> [--] <prompt...>
   From inside a paude session: send that prompt to another session paude has (opened if it's stopped, typed in when its
   turn ends if it's working). It is told which session sent it. To the session this one was started from, or one it
@@ -32,6 +35,9 @@ paude to-go
   From inside a paude session: keep it warm for the next 3 hours (counted from the last real prompt), the paper cup
   on its console, so a long task outlasting the cache's hour comes back to it whole. Asks no one. A session kept warm
   already is left as it is.`;
+
+// The exit status for a prompt paude has but the session hasn't taken yet
+const HELD = 2;
 
 const OPTIONS = { '--project': 'project', '--worktree': 'worktree', '--from': 'worktreeFrom', '--model': 'model' };
 
@@ -94,10 +100,29 @@ export const shown = session => {
 					`  asks:       how to resume. ${session.asking.details[0]} \`paude answer ${idOf(session)}\` shows the choices.`,
 				]
 			: []),
+		...(session.starting
+			? [
+					`  asks:       ${session.starting.question} Only a person can answer, on its page.`,
+					...session.starting.details.map(detail => `              ${detail}`),
+				]
+			: []),
 	].join('\n');
 };
 
-// What paude streams back, line by line: { asked }, { waiting }, { output }, then { started, by }, { declined, by } or
+// What came of a start, and what is left to do
+export const startOutcome = ({ started, held, by }) => {
+	if (!held) return `Started, on ${by}'s yes:\n${shown(started)}\n\`paude lineage\` finds it again.`;
+
+	return [
+		`Started, on ${by}'s yes, but it hasn't taken its prompt yet:\n${shown(started)}\n`,
+		held.why === 'starting'
+			? "Claude Code asks that before it starts. Tell the person, with the page: it is theirs to answer, not a session's."
+			: 'Claude Code has shown no prompt box yet: `paude screen` shows what it does show.',
+		"It keeps its prompt and starts on it once it's through: don't start it again.",
+	].join('\n');
+};
+
+// What paude streams back, line by line: { asked }, { waiting }, { output }, { opening }, then { started, held, by }, { declined, by } or
 // { error }
 export { readAnswers };
 
@@ -123,6 +148,8 @@ export const startFromSession = async args => {
 		if (answer.asked)
 			console.error("Asked in this session: waiting for someone here to say yes or no on paude's page.");
 		else if (answer.output) console.error(answer.output);
+		else if (answer.opening)
+			console.error('Starting it, and waiting to see it take its prompt, which can take a minute.');
 		else if (answer.error) throw new Error(answer.error);
 		else if (answer.declined) {
 			console.log(`${answer.by} said no: no session was started.`);
@@ -130,7 +157,8 @@ export const startFromSession = async args => {
 
 			return;
 		} else if (answer.started) {
-			console.log(`Started, on ${answer.by}'s yes:\n${shown(answer.started)}\n\`paude lineage\` finds it again.`);
+			console.log(startOutcome(answer));
+			if (answer.held) process.exitCode = HELD;
 
 			return;
 		}
@@ -172,8 +200,6 @@ export const toGo = async () => {
 			: `🥤 to go: warm until ${clock(warmUntil)}.`,
 	);
 };
-
-const HELD = 2;
 
 const question = ({ details, question: asked, options }) =>
 	[
