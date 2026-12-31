@@ -1861,7 +1861,7 @@ export default class Universe extends View {
 	}
 
 	// A pod's launch control: Launch does the next step between it and leaving, from here; pushing goes ahead of the
-	// tests when asked; its changes open in its session's git, or the repository's list with none working in it
+	// tests when asked; its changes open as a diff, in its session's side panel, or its checkout's own with none working in it
 	launchCommands(checkout) {
 		const worker = this.workerIn(checkout);
 		const sessions = [...this.aboard.workers.values()]
@@ -2435,7 +2435,7 @@ export default class Universe extends View {
 
 	// A machine's own Files and Shell docked at the side, in its home folder, opened on `key`; the same machine's dock
 	// switches to it
-	// The changes of a pod, and its git: in its session's side panel, on the pod's repository, with one working in it;
+	// The changes of a pod, as one diff of all it would ship, its git a tab away; or its git, on the tab `key`: in its session's side panel, on the pod's repository, with one working in it;
 	// else its checkout's own git and files. The pod's launch control stays beside it
 	openChanges(checkout, key = 'git') {
 		const worker = this.workerIn(checkout);
@@ -2444,8 +2444,13 @@ export default class Universe extends View {
 		this.focusBesideDock = true;
 		git.showTab(key);
 		git.showRepo(checkout.root);
+		if (key !== 'changes' || !(checkout.changed || checkout.unpushed)) return git;
 
-		return git;
+		const files = this.dock.card.show('files');
+
+		files.openDiffSet({ source: 'compare', ...(worker && { repo: checkout.root }) });
+
+		return files;
 	}
 
 	openCheckoutDock(checkout) {

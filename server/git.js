@@ -4,6 +4,7 @@ import os from 'os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'path';
 
 import { remapLines } from '../shared/diff';
+import { EMPTY_TREE } from './changes';
 import { isSecret } from './files';
 import gitEnvironment from './utils/gitEnvironment';
 
@@ -694,6 +695,12 @@ export const commitAfter = async (root, files, at) => {
 export const gitCompare = async (root, { base, working = false } = {}) => {
 	const against = base || (await defaultBase(root));
 
+	// No branch to compare with, or nothing committed: the work not committed is all there is
+	if (!against && working) {
+		const committed = (await run(['rev-parse', '--verify', '-q', 'HEAD'], root)).code === 0;
+
+		return { base: null, commits: [], ...(await withWork(root, committed ? 'HEAD' : EMPTY_TREE)) };
+	}
 	if (!against || against.startsWith('-')) throw new GitError('There is no branch to compare with');
 
 	const commits = await gitLog(root, { ref: `${against}..HEAD`, bodies: true });
@@ -704,7 +711,11 @@ export const gitCompare = async (root, { base, working = false } = {}) => {
 		return { base: against, commits, files: splitPatch(patch.slice(0, MAX_PATCH_BYTES)) };
 	}
 
-	return { base: against, commits, ...(await withWork(root, against)) };
+	return {
+		base: against,
+		commits,
+		...(await withWork(root, (await must(['merge-base', against, 'HEAD'], root)).trim())),
+	};
 };
 
 // Each item through `work`, no more than `limit` at a time, the results in order
@@ -762,11 +773,10 @@ const statusPaths = text => {
 	return paths;
 };
 
-// What the branch would propose with the work not committed yet: from where it parted from the base to the files as
+// What the branch would propose with the work not committed yet: from `parted`, where it left the base, to the files as
 // they are, new files among them. A new file too big to show is named with a note; past MAX_UNTRACKED of them, or
 // past the patch's budget, files are left out, and `leftOut` says how many.
-const withWork = async (root, against) => {
-	const parted = (await must(['merge-base', against, 'HEAD'], root)).trim();
+const withWork = async (root, parted) => {
 	const untracked = (await must(['ls-files', '--others', '--exclude-standard', '-z'], root))
 		.split('\0')
 		.filter(file => file && !file.endsWith('/') && !isSecret(file));

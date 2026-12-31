@@ -2,7 +2,7 @@ import gitEnvironment from './utils/gitEnvironment';
 import { isSecret } from './files';
 
 // git's empty tree, to compare against in a repo with no commit yet
-const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const MAX_DIFF_BYTES = 1024 * 1024;
 const STATUS = { M: 'modified', A: 'added', D: 'deleted', R: 'renamed', C: 'added', T: 'modified' };
 

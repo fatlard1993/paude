@@ -354,6 +354,28 @@ describe('reviewing a branch, and conflicts', () => {
 		]);
 	});
 
+	test('with nothing committed yet, or no branch to compare with, the work not committed is shown on its own', async () => {
+		await write('a.txt', 'one\n');
+
+		const unborn = await gitCompare(repo, { working: true });
+
+		expect(unborn).toMatchObject({
+			base: null,
+			commits: [],
+			uncommitted: 1,
+			files: [{ path: 'a.txt', status: 'added' }],
+		});
+
+		await firstCommit();
+		git('branch', '-m', 'trunk');
+		await write('a.txt', 'edited since\n');
+
+		const alone = await gitCompare(repo, { working: true });
+
+		expect(alone).toMatchObject({ base: null, uncommitted: 1, files: [{ path: 'a.txt', status: 'modified' }] });
+		await expect(gitCompare(repo, {})).rejects.toThrow('no branch to compare with');
+	});
+
 	test('with the work not committed: new files past what is shown are counted as left out', async () => {
 		await firstCommit();
 		git('switch', '-q', '-c', 'idea');

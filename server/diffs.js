@@ -300,10 +300,10 @@ const compareDiff = async (cwd, base, committed) => {
 			base,
 			working: !committed,
 		});
-		const beyond = `${commits.length} commit${commits.length === 1 ? '' : 's'} beyond ${against}`;
-		const work = uncommitted
-			? `${beyond}, and ${uncommitted} file${uncommitted === 1 ? '' : 's'} changed and not committed`
-			: beyond;
+		const beyond = against && `${commits.length} commit${commits.length === 1 ? '' : 's'} beyond ${against}`;
+		const loose =
+			(uncommitted || !against) && `${uncommitted} file${uncommitted === 1 ? '' : 's'} changed and not committed`;
+		const work = [beyond, loose].filter(Boolean).join(', and ');
 
 		return {
 			title: leftOut ? `${work} (${leftOut} more file${leftOut === 1 ? '' : 's'} left out, past what fits here)` : work,
