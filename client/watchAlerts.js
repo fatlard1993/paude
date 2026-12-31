@@ -38,12 +38,15 @@ export const startWatchAlerts = ({ remotes }) => {
 		const here = (await getWatching()).body ?? [];
 
 		if (remotes && checks % REMOTE_EVERY === 0) {
-			const remotes = (await getRemotes()).body ?? [];
+			const { body } = await getRemotes();
 
-			setServers(remotes);
-			remoteWatched = remotes
-				.filter(remote => !remote.error)
-				.flatMap(remote => remote.watching.map(session => ({ ...session, remote })));
+			// Failing, it answers with no list: the servers stay as last found
+			if (Array.isArray(body)) {
+				setServers(body);
+				remoteWatched = body
+					.filter(remote => !remote.error)
+					.flatMap(remote => remote.watching.map(session => ({ ...session, remote })));
+			}
 		}
 		checks += 1;
 
