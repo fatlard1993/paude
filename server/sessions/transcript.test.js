@@ -228,3 +228,24 @@ test('a transcript is read back from its end only as far as asked, lines longer 
 	await Bun.write(join(folder, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n'));
 	expect((await transcriptLines(id, '/work')).map(({ minute }) => minute)).toEqual(lines.map(({ minute }) => minute));
 });
+
+test('a whole transcript is read in turns with the rest of the transcript work, not all at once ahead of it', async () => {
+	const folder = join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-work');
+	const id = 'a2000000-0000-4000-8000-000000000000';
+	const line = `${JSON.stringify({ type: 'user', text: 'x'.repeat(100_000) })}\n`;
+	const { promise: turnOver, resolve: endTurn } = Promise.withResolvers();
+	let read = null;
+
+	await mkdir(folder, { recursive: true });
+	await Bun.write(join(folder, `${id}.jsonl`), line.repeat(30));
+	// Where the session went is looked up in a turn of its own, once: done first, so only the reading waits
+	await transcriptFile(id, '/work');
+
+	inTurn(() => turnOver);
+	const reading = transcriptLines(id, '/work').then(lines => (read = lines.length));
+
+	await Bun.sleep(150);
+	expect(read).toBeNull();
+	endTurn();
+	expect(await reading).toBe(30);
+});

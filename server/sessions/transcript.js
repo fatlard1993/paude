@@ -168,22 +168,29 @@ export const carriesOn = id => {
 	return from;
 };
 
-const parsed = text =>
-	text
-		.split('\n')
-		.filter(Boolean)
-		.flatMap(line => {
-			try {
-				return [JSON.parse(line)];
-			} catch {
-				return [];
-			}
-		});
+const parsed = text => parsedLines(text.split('\n'));
+
+const parsedLines = lines =>
+	lines.filter(Boolean).flatMap(line => {
+		try {
+			return [JSON.parse(line)];
+		} catch {
+			return [];
+		}
+	});
 
 export const transcriptLines = async (id, cwd) => {
 	const file = await transcriptFile(id, cwd);
 
-	return file ? parsed(await file.text()) : [];
+	if (!file) return [];
+
+	const read = { offset: 0 };
+	const lines = [];
+
+	await readGrown(file, read, grown => lines.push(...parsedLines(grown)));
+
+	// The last line may be whole without its newline yet
+	return [...lines, ...parsed(await file.slice(read.offset, file.size).text())];
 };
 
 // A transcript's lines from `since` (ms) on, and some from before it: read back from its end a slice at a time, only

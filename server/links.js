@@ -10,7 +10,7 @@ import { promptText } from './sessions/history';
 import { titleOf } from './sessions/record';
 import { allRunning, runningSession } from './sessions/running';
 import { storedSessions } from './sessions/stored';
-import { transcriptFile } from './sessions/transcript';
+import { readGrown, transcriptFile } from './sessions/transcript';
 
 // The links that came up in a session, gathered for its Links panel: from the conversation (what you wrote, what
 // Claude wrote, pages it fetched or searched, what its commands printed; not the files it read, which are noise), the
@@ -262,6 +262,27 @@ const add = (links, { url, title, context, passage, by }, at, turn) => {
 	});
 };
 
+const foldLinks = (state, lines) => {
+	for (const raw of lines) {
+		let line;
+
+		try {
+			line = JSON.parse(raw);
+		} catch {
+			continue;
+		}
+
+		const prompt = promptText(line);
+
+		if (prompt !== null)
+			state.turn = prompt
+				.replace(/<\/?pasted_content[^>]*>/g, '')
+				.trim()
+				.slice(0, 120);
+		for (const found of linksOfLine(line, state.quiet)) add(state.links, found, line.timestamp, state.turn);
+	}
+};
+
 // New lines since the last look: a transcript only grows, so only its end is read each time
 const transcriptLinks = async (id, cwd) => {
 	const file = await transcriptFile(id, cwd);
@@ -270,44 +291,10 @@ const transcriptLinks = async (id, cwd) => {
 
 	let state = read.get(id);
 
-	if (!state || state.name !== file.name || file.size < state.offset)
-		state = { name: file.name, offset: 0, rest: '', links: new Map(), quiet: new Set(), turn: null };
+	if (state?.name !== file.name || file.size < state.offset)
+		read.set(id, (state = { name: file.name, offset: 0, links: new Map(), quiet: new Set(), turn: null }));
 
-	if (file.size > state.offset) {
-		const text = state.rest + (await file.slice(state.offset, file.size).text());
-		const lines = text.split('\n');
-
-		state.rest = lines.pop();
-		state.offset = file.size;
-		// The last line may be whole without its newline yet, or cut short mid-write: only a whole one is taken now
-		try {
-			JSON.parse(state.rest);
-			lines.push(state.rest);
-			state.rest = '';
-		} catch {
-			// Not finished; read with what follows it
-		}
-		for (const raw of lines) {
-			let line;
-
-			try {
-				line = JSON.parse(raw);
-			} catch {
-				continue;
-			}
-
-			const prompt = promptText(line);
-
-			if (prompt !== null)
-				state.turn = prompt
-					.replace(/<\/?pasted_content[^>]*>/g, '')
-					.trim()
-					.slice(0, 120);
-			for (const found of linksOfLine(line, state.quiet)) add(state.links, found, line.timestamp, state.turn);
-		}
-	}
-
-	read.set(id, state);
+	await readGrown(file, state, lines => foldLinks(state, lines));
 
 	return state.links;
 };
