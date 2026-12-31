@@ -4833,3 +4833,61 @@ test("a started session's terminal's antenna lamp is lit in its lead's color whi
 	expect(antennaOf(child, ['there/lead'])).toBe(PALETTE.m);
 	expect(antennaOf({ id: 'lead', engine: { key: 'here' } }, [])).toBeUndefined();
 });
+
+test('a project selected has its machine and every one of its islands bracketed, and its conduit alone lit, laid over the others', () => {
+	const surface = new Proxy(function () {}, { get: () => surface, set: () => true, apply: () => surface });
+	const hadDocument = 'document' in globalThis;
+	const had = globalThis.document;
+
+	globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => surface }) };
+
+	try {
+		// Enough of one project's sessions to split it over islands, and another's beside it
+		const sessions = [
+			...Array.from({ length: 9 }, (_, index) => session({ id: `s${index}`, project: 'paude' })),
+			session({ id: 'other', project: 'site' }),
+		];
+		const made = shipWith([answer('here', sessions, { projects: ['paude', 'site'] })]);
+		const drawn = [];
+
+		for (let step = 0; step < 6; step++) {
+			run(made, 0.5);
+			made.draw(surface, 1);
+		}
+		made.drawWires = (_, paths) => drawn.push(...paths.map(({ style }) => Boolean(style.lit)));
+
+		const islands = made.bridge.islands.filter(({ name }) => name === 'paude');
+
+		expect(islands.length).toBeGreaterThan(1);
+
+		made.drawTerminalCables(surface);
+		expect(drawn).not.toContain(true);
+
+		drawn.length = 0;
+		made.selected = 'bay:paude';
+		made.drawTerminalCables(surface);
+
+		const lit = made.cables.get('paude').plates.length;
+
+		expect(drawn.filter(Boolean)).toHaveLength(lit);
+		expect(drawn.length).toBeGreaterThan(lit);
+		expect(drawn.slice(-lit)).not.toContain(false);
+
+		const boxes = made.selectionBoxes();
+
+		expect(boxes).toHaveLength(1 + islands.length);
+		for (const { x, y, w } of islands) {
+			const middle = made.art({ x: x + w / 2, y });
+
+			expect(
+				boxes.some(({ from, to }) => from.x < middle.x && to.x > middle.x && from.y < middle.y && to.y > middle.y),
+			).toBe(true);
+		}
+
+		made.selected = 'worker:here/s0';
+		expect(made.selectionBoxes()).toHaveLength(1);
+	} finally {
+		if (hadDocument) globalThis.document = had;
+		else delete globalThis.document;
+	}
+});

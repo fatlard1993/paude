@@ -4216,8 +4216,37 @@ export default class Ship {
 		for (const key of this.linked) for (const box of this.boxesOf(key)) this.drawBrackets(ctx, box, { linked: true });
 	}
 
+	// A project's islands too, however it was picked: its machine, its islands and the conduit between them are one thing
 	selectionBoxes() {
-		return this.boxesOf(this.selected);
+		return [...this.boxesOf(this.selected), ...this.islandBoxes(this.selectedProject)];
+	}
+
+	get selectedProject() {
+		return this.selected?.startsWith('bay:') ? this.selected.slice('bay:'.length) : null;
+	}
+
+	// Round each of a project's islands as it's shown, its console and the screens on it; none sunk in the floor
+	islandBoxes(project) {
+		if (!project) return [];
+
+		return this.islandsNow()
+			.filter(({ name, rise = 2 }) => name === project && rise >= 1)
+			.map(({ x, y, w }) => {
+				const foot = this.art({ x, y: y + 0.2 });
+
+				return {
+					from: { x: foot.x - 5, y: foot.y - SCREEN_RISE - 2 },
+					to: { x: this.art({ x: x + w, y: 0 }).x + 5, y: foot.y + 5 },
+					inset: 0,
+				};
+			});
+	}
+
+	// The bridge's islands as shown, gliding to where the layout puts them; before the first step, where it puts them
+	islandsNow() {
+		return this.islandsShown?.size
+			? [...this.islandsShown.values()].map(({ x, y, w, rise, island }) => ({ ...island, x, y, w, rise }))
+			: (this.bridge?.islands ?? []);
 	}
 
 	boxesOf(selected) {
@@ -4859,7 +4888,7 @@ export default class Ship {
 
 	// The projects' conduits, a pulse riding each while any of its sessions works: each drawn as one line from its
 	// project's machine, along its lane, up its riser and along its row to its island, so its corners join and its color
-	// holds the whole way
+	// holds the whole way. The selected project's is edged in white, which shows on any project's color, and laid over the rest
 	drawTerminalCables(ctx) {
 		// None for a frame while a changed layout's machines are first measured: the last drawn stay meanwhile, only that
 		// long, so a ship left with none isn't left with conduits joined to nothing
@@ -4878,7 +4907,7 @@ export default class Ship {
 
 		for (const [name, cable] of this.cables) {
 			const { color, weight, working, seed, tray, exit, out, plates } = cable;
-			const style = { color, weight, seed };
+			const style = { color, weight, seed, lit: name === this.selectedProject };
 			const machine = [{ x: out.x, y: tray }, out, exit];
 			const busy = island =>
 				working && (island?.keys ?? []).some(key => this.workers.get(key)?.session.status === 'working');
@@ -4910,14 +4939,16 @@ export default class Ship {
 			ctx.globalAlpha = 1;
 		};
 
-		for (const [name, paths] of now) {
+		const drawNow = (name, paths) => {
 			const was = fading < 1 && this.cablesBefore.drawn.get(name);
 
 			if (was && route(was) !== route(paths)) {
 				draw(was, 1 - fading);
 				draw(paths, fading);
 			} else draw(paths, fading < 1 && !was ? fading : 1);
-		}
+		};
+
+		for (const [name, paths] of now) if (name !== this.selectedProject) drawNow(name, paths);
 		if (fading < 1) for (const [name, was] of this.cablesBefore.drawn) if (!now.has(name)) draw(was, 1 - fading);
 		this.cablesDrawn = now;
 		this.drawWires(
@@ -4927,6 +4958,7 @@ export default class Ship {
 				style: { color, weight, seed, working },
 			})),
 		);
+		if (now.has(this.selectedProject)) drawNow(this.selectedProject, now.get(this.selectedProject));
 	}
 
 	// Wires along axis-aligned points ({ points, style }), each with a pulse running it from its first point to its last
@@ -4938,9 +4970,9 @@ export default class Ship {
 		for (const { points, style } of paths) this.drawPulse(ctx, points, style);
 	}
 
-	drawWireBody(ctx, points, { color, weight = 1 }, outline) {
+	drawWireBody(ctx, points, { color, weight = 1, lit = false }, outline) {
 		const half = Math.floor(weight / 2);
-		const [shade, grow] = outline ? [PALETTE.k, 1] : [color, 0];
+		const [shade, grow] = outline ? [lit ? PALETTE.W : PALETTE.k, 1] : [color, 0];
 
 		for (let at = 1; at < points.length; at++) {
 			const [from, to] = [points[at - 1], points[at]];
@@ -5180,11 +5212,7 @@ export default class Ship {
 	// shipping bay's log and the materializer pressable
 	bridgeParts(ctx, art, label) {
 		const bridge = this.bridge;
-		// As shown, gliding to where the layout puts them; before the first step, where it puts them
-		const shownIslands = this.islandsShown?.size
-			? [...this.islandsShown.values()].map(({ x, y, w, rise, island }) => ({ ...island, x, y, w, rise }))
-			: (bridge.islands ?? []);
-		const islands = shownIslands.map(island => ({
+		const islands = this.islandsNow().map(island => ({
 			y: island.y + SEAT_LAYER.island,
 			draw: () => {
 				const from = this.art({ x: island.x, y: island.y + 0.2 });
