@@ -7,7 +7,7 @@ import writeJsonFile from '../shared/writeJsonFile';
 import { statusOf } from './activity';
 import { promptText } from './sessions/history';
 import { runningSession } from './sessions/running';
-import { transcriptLines } from './sessions/transcript';
+import { linesSince } from './sessions/transcript';
 
 const RETRY_MS = 1000;
 // Claude Code takes a paste and its Enter as one keystroke if they arrive together
@@ -15,9 +15,9 @@ const ENTER_AFTER_MS = 300;
 // A message whose turn never shows up in the transcript (Claude cleared, or the session restarted) stops waiting
 const GIVE_UP_MS = 60 * 60 * 1000;
 
-// Per session: messages from chat, comments and prompts waiting to be typed into Claude, and those typed in, waiting
-// for their turn to end. Each is { id, prompt, to, hold }: `to` where Claude's answer goes (as the answersGo handler
-// takes it), or nothing for one nobody reads back; `hold` for one that waits out a turn in progress, so it can still
+// Per session: messages from chat, comments and prompts waiting to be typed into Claude, and those typed in whose
+// answer goes somewhere, waiting for their turn to end. Each is { id, prompt, to, hold }: `to` where Claude's answer
+// goes (as the answersGo handler takes it), or nothing for one nobody reads back; `hold` for one that waits out a turn in progress, so it can still
 // be taken back (cancelAsk) until Claude is ready for it; `from` the session that sent it, when one did. Saved to a file as they change: a server restart (every save,
 // in dev mode) hands them on to the next server instead of dropping what was already accepted.
 const inboxes = new Map();
@@ -28,6 +28,11 @@ let sendAnswer = async () => {};
 const save = () =>
 	file &&
 	writeJsonFile(file, () => Object.fromEntries([...inboxes].map(([id, { queue, asked }]) => [id, { queue, asked }])));
+
+// Typed in: waited on only when its answer goes somewhere
+const typedIn = (inbox, message) => {
+	if (message.to) inbox.asked.push({ ...message, at: Date.now() });
+};
 
 const inboxOf = id => {
 	if (!inboxes.has(id)) inboxes.set(id, { queue: [], asked: [], timer: null });
@@ -55,7 +60,7 @@ const deliver = id => {
 	const asked = statusOf(id) === 'waiting' ? session.asking?.() : null;
 
 	if (asked?.typing && session.answer(asked.question, asked.typing, inbox.queue[0].prompt)) {
-		inbox.asked.push({ ...inbox.queue.shift(), at: Date.now() });
+		typedIn(inbox, inbox.queue.shift());
 		if (inbox.queue.length) inbox.timer = setTimeout(() => deliver(id), RETRY_MS);
 
 		return save();
@@ -72,7 +77,7 @@ const deliver = id => {
 
 	session.typeIn(`\x1b[200~${message.prompt}\x1b[201~`);
 	setTimeout(() => session.typeIn('\r'), ENTER_AFTER_MS);
-	inbox.asked.push({ ...message, at: Date.now() });
+	typedIn(inbox, message);
 	if (inbox.queue.length) inbox.timer = setTimeout(() => deliver(id), RETRY_MS);
 
 	return save();
@@ -86,7 +91,7 @@ export const initClaudeInbox = async (dataDir, running = runningSession) => {
 	for (const inbox of inboxes.values()) clearTimeout(inbox.timer);
 	inboxes.clear();
 	for (const [id, { queue = [], asked = [] }] of Object.entries(await readJsonFile(file, {}))) {
-		inboxes.set(id, { queue, asked, timer: null });
+		inboxes.set(id, { queue, asked: asked.filter(({ to }) => to), timer: null });
 		deliver(id);
 	}
 
@@ -170,7 +175,7 @@ export const turnEnded = async id => {
 
 		if (!inbox?.asked.length || !session) return;
 
-		const lines = await transcriptLines(id, session.cwd);
+		const lines = await linesSince(id, session.cwd, Math.min(...inbox.asked.map(({ at }) => at)));
 
 		for (const message of [...inbox.asked]) {
 			const answer = answerTo(lines, message.prompt);
@@ -179,7 +184,7 @@ export const turnEnded = async id => {
 
 			inbox.asked = inbox.asked.filter(other => other !== message);
 			save();
-			if (answer !== undefined && message.to)
+			if (answer !== undefined)
 				await sendAnswer(id, message.to, answer || '(Claude finished without writing an answer.)');
 		}
 

@@ -9,6 +9,7 @@ import {
 	carriesOn,
 	folderOf,
 	inTurn,
+	linesSince,
 	readGrown,
 	resumeId,
 	transcriptFile,
@@ -198,4 +199,32 @@ test('transcript work takes turns: one piece at a time, in the order asked, a ti
 	// One that fails leaves the turns going
 	expect(inTurn(async () => Promise.reject(new Error('unreadable')))).rejects.toThrow('unreadable');
 	expect(await inTurn(async () => 'after')).toBe('after');
+});
+
+test('a transcript is read back from its end only as far as asked, lines longer than a slice whole', async () => {
+	const folder = join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-work');
+	const id = 'a1000000-0000-4000-8000-000000000000';
+	const at = minute => new Date(Date.UTC(2026, 11, 31, 10, minute)).toISOString();
+	const lines = Array.from({ length: 40 }, (_, minute) => ({
+		type: 'user',
+		minute,
+		timestamp: at(minute),
+		text: 'é'.repeat(minute === 35 ? GROWN_SLICE_BYTES : 100_000),
+	}));
+
+	await mkdir(folder, { recursive: true });
+	await Bun.write(join(folder, `${id}.jsonl`), lines.map(line => `${JSON.stringify(line)}\n`).join(''));
+
+	const minutes = async since => (await linesSince(id, '/work', since)).map(({ minute }) => minute);
+	const late = await minutes(Date.parse(at(30)));
+
+	expect(late).toEqual(lines.map(({ minute }) => minute).slice(late[0]));
+	expect(late[0]).toBeLessThan(30);
+	expect(late[0]).toBeGreaterThan(10);
+	// From before it began: all of it
+	expect(await minutes(0)).toEqual(lines.map(({ minute }) => minute));
+	expect(await linesSince('no-such-session', '/work', 0)).toEqual([]);
+	// Whole, it's the same lines, a slice at a time, the last still without its newline
+	await Bun.write(join(folder, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n'));
+	expect((await transcriptLines(id, '/work')).map(({ minute }) => minute)).toEqual(lines.map(({ minute }) => minute));
 });

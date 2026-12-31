@@ -186,6 +186,34 @@ export const transcriptLines = async (id, cwd) => {
 	return file ? parsed(await file.text()) : [];
 };
 
+// A transcript's lines from `since` (ms) on, and some from before it: read back from its end a slice at a time, only
+// as far as that, since the whole can run to hundreds of megabytes
+export const linesSince = async (id, cwd, since) => {
+	const file = await transcriptFile(id, cwd);
+	let lines = [];
+	let end = file?.size ?? 0;
+
+	for (let size = GROWN_SLICE_BYTES, reached = false; end > 0 && !reached;)
+		size = await inTurn(async () => {
+			const start = Math.max(0, end - size);
+			const bytes = new Uint8Array(await file.slice(start, end).arrayBuffer());
+			const from = start ? bytes.indexOf(NEWLINE) + 1 : 0;
+
+			// Partway through one line longer than the slice
+			if (start && (!from || from === bytes.length)) return size * 2;
+
+			const earlier = parsed(decoder.decode(bytes.subarray(from)));
+
+			lines = [...earlier, ...lines];
+			end = start + from;
+			reached = Date.parse(earlier.find(({ timestamp }) => timestamp)?.timestamp) < since;
+
+			return GROWN_SLICE_BYTES;
+		});
+
+	return lines;
+};
+
 const folders = new Map();
 
 // The folder a session ran in, from its transcript, for one the SDK can't place: its head can be all bookkeeping

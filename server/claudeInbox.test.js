@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import { expect, test } from 'bun:test';
 
-import { answerTo, askClaude, cancelAsk, initClaudeInbox } from './claudeInbox';
+import { answerTo, answersGo, askClaude, cancelAsk, initClaudeInbox, turnEnded } from './claudeInbox';
 
 const prompt = text => ({ type: 'user', message: { role: 'user', content: text } });
 const said = text => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
@@ -163,4 +163,42 @@ test('nothing is typed into a session still opening, though its prompt box shows
 	await Bun.sleep(1500);
 	expect(typed.filter(data => data !== '\r')).toEqual(['\x1b[200~go on\x1b[201~']);
 	await initClaudeInbox(dir, () => undefined);
+});
+
+test('only a message whose answer goes somewhere is waited on, and its answer is sent there once the turn ends', async () => {
+	const home = mkdtempSync(path.join(os.tmpdir(), 'inbox-home-'));
+	const dir = mkdtempSync(path.join(os.tmpdir(), 'inbox-'));
+	const before = process.env.CLAUDE_CONFIG_DIR;
+	const id = 'f0000000-0000-4000-8000-000000000000';
+	const session = { cwd: '/work', promptDraft: () => '', typeIn: () => {} };
+	const sent = [];
+	const old = { asked: [{ id: 'm', prompt: 'from an older paude', at: Date.now() }], queue: [] };
+
+	process.env.CLAUDE_CONFIG_DIR = home;
+	try {
+		await Bun.write(path.join(dir, 'claude-inbox.json'), JSON.stringify({ [id]: old }));
+		await initClaudeInbox(dir, asked => (asked === id ? session : undefined));
+		expect((await inboxFile(dir))[id].asked).toEqual([]);
+
+		await askClaude(id, { prompt: 'nobody reads this back' });
+		expect((await inboxFile(dir))[id].asked).toEqual([]);
+
+		await askClaude(id, { prompt: ASKED, to: { chat: true } });
+		await Bun.sleep(1100);
+		const now = new Date().toISOString();
+
+		await Bun.write(
+			path.join(home, 'projects', '-work', `${id}.jsonl`),
+			[prompt(ASKED), said('It parses.')].map(line => `${JSON.stringify({ ...line, timestamp: now })}\n`).join(''),
+		);
+		answersGo(async (...answer) => sent.push(answer));
+		await turnEnded(id);
+		expect(sent).toEqual([[id, { chat: true }, 'It parses.']]);
+		expect((await inboxFile(dir))[id].asked).toEqual([]);
+	} finally {
+		answersGo(async () => {});
+		if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+		else process.env.CLAUDE_CONFIG_DIR = before;
+		await initClaudeInbox(dir, () => undefined);
+	}
 });
