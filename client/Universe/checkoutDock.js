@@ -1,4 +1,5 @@
 import { button, element } from '../dom';
+import { checkoutPlace } from '../place';
 import FilesPanel from '../Terminal/FilesPanel';
 import GitPanel from '../Terminal/GitPanel';
 import { PANELS, panelTitle } from '../Terminal/panels';
@@ -9,9 +10,6 @@ const CHECKOUT_VERBS = [
 	{ key: 'git', hotkey: 'g' },
 	{ key: 'files', hotkey: 'f' },
 ].map(verb => ({ ...verb, label: PANELS[verb.key].label, icon: PANELS[verb.key].icon, title: panelTitle(verb.key) }));
-
-// Where a project's checkout is, to its paude: the project, and a worktree beside its first checkout by its path
-export const checkoutPlace = ({ project, root, worktree }) => ({ project, ...(worktree && { checkout: root }) });
 
 // A checkout's git and files docked beside the universe, as its project's page has them: for a pod no session works in
 export const checkoutDock = ({ checkout, open = 'git', onClose }) => {

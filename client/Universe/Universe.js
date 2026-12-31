@@ -56,7 +56,8 @@ import {
 	tipDelay,
 } from './shown';
 import olderPaude from './olderPaude';
-import { checkoutDock, checkoutPlace } from './checkoutDock';
+import { checkoutPlace } from '../place';
+import { checkoutDock } from './checkoutDock';
 import { dockCard } from './dock';
 import { tabsFor, verbsFor } from './verbs';
 import { machineDock } from './machineDock';

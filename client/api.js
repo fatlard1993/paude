@@ -2,6 +2,7 @@ import * as requests from '@vanilla-bean/components';
 
 import { readProgress } from '../shared/progress';
 import { searchParameters } from '../shared/searchQuery';
+import { placed } from './place';
 
 // Sessions on another paude, by id, and its address: their routes go through this one's relay to it, on this
 // machine's login there, so their panels work as this server's own sessions' do
@@ -28,38 +29,15 @@ const routed =
 		);
 const [GET, POST, PUT, PATCH, DELETE] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(name => routed(requests[name]));
 
-// The machine a place is on, by its relay: this paude's (''), or another's through this one
-const machineBase = remote => (remote ? `/api/remotes/at/${encodeURIComponent(remote)}` : '');
-
-// Where the files, Git and Tasks panels and the side terminal work: a session, by its id, a project's page, as
-// { project, checkout } (a worktree's path, or none for the project folder), or a machine's home folder, as
-// { machine: true, remote } (another paude's address, or none for this one). Answers a request's url and options.
-const placed = (place, rest, { urlParameters, searchParameters: search, ...options } = {}) => {
-	if (place?.machine)
-		return [
-			`${machineBase(place.remote)}/api/machine${rest}`,
-			{ ...options, urlParameters, ...(search && Object.keys(search).length && { searchParameters: search }) },
-		];
-
-	const project = typeof place === 'object';
-	const query = { ...search, ...(project && place.checkout && { checkout: place.checkout }) };
-
-	return [
-		project ? `/api/projects/:project${rest}` : `/api/sessions/:id${rest}`,
-		{
-			...options,
-			urlParameters: { ...urlParameters, ...(project ? { project: place.project } : { id: place }) },
-			...(Object.keys(query).length && { searchParameters: query }),
-		},
-	];
-};
-
 // The session a place is, or undefined for a project's page, which has none of a session's own work
 export const sessionOf = place => (typeof place === 'string' ? place : undefined);
 
 // A place as a word, to keep things under: a session's id as it is
 export const placeKey = place =>
-	sessionOf(place) ?? (place.machine ? `machine:${place.remote ?? ''}` : `${place.project}:${place.checkout ?? ''}`);
+	sessionOf(place) ??
+	(place.machine
+		? `machine:${place.remote ?? ''}`
+		: [place.remote, place.project, place.checkout ?? ''].filter(part => part !== undefined).join(':'));
 
 // The same, as an address to open or fetch directly
 export const placeUrl = (place, rest, search) => {

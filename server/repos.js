@@ -40,6 +40,16 @@ export const reposWithin = async folder => {
 	return [...new Set(all.filter(Boolean))].slice(0, MOST);
 };
 
+// Whether `checkout` is the top of a repository `folder` holds, as reposWithin finds them: the folder's own, one nested
+// in it, or a worktree of either, wherever that is
+export const holdsCheckout = async (folder, checkout) => {
+	const [real, top] = await Promise.all([folder, checkout].map(path => realpath(path).catch(() => null)));
+
+	if (!real || !top || !(await stat(top)).isDirectory() || (await repoRoot(top)) !== top) return false;
+
+	return (await listWorktrees(top)).some(({ path }) => isInside(real, path));
+};
+
 const isInside = (folder, path) => {
 	const within = relative(folder, path);
 

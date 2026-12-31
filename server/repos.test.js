@@ -4,7 +4,7 @@ import path from 'path';
 
 import { expect, test } from 'bun:test';
 
-import { repoFolder, reposFor, reposWithin, touchedRepos } from './repos';
+import { holdsCheckout, repoFolder, reposFor, reposWithin, touchedRepos } from './repos';
 
 const git = (cwd, ...args) =>
 	Bun.spawnSync(['git', ...args], { cwd, env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } });
@@ -107,6 +107,32 @@ test("a session's repositories are its folder's and each its edits landed in, la
 	} finally {
 		if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
 		else process.env.CLAUDE_CONFIG_DIR = was;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test('a project holds the repositories nested in it and their worktrees wherever they are, not a folder of one nor a repository beside it', async () => {
+	const dir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'paude-repos-')));
+
+	try {
+		// The project itself is no repository, only a folder of them
+		const project = path.join(dir, 'project');
+		const nested = path.join(project, 'mods', 'inner');
+		const beside = path.join(dir, 'beside');
+
+		for (const repo of [nested, beside]) {
+			await mkdir(path.join(repo, 'src'), { recursive: true });
+			git(repo, 'init', '-q', '-b', 'main');
+			git(repo, '-c', 'user.name=T', '-c', 'user.email=t@e.x', 'commit', '-q', '--allow-empty', '-m', 'first');
+		}
+		git(nested, 'worktree', 'add', '-q', '-b', 'side', path.join(dir, 'side'));
+
+		expect(await holdsCheckout(project, nested)).toBe(true);
+		expect(await holdsCheckout(project, path.join(dir, 'side'))).toBe(true);
+		expect(await holdsCheckout(nested, nested)).toBe(true);
+		for (const other of [project, path.join(nested, 'src'), beside, path.join(dir, 'nowhere')])
+			expect(await holdsCheckout(project, other)).toBe(false);
+	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
 });
