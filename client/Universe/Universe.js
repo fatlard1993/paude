@@ -45,6 +45,7 @@ import { openSessionOn } from '../openSession';
 import { startSessionIn } from '../PromptHome';
 import {
 	LOCAL,
+	aboardFrom,
 	cardBeside,
 	fleetBox,
 	panelLeft,
@@ -55,7 +56,6 @@ import {
 	tipBeside,
 	tipDelay,
 } from './shown';
-import olderPaude from './olderPaude';
 import { checkoutPlace } from '../place';
 import { checkoutDock } from './checkoutDock';
 import { dockCard } from './dock';
@@ -126,9 +126,6 @@ const SHIP_BESIDE = 240;
 
 // A session's panels for talking with it and about it, grouped with its reply among its verbs
 const TALK_PANELS = ['notes', 'people'];
-// How long another paude's crew stays aboard as last seen once it stops answering: through a restart or a blip, not
-// a paude that's gone
-const REMOTE_GRACE_MS = 3 * REMOTES_MS;
 // How soon to ask again when the list of other paudes didn't come back
 const REMOTES_RETRY_MS = 5000;
 // A frame after a long pause (a hidden tab) moves things on by this much at most
@@ -3481,20 +3478,16 @@ export default class Universe extends View {
 						this.heard.set(remote.url, { body: answered, at: Date.now() });
 					} else if (asked) this.sealed.set(remote.url, Date.now() + REMOTES_MS);
 
-					const heard = this.heard.get(remote.url);
-					const kept = !answered && heard && Date.now() - heard.at < REMOTE_GRACE_MS ? heard.body : null;
-
 					// Its sessions' panels and actions reach it through this paude
 					for (const { id } of answered?.sessions ?? []) sessionElsewhere(id, remote.url);
 
 					return {
-						...(answered ?? kept ?? (remote.error ? {} : olderPaude(remote))),
+						...aboardFrom({ remote, answered, heard: this.heard.get(remote.url) }),
 						// After what it answered, so no answer can claim to be another paude (this one, say)
 						key: remote.url,
 						name: remote.name,
 						hue: hueOf(remote.name),
 						remote: { url: remote.url, name: remote.name },
-						error: remote.error,
 						latency: answered ? asked.latency : null,
 					};
 				}),

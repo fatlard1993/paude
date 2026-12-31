@@ -1,3 +1,18 @@
+import olderPaude from './olderPaude';
+
+// How long another paude's crew stays aboard as last seen once it stops answering, in ms: through a restart or a blip,
+// not a paude that's gone
+export const REMOTE_GRACE_MS = 3 * 60_000;
+
+// What another paude has aboard: what it `answered`, else what it was last `heard` to have ({ body, at }) for a while,
+// else what this paude's list of it says (`remote`). Out of reach (`error`) only once there's none of those: an engine
+// with an error is taken off the ship
+export const aboardFrom = ({ remote, answered, heard, now = Date.now() }) => {
+	const kept = heard && now - heard.at < REMOTE_GRACE_MS ? heard.body : null;
+
+	return answered ?? kept ?? (remote.error ? { error: remote.error } : olderPaude(remote));
+};
+
 // This paude's key among the engines
 export const LOCAL = 'here';
 

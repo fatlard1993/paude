@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 
 import {
 	FLEET_GAP,
+	REMOTE_GRACE_MS,
 	TIP_REST_MS,
 	TIP_SWITCH_MS,
+	aboardFrom,
 	cardBeside,
 	fleetBox,
 	placeShips,
@@ -117,4 +119,18 @@ test("a card opens once the pointer rests on what it's for, sooner when one's op
 	// The gap between two things: the card holds as long as it would to switch
 	expect(tipDelay({ key: null, shown: 'worker:a' })).toBe(TIP_SWITCH_MS);
 	expect(tipDelay({ key: null, shown: null })).toBe(0);
+});
+
+test('a paude that stops answering stays aboard as last seen, in reach, though the list of paudes says it is not, until the grace is up', () => {
+	const remote = { url: 'https://vps', name: 'vps', error: 'not answering' };
+	const body = { projects: [{ name: 'shop' }], sessions: [{ id: 'a' }] };
+	const heard = { body, at: 1000 };
+
+	expect(aboardFrom({ remote, answered: null, heard, now: 1000 + REMOTE_GRACE_MS - 1 })).toEqual(body);
+	expect(aboardFrom({ remote, answered: null, heard, now: 1000 + REMOTE_GRACE_MS })).toEqual({
+		error: 'not answering',
+	});
+	expect(aboardFrom({ remote, answered: null })).toEqual({ error: 'not answering' });
+	// What it answers now is over what it had
+	expect(aboardFrom({ remote, answered: { projects: [] }, heard, now: 1001 })).toEqual({ projects: [] });
 });
